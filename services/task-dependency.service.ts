@@ -25,11 +25,12 @@
  * Leaving Waiting, by rule or by hand, forgets it.
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { taskFull } from '@/lib/prisma8-shapes'
 import { createLogger } from '@/lib/logger'
 import { recordTaskEvents, type TaskEventInput } from '@/lib/task-events'
 import {
-  BLOCKER_CLEARED_SELECT,
+  BLOCKER_CLEARED_COLUMNS,
   isBlockerCleared,
   reachableTaskIds,
   shouldDemoteOnBlockerAdded,
@@ -40,7 +41,6 @@ import {
 } from '@/lib/task-dependencies'
 import { READY_STATUS_ROLE, WAITING_STATUS_ROLE } from '@/lib/task-status'
 import { waitingSettle, waitingWrite, type WaitingBlocker, type WaitingChange } from '@/lib/waiting-rules'
-import { TASK_FULL_INCLUDE } from '@/lib/task-query-utils'
 import { broadcastServerTaskMove } from '@/services/task-move-broadcast'
 import { fanOutEvent } from '@/lib/notifications'
 import { persistNotifications } from '@/lib/notification-store'
@@ -72,28 +72,27 @@ export interface BlockerLists {
   dependentIds: string[]
 }
 
-const BLOCKER_SELECT = {
-  id: true,
-  title: true,
-  identifier: true,
-  completed: true,
-} as const
+const BLOCKER_COLUMNS = ['id', 'title', 'identifier', 'completed'] as const
+
+/** What a lane move may write. */
+interface LaneMove {
+  statusRole: string | null
+  assigneeId?: string | null
+  assigneeIds?: string[]
+  handoffReturnAssigneeId?: string | null
+}
 
 /** The edges out of one task, for the cycle walk. */
 async function blockersOf(taskId: string): Promise<string[]> {
-  const rows = await prisma.taskDependency.findMany({
-    where: { blockedTaskId: taskId },
-    select: { blockingTaskId: true },
-  })
+  const db = await getPrisma8()
+  const rows = await db.orm.public.TaskDependency.where({ blockedTaskId: taskId }).select('blockingTaskId').all()
   return rows.map(row => row.blockingTaskId)
 }
 
 /** The edges into one task — who is waiting on it. */
 async function dependentsOf(taskId: string): Promise<string[]> {
-  const rows = await prisma.taskDependency.findMany({
-    where: { blockingTaskId: taskId },
-    select: { blockedTaskId: true },
-  })
+  const db = await getPrisma8()
+  const rows = await db.orm.public.TaskDependency.where({ blockingTaskId: taskId }).select('blockedTaskId').all()
   return rows.map(row => row.blockedTaskId)
 }
 
@@ -126,7 +125,8 @@ async function announceTaskChange(args: {
 }): Promise<void> {
   const { taskId, actorId, event, broadcast, formerAssigneeId } = args
   try {
-    const task = await prisma.task.findUnique({ where: { id: taskId }, include: TASK_FULL_INCLUDE })
+    const db = await getPrisma8()
+    const task = await taskFull(db.orm.public).where({ id: taskId }).first()
     if (!task) return
 
     await persistNotifications({
@@ -193,15 +193,16 @@ async function moveLane(args: {
     rememberReturnAssigneeId,
   } = args
 
-  const data: Record<string, unknown> = { statusRole: to }
+  const data: LaneMove = { statusRole: to }
   if (clearAssignee) Object.assign(data, { assigneeId: null, assigneeIds: [] })
   if (returnAssigneeId) Object.assign(data, { assigneeId: returnAssigneeId, assigneeIds: [returnAssigneeId] })
   // Out of Waiting, the remembered holder is spent (R8); a handoff entering sets it.
   if (from === WAITING_STATUS_ROLE && to !== WAITING_STATUS_ROLE) data.handoffReturnAssigneeId = null
   if (rememberReturnAssigneeId !== undefined) data.handoffReturnAssigneeId = rememberReturnAssigneeId
 
-  const moved = await prisma.task.updateMany({
-    where: {
+  const db = await getPrisma8()
+  const moved = await db.orm.public.Task
+    .where({
       id: taskId,
       statusRole: from,
       completed: false,
@@ -210,10 +211,9 @@ async function moveLane(args: {
       // Return only to a task still unassigned, for the same reason.
       ...(returnAssigneeId ? { assigneeId: null } : {}),
       ...(expectDueDateTime !== undefined ? { dueDateTime: expectDueDateTime } : {}),
-    },
-    data,
-  })
-  if (moved.count === 0) return false
+    })
+    .updateAndCount(data)
+  if (moved === 0) return false
   // A returned agent hears about it as any assignment would (polling mode, webhooks).
   if (returnAssigneeId) {
     await dispatchAgentAssignment({ taskId, assigneeId: returnAssigneeId, previousAssigneeId: null, deferred: true })
@@ -270,23 +270,17 @@ export async function applySettlement(args: {
 
 /** One task as the Waiting rules read it, with its blockers. `null` when it is gone. */
 async function waitingStateOf(taskId: string) {
-  const task = await prisma.task.findUnique({
-    where: { id: taskId },
-    select: {
-      id: true,
-      statusRole: true,
-      dueDateTime: true,
-      isAllDay: true,
-      assigneeId: true,
-      completed: true,
-      handoffReturnAssigneeId: true,
-    },
-  })
+  const db = await getPrisma8()
+  const task = await db.orm.public.Task
+    .where({ id: taskId })
+    .select('id', 'statusRole', 'dueDateTime', 'isAllDay', 'assigneeId', 'completed', 'handoffReturnAssigneeId')
+    .first()
   if (!task) return null
-  const rows = await prisma.taskDependency.findMany({
-    where: { blockedTaskId: taskId },
-    select: { blockingTaskId: true, blockingTask: { select: BLOCKER_CLEARED_SELECT } },
-  })
+  const rows = await db.orm.public.TaskDependency
+    .where({ blockedTaskId: taskId })
+    .select('blockingTaskId')
+    .include('blockingTask', blocker => blocker.select(...BLOCKER_CLEARED_COLUMNS))
+    .all()
   // `completed` here means cleared: done, or in Testing (ADEV-852).
   const blockers: WaitingBlocker[] = rows.map(row => ({ id: row.blockingTaskId, completed: isBlockerCleared(row.blockingTask) }))
   return { task, blockers }
@@ -367,21 +361,24 @@ export async function getBlockersForTask(
   taskId: string,
   userId: string,
 ): Promise<BlockerLists> {
+  const db = await getPrisma8()
   const [blockedByRows, blocksRows] = await Promise.all([
-    prisma.taskDependency.findMany({
-      where: { blockedTaskId: taskId },
-      select: { blockingTask: { select: BLOCKER_SELECT } },
-      orderBy: { createdAt: 'asc' },
-    }),
-    prisma.taskDependency.findMany({
-      where: { blockingTaskId: taskId },
-      select: { blockedTask: { select: BLOCKER_SELECT } },
-      orderBy: { createdAt: 'asc' },
-    }),
+    db.orm.public.TaskDependency
+      .where({ blockedTaskId: taskId })
+      .select('id')
+      .include('blockingTask', task => task.select(...BLOCKER_COLUMNS))
+      .orderBy(link => link.createdAt.asc())
+      .all(),
+    db.orm.public.TaskDependency
+      .where({ blockingTaskId: taskId })
+      .select('id')
+      .include('blockedTask', task => task.select(...BLOCKER_COLUMNS))
+      .orderBy(link => link.createdAt.asc())
+      .all(),
   ])
 
-  const blockedByTasks = blockedByRows.map(row => row.blockingTask)
-  const blocksTasks = blocksRows.map(row => row.blockedTask)
+  const blockedByTasks = blockedByRows.flatMap(row => row.blockingTask ?? [])
+  const blocksTasks = blocksRows.flatMap(row => row.blockedTask ?? [])
   const dependents = [...(await reachableTaskIds(taskId, dependentsOf))].filter(id => id !== taskId)
   const visible = await visibleTaskIds(
     [...new Set([...blockedByTasks, ...blocksTasks].map(task => task.id).concat(dependents))],
@@ -418,10 +415,12 @@ export async function addBlocker(args: {
 }): Promise<AddBlockerResult | DependencyFailure> {
   const { taskId, blockingTaskId, userId, actorType = 'user', now = new Date() } = args
 
-  const blocked = await prisma.task.findUnique({
-    where: { id: taskId },
-    select: { id: true, statusRole: true, lists: { select: { projectId: true } } },
-  })
+  const db = await getPrisma8()
+  const blocked = await db.orm.public.Task
+    .where({ id: taskId })
+    .select('id', 'statusRole')
+    .include('lists', lists => lists.select('projectId'))
+    .first()
   if (!blocked) return { ok: false, status: 404, error: 'Task not found' }
 
   const candidate = await checkBlockerCandidate({ taskId, blockingTaskId, userId })
@@ -492,14 +491,10 @@ export async function attachBlocker(args: {
   actorType?: 'user' | 'agent'
 }): Promise<boolean> {
   const { taskId, blockingTaskId, userId, actorType = 'user' } = args
-  const existing = await prisma.taskDependency.findUnique({
-    where: { blockedTaskId_blockingTaskId: { blockedTaskId: taskId, blockingTaskId } },
-    select: { id: true },
-  })
+  const db = await getPrisma8()
+  const existing = await db.orm.public.TaskDependency.where({ blockedTaskId: taskId, blockingTaskId }).select('id').first()
   if (existing) return false
-  await prisma.taskDependency.create({
-    data: { blockedTaskId: taskId, blockingTaskId, createdById: userId },
-  })
+  await db.orm.public.TaskDependency.create({ blockedTaskId: taskId, blockingTaskId, createdById: userId })
   await recordTaskEvents({
     taskId,
     actorId: userId,
@@ -526,13 +521,12 @@ export async function removeBlocker(args: {
 
   // Whether the removed blocker was open; the rest is read AFTER the delete, so two removals racing
   // each see the other's (the authoritative blockers), with this one put back to be removed.
-  const removedBlocker = await prisma.task.findUnique({ where: { id: blockingTaskId }, select: BLOCKER_CLEARED_SELECT })
-  const removed = await prisma.taskDependency.deleteMany({
-    where: { blockedTaskId: taskId, blockingTaskId },
-  })
-  const after = removed.count > 0 ? await waitingStateOf(taskId) : null
+  const db = await getPrisma8()
+  const removedBlocker = await db.orm.public.Task.where({ id: blockingTaskId }).select(...BLOCKER_CLEARED_COLUMNS).first()
+  const removed = (await db.orm.public.TaskDependency.where({ blockedTaskId: taskId, blockingTaskId }).deleteAndCount()) > 0
+  const after = removed ? await waitingStateOf(taskId) : null
 
-  if (removed.count > 0) {
+  if (removed) {
     await recordTaskEvents({
       taskId,
       actorId: userId,
@@ -554,7 +548,7 @@ export async function removeBlocker(args: {
   }
 
   const { blockedBy } = await getBlockersForTask(taskId, userId)
-  return { ok: true, removed: removed.count > 0, blockedBy }
+  return { ok: true, removed, blockedBy }
 }
 
 /**
@@ -629,12 +623,15 @@ export async function promoteUnblockedDependents(args: {
   const promoted: string[] = []
   const reblocked: string[] = []
 
-  const dependents = await prisma.taskDependency.findMany({
-    where: { blockingTaskId },
-    select: { blockedTask: { select: { id: true, statusRole: true, completed: true } } },
-  })
+  const db = await getPrisma8()
+  const dependents = await db.orm.public.TaskDependency
+    .where({ blockingTaskId })
+    .select('id')
+    .include('blockedTask', task => task.select('id', 'statusRole', 'completed'))
+    .all()
 
   for (const { blockedTask } of dependents) {
+    if (!blockedTask) continue
     try {
       if (blockerCompleted) {
         if (await promoteIfUnblocked({ taskId: blockedTask.id, actorId, actorType, now })) {
@@ -688,11 +685,7 @@ export async function promoteUnblockedDependents(args: {
  * exists, which is the one state this feature must never produce.
  */
 export async function findDependentTaskIds(blockingTaskId: string): Promise<string[]> {
-  const rows = await prisma.taskDependency.findMany({
-    where: { blockingTaskId },
-    select: { blockedTaskId: true },
-  })
-  return rows.map(row => row.blockedTaskId)
+  return dependentsOf(blockingTaskId)
 }
 
 /** Re-run the gate on tasks whose blocker set just changed underneath them. */
@@ -748,15 +741,13 @@ export async function reevaluateBlockedTasks(args: {
  * blocker that cleared, which is the only event it has.
  */
 export async function promoteDueUnblockedTasks(now: Date = new Date()): Promise<string[]> {
-  const candidates = await prisma.task.findMany({
-    where: {
-      statusRole: WAITING_STATUS_ROLE,
-      completed: false,
-      dueDateTime: { lte: now },
-      blockedBy: { some: {} },
-    },
-    select: { id: true },
-  })
+  const db = await getPrisma8()
+  const candidates = await db.orm.public.Task
+    .where({ statusRole: WAITING_STATUS_ROLE, completed: false })
+    .where(task => task.dueDateTime.lte(now))
+    .where(task => task.blockedBy.some())
+    .select('id')
+    .all()
 
   const promoted: string[] = []
   for (const candidate of candidates) {

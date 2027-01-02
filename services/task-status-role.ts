@@ -25,7 +25,7 @@
  *   given directly to a task that never had a board is the caller's to keep.
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { isDefaultStatusRole } from '@/lib/task-status'
 import { BOARD_PRESETS } from '@/lib/board-presets'
 
@@ -87,7 +87,8 @@ export type StatusRoleWriteResult =
 /** Is a task with these memberships on a project board? Only a list says so, never a role alone. */
 export async function isOnProjectBoard(listIds: string[]): Promise<boolean> {
   if (listIds.length === 0) return false
-  const lists = await prisma.taskList.findMany({ where: { id: { in: listIds } }, select: { projectId: true } })
+  const db = await getPrisma8()
+  const lists = await db.orm.public.TaskList.where(list => list.id.in(listIds)).select('projectId').all()
   return lists.some(list => Boolean(list.projectId))
 }
 
@@ -120,10 +121,11 @@ export async function resolveStatusRoleWrite(args: {
   if (listIds === undefined || !existingTask.statusRole) return { ok: true, data: {} }
 
   const previousIds = (existingTask.lists ?? []).map(list => list.id)
-  const known = await prisma.taskList.findMany({
-    where: { id: { in: [...new Set([...previousIds, ...listIds])] } },
-    select: { id: true, projectId: true },
-  })
+  const db = await getPrisma8()
+  const known = await db.orm.public.TaskList
+    .where(list => list.id.in([...new Set([...previousIds, ...listIds])]))
+    .select('id', 'projectId')
+    .all()
   const onBoard = (ids: string[]) => known.some(list => list.projectId && ids.includes(list.id))
   return { ok: true, data: onBoard(previousIds) && !onBoard(listIds) ? { statusRole: null } : {} }
 }

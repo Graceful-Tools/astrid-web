@@ -6,26 +6,14 @@
  * the report names tasks only on the reader's own boards.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
 const rows = vi.hoisted(() => ({ tasks: [] as any[], comments: [] as any[] }))
 const applySettlement = vi.hoisted(() => vi.fn(async () => true))
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    comment: { findMany: vi.fn(async ({ where }: any) => rows.comments.filter(c => where.taskId.in.includes(c.taskId))) },
-    task: {
-      findMany: vi.fn(async ({ cursor, where }: any) => {
-        // The reader-owned lookup: ids on boards the reader (jon) owns, by list or by project.
-        if (where?.id?.in) {
-          return rows.tasks
-            .filter(t => where.id.in.includes(t.id) && t.lists.some((l: any) => l.ownerId === 'jon' || l.project?.ownerId === 'jon'))
-            .map(t => ({ id: t.id }))
-        }
-        return cursor ? [] : rows.tasks
-      }),
-    },
-  },
-}))
+/** Every condition of a query as one object. */
+const asked = (call: FakeCall): Record<string, any> => Object.assign({}, ...call.where)
+
 vi.mock('@/services/task-dependency.service', () => ({ applySettlement }))
 
 const NOW = new Date('2026-11-12T12:00:00.000Z')
@@ -41,6 +29,18 @@ function task(id: string, over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  prisma8.reset()
+  prisma8.answer('Comment.all', (call: FakeCall) => rows.comments.filter(c => asked(call).taskId.in.includes(c.taskId)))
+  prisma8.answer('Task.all', (call: FakeCall) => {
+    const { id } = asked(call)
+    // The reader-owned lookup: ids on boards the reader (jon) owns, by list or by project.
+    if (id?.in) {
+      return rows.tasks
+        .filter(t => id.in.includes(t.id) && t.lists.some((l: any) => l.ownerId === 'jon' || l.project?.ownerId === 'jon'))
+        .map(t => ({ id: t.id }))
+    }
+    return id?.gt ? [] : rows.tasks
+  })
   rows.tasks = [
     task('wake', { dueDateTime: PAST }),
     task('park', { statusRole: 'ready', dueDateTime: FUTURE, assigneeId: 'agent', lists: [{ ownerId: 'jon', project: null }] }),
@@ -146,11 +146,10 @@ describe('runWaitingSettleJob', () => {
   })
 
   it('leaves GitHub-backed tasks and boards to their backend', async () => {
-    const { prisma } = await import('@/lib/prisma')
     const { runWaitingSettleJob } = await import('@/services/waiting-settle-job')
     await runWaitingSettleJob({ now: NOW, settleMode: 'dry-run', backfillMode: 'dry-run' })
-    const where = (prisma.task.findMany as any).mock.calls[0][0].where
+    const where = asked(prisma8.calls('Task.all')[0])
     expect(where.remoteNodeId).toBeNull()
-    expect(where.lists).toEqual({ none: { remoteNodeId: { not: null } } })
+    expect(where.lists).toEqual({ none: { remoteNodeId: { isNotNull: true } } })
   })
 })

@@ -23,7 +23,7 @@
 
 import type { AnalyticsClient, AnalyticsPlatformValue } from '@/lib/analytics-events'
 import { createLogger } from '@/lib/logger'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { HANDOFF_REQUEST_EVENT } from '@/lib/handoff-origin'
 import { listsShownTo } from '@/lib/hidden-task-lists'
 import { renderLocale, loadMessages } from '@/lib/i18n/user-locale'
@@ -67,9 +67,19 @@ export type HandoffResult =
     }
   | { ok: false; status: 400 | 403 | 404 | 409 | 422 | 429 | 502 | 503; error: string; code?: string }
 
+/** A person, or null when they are gone or cannot be read: neither may fail a handoff. */
+async function readPerson(userId: string) {
+  try {
+    const db = await getPrisma8()
+    return await db.orm.public.User.where({ id: userId }).select('name', 'email', 'locale').first()
+  } catch {
+    return null
+  }
+}
+
 /** The refusal sentence for a finished source, in the caller's language (i18n `waiting.handoff.sourceDone`). */
 async function sourceDoneMessage(userId: string): Promise<string> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { locale: true } }).catch(() => null)
+  const user = await readPerson(userId)
   const [messages, english] = await Promise.all([loadMessages(renderLocale(user?.locale)), loadMessages(renderLocale(null))])
   return messages.waiting?.handoff?.sourceDone ?? english.waiting.handoff.sourceDone
 }
@@ -89,8 +99,8 @@ async function stampHandoffRequest(args: {
   localeUserId: string
 }): Promise<void> {
   const [signer, user, readableByAll] = await Promise.all([
-    prisma.user.findUnique({ where: { id: args.signerId }, select: { name: true, email: true } }).catch(() => null),
-    prisma.user.findUnique({ where: { id: args.localeUserId }, select: { locale: true } }).catch(() => null),
+    readPerson(args.signerId),
+    readPerson(args.localeUserId),
     everyReaderCanOpen({ taskId: args.halfId, otherTaskId: args.source.id }),
   ])
   const wording = readableByAll ? 'requested' : 'requestedPrivately'
@@ -103,8 +113,9 @@ async function stampHandoffRequest(args: {
     by: signer?.name || signer?.email || args.signerId,
   }
   const content = template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match)
-  await prisma.comment.create({
-    data: { taskId: args.halfId, authorId: null, content, type: 'MARKDOWN', systemEventType: HANDOFF_REQUEST_EVENT },
+  const db = await getPrisma8()
+  await db.orm.public.Comment.create({
+    taskId: args.halfId, authorId: null, content, type: 'MARKDOWN', systemEventType: HANDOFF_REQUEST_EVENT,
   })
 }
 
@@ -116,21 +127,12 @@ export async function handoffTask(input: HandoffInput): Promise<HandoffResult> {
   if (!title) return { ok: false, status: 400, error: 'title is required' }
   if (typeof targetListId !== 'string' || !targetListId.trim()) return { ok: false, status: 400, error: 'targetListId is required' }
 
-  const source = await prisma.task.findUnique({
-    where: { id: sourceTaskId },
-    select: {
-      id: true,
-      statusRole: true,
-      dueDateTime: true,
-      isAllDay: true,
-      assigneeId: true,
-      completed: true,
-      handoffReturnAssigneeId: true,
-      identifier: true,
-      title: true,
-      lists: { select: { id: true, name: true } },
-    },
-  })
+  const db = await getPrisma8()
+  const source = await db.orm.public.Task
+    .where({ id: sourceTaskId })
+    .select('id', 'statusRole', 'dueDateTime', 'isAllDay', 'assigneeId', 'completed', 'handoffReturnAssigneeId', 'identifier', 'title')
+    .include('lists', lists => lists.select('id', 'name'))
+    .first()
   if (!source) return { ok: false, status: 404, error: 'Task not found' }
 
   const plan = waitingHandoff(source, await loadWaitingBlockers(source.id), source.handoffReturnAssigneeId, now)
@@ -182,13 +184,11 @@ export async function handoffTask(input: HandoffInput): Promise<HandoffResult> {
     }
   } else if (returnAssigneeId !== source.handoffReturnAssigneeId) {
     // Already waiting (R8 `stay`): it keeps its lane, and its holder is (still) remembered.
-    await prisma.task.update({ where: { id: source.id }, data: { handoffReturnAssigneeId: returnAssigneeId } })
+    const kept = await db.orm.public.Task.where({ id: source.id }).updateFirst({ handoffReturnAssigneeId: returnAssigneeId })
+    if (!kept) throw new Error(`Task ${source.id} was deleted while it was being handed off`)
   }
 
-  const after = await prisma.task.findUnique({
-    where: { id: source.id },
-    select: { id: true, statusRole: true, assigneeId: true },
-  })
+  const after = await db.orm.public.Task.where({ id: source.id }).select('id', 'statusRole', 'assigneeId').first()
   return {
     ok: true,
     half,

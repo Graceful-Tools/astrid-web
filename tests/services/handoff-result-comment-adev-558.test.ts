@@ -20,53 +20,48 @@ const db = vi.hoisted(() => ({
   sourcePrivacy: 'PRIVATE',
 }))
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    task: {
-      findUnique: vi.fn(async ({ where }: any) => {
-        if (where.id === 'src') {
-          return {
-            id: 'src',
-            creatorId: 'ai-agent-claude',
-            assigneeId: 'ai-agent-claude',
-            lists: [{
-              id: 'source-list',
-              privacy: db.sourcePrivacy,
-              ownerId: 'u-owner',
-              listMembers: [{ userId: 'u-seat' }],
-              project: { ownerId: 'u-project-owner', members: [{ userId: 'u-project-member', role: 'member' }] },
-            }],
-          }
-        }
-        return db.half && {
-          ...db.half,
-          creatorId: 'u-half-creator',
-          assigneeId: null,
-          lists: [{
-            id: 'half-list',
-            ownerId: 'u-half-owner',
-            listMembers: db.halfSeats.map(userId => ({ userId, role: 'member' })),
-            project: null,
-          }],
-        }
-      }),
-    },
-    secureFile: { findMany: vi.fn(async () => db.files) },
-    comment: {
-      findFirst: vi.fn(async () => db.lastComment),
-      create: vi.fn(async ({ data }: any) => {
-        db.created.push(data)
-        return data
-      }),
-    },
-  },
-}))
-
 import { postHandoffResultComment } from '@/services/handoff-result-comment'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
+
+function findTask({ where: [{ id }] }: FakeCall & { where: any[] }) {
+  if (id === 'src') {
+    return {
+      id: 'src',
+      creatorId: 'ai-agent-claude',
+      assigneeId: 'ai-agent-claude',
+      lists: [{
+        id: 'source-list',
+        privacy: db.sourcePrivacy,
+        ownerId: 'u-owner',
+        listMembers: [{ userId: 'u-seat' }],
+        project: { ownerId: 'u-project-owner', members: [{ userId: 'u-project-member', role: 'member' }] },
+      }],
+    }
+  }
+  return db.half && {
+    ...db.half,
+    creatorId: 'u-half-creator',
+    assigneeId: null,
+    lists: [{
+      id: 'half-list',
+      ownerId: 'u-half-owner',
+      listMembers: db.halfSeats.map(userId => ({ userId, role: 'member' })),
+      project: null,
+    }],
+  }
+}
 
 const run = () => postHandoffResultComment({ sourceTaskId: 'src', halfTaskIds: ['half'], holderId: HOLDER })
 
 beforeEach(() => {
+  prisma8.reset()
+  prisma8.answer('Task.first', findTask)
+  prisma8.answer('SecureFile.all', () => db.files)
+  prisma8.answer('Comment.first', () => db.lastComment)
+  prisma8.answer('Comment.create', ({ args: [data] }: FakeCall) => {
+    db.created.push(data)
+    return data
+  })
   db.half = { id: 'half', identifier: 'ADEV-9', title: 'Take screenshots', completed: true }
   db.files = []
   db.lastComment = null

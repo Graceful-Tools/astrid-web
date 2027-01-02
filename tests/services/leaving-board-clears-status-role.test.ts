@@ -22,7 +22,6 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     task: { findUnique: vi.fn(), update: taskUpdate },
     taskList: { findMany: taskListFindMany },
-    taskDependency: { findMany: vi.fn(async () => []) },
     comment: { create: vi.fn() },
     user: { findUnique: vi.fn(async () => ({ isAIAgent: false })) },
   },
@@ -53,6 +52,7 @@ vi.mock('@/lib/analytics-events', async (importOriginal) => ({
 }))
 
 import { updateTaskWithSideEffects } from '@/services/task.service'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
 const BOARD = { id: 'board', name: 'Board', projectId: 'project-1', listType: null }
 const PLAIN = { id: 'plain', name: 'Plain', projectId: null, listType: null }
@@ -91,6 +91,12 @@ async function moveTo(listIds: string[], task: ReturnType<typeof existing>, extr
 
 beforeEach(() => {
   vi.clearAllMocks()
+  prisma8.reset()
+  prisma8.answer('TaskDependency.all', [])
+  prisma8.answer('TaskList.all', (call: FakeCall) => {
+    const [{ id }] = call.where as [{ id: { in: string[] } }]
+    return ALL_LISTS.filter(list => id.in.includes(list.id))
+  })
   taskListFindMany.mockImplementation(async ({ where }: { where: { id?: { in: string[] } } }) =>
     ALL_LISTS.filter(list => where.id?.in.includes(list.id))
   )

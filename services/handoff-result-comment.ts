@@ -18,7 +18,7 @@
  * are filtered per reader (`getBlockersForTask`).
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { createLogger } from '@/lib/logger'
 import { HANDOFF_RESULT_PREFIX } from '@/lib/task-needs'
 import { defuse, quoteUntrusted } from '@/lib/untrusted-quote'
@@ -85,38 +85,36 @@ export async function postHandoffResultComment(args: {
   const { sourceTaskId, halfTaskIds, holderId } = args
   for (const halfId of halfTaskIds) {
     try {
-      const half = await prisma.task.findUnique({
-        where: { id: halfId },
-        select: { id: true, identifier: true, title: true, completed: true },
-      })
+      const db = await getPrisma8()
+      const { or } = await import('@prisma/orm-postgres/orm-client')
+      const half = await db.orm.public.Task.where({ id: halfId }).select('id', 'identifier', 'title', 'completed').first()
       if (!half?.completed) continue
 
-      const files: HalfFile[] = await prisma.secureFile.findMany({
-        where: { OR: [{ taskId: halfId }, { comment: { taskId: halfId } }] },
-        select: { id: true, originalName: true },
-        orderBy: { createdAt: 'asc' },
-      })
+      const files: HalfFile[] = await db.orm.public.SecureFile
+        .where(file => or(file.taskId.eq(halfId), file.comment.some({ taskId: halfId })))
+        .select('id', 'originalName')
+        .orderBy(file => file.createdAt.asc())
+        .all()
       const readableByAll = await everyReaderCanOpen({ taskId: sourceTaskId, otherTaskId: halfId, alsoReading: [holderId] })
       const last = readableByAll
-        ? await prisma.comment.findFirst({
-            where: { taskId: halfId, authorId: { not: null } },
-            orderBy: { createdAt: 'desc' },
-            select: { content: true },
-          })
+        ? await db.orm.public.Comment
+            .where({ taskId: halfId })
+            .where(comment => comment.authorId.isNotNull())
+            .orderBy(comment => comment.createdAt.desc())
+            .select('content')
+            .first()
         : null
 
-      await prisma.comment.create({
-        data: {
-          taskId: sourceTaskId,
-          authorId: null,
-          type: 'TEXT',
-          content: renderHandoffResultComment({
-            half,
-            readableByAll,
-            files,
-            lastComment: last?.content ?? null,
-          }),
-        },
+      await db.orm.public.Comment.create({
+        taskId: sourceTaskId,
+        authorId: null,
+        type: 'TEXT',
+        content: renderHandoffResultComment({
+          half,
+          readableByAll,
+          files,
+          lastComment: last?.content ?? null,
+        }),
       })
     } catch (err) {
       log.error({ err, sourceTaskId, halfId }, 'Failed to post the handoff result on the woken source')

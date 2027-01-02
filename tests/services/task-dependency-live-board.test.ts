@@ -13,6 +13,7 @@
  * is the sequence of writes and announcements, not Postgres.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
 type FakeTask = {
   id: string
@@ -37,23 +38,20 @@ const persistNotifications = vi.hoisted(() => vi.fn(async () => 0))
 const recordTaskEvents = vi.hoisted(() => vi.fn(async () => {}))
 const getTaskForUser = vi.hoisted(() => vi.fn())
 
+/** Every condition of a query as one object. */
+const asked = (call: FakeCall): Record<string, any> => Object.assign({}, ...call.where)
+
 function matchesEdge(edge: FakeEdge, where: Record<string, any>): boolean {
   if (where.blockedTaskId !== undefined && edge.blockedTaskId !== where.blockedTaskId) return false
   if (where.blockingTaskId !== undefined && edge.blockingTaskId !== where.blockingTaskId) return false
-  if (where.blockingTask?.completed !== undefined) {
-    if (db.tasks.get(edge.blockingTaskId)?.completed !== where.blockingTask.completed) return false
-  }
   return true
 }
 
-function shapeEdge(edge: FakeEdge, select: Record<string, any>) {
-  const out: Record<string, unknown> = {}
-  if (select.blockingTaskId) out.blockingTaskId = edge.blockingTaskId
-  if (select.blockedTaskId) out.blockedTaskId = edge.blockedTaskId
-  if (select.blockingTask) out.blockingTask = { ...db.tasks.get(edge.blockingTaskId) }
-  if (select.blockedTask) out.blockedTask = { ...db.tasks.get(edge.blockedTaskId) }
-  return out
-}
+const withTasks = (edge: FakeEdge) => ({
+  ...edge,
+  blockingTask: { ...db.tasks.get(edge.blockingTaskId) },
+  blockedTask: { ...db.tasks.get(edge.blockedTaskId) },
+})
 
 function matchesTask(task: FakeTask, where: Record<string, any>): boolean {
   if (where.id !== undefined && task.id !== where.id) return false
@@ -62,48 +60,30 @@ function matchesTask(task: FakeTask, where: Record<string, any>): boolean {
   return true
 }
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskDependency: {
-      findMany: vi.fn(async ({ where, select }: any) =>
-        db.edges.filter(e => matchesEdge(e, where)).map(e => shapeEdge(e, select)),
-      ),
-      findUnique: vi.fn(async ({ where }: any) => {
-        const key = where.blockedTaskId_blockingTaskId
-        const found = db.edges.find(
-          e => e.blockedTaskId === key.blockedTaskId && e.blockingTaskId === key.blockingTaskId,
-        )
-        return found ? { id: 'edge' } : null
-      }),
-      create: vi.fn(async ({ data }: any) => {
-        db.edges.push({ ...data, createdAt: new Date() })
-        return data
-      }),
-      deleteMany: vi.fn(async ({ where }: any) => {
-        const before = db.edges.length
-        db.edges = db.edges.filter(e => !matchesEdge(e, where))
-        return { count: before - db.edges.length }
-      }),
-    },
-    task: {
-      findUnique: vi.fn(async ({ where }: any) => {
-        const task = db.tasks.get(where.id)
-        return task ? { ...task } : null
-      }),
-      updateMany: vi.fn(async ({ where, data }: any) => {
-        let count = 0
-        for (const task of db.tasks.values()) {
-          if (matchesTask(task, where)) {
-            Object.assign(task, data)
-            count += 1
-          }
-        }
-        return { count }
-      }),
-      findMany: vi.fn(async () => []),
-    },
-  },
-}))
+function answerFromTables() {
+  prisma8.reset()
+  prisma8.answer('TaskDependency.all', (call: FakeCall) => db.edges.filter(e => matchesEdge(e, asked(call))).map(withTasks))
+  prisma8.answer('TaskDependency.first', (call: FakeCall) => db.edges.find(e => matchesEdge(e, asked(call))) ?? null)
+  prisma8.answer('TaskDependency.create', ({ args: [data] }: FakeCall) => {
+    db.edges.push({ ...(data as object), createdAt: new Date() })
+    return data
+  })
+  prisma8.answer('TaskDependency.deleteAndCount', (call: FakeCall) => {
+    const before = db.edges.length
+    db.edges = db.edges.filter(e => !matchesEdge(e, asked(call)))
+    return before - db.edges.length
+  })
+  prisma8.answer('Task.first', (call: FakeCall) => {
+    const task = db.tasks.get(asked(call).id)
+    return task ? { ...task } : null
+  })
+  prisma8.answer('Task.updateAndCount', (call: FakeCall) => {
+    const matching = [...db.tasks.values()].filter(task => matchesTask(task, asked(call)))
+    for (const task of matching) Object.assign(task, call.args[0])
+    return matching.length
+  })
+}
+
 vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers, sendEventToUser: vi.fn() }))
 vi.mock('@/lib/redis', () => ({
   isRedisAvailable: vi.fn(async () => false),
@@ -161,6 +141,7 @@ const notifiedUserIds = () =>
 
 beforeEach(() => {
   vi.clearAllMocks()
+  answerFromTables()
   getTaskForUser.mockImplementation(async (id: string) => ({
     ok: true,
     task: { ...db.tasks.get(id) },

@@ -24,7 +24,7 @@
  */
 import type { AnalyticsPlatformValue } from '@/lib/analytics-events'
 import { createLogger } from '@/lib/logger'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import {
   movesWhenConditionAdded,
   waitingWrite,
@@ -41,7 +41,7 @@ import {
   WAITING_NEEDS_CONDITION_USER_MESSAGE,
 } from '@/lib/waiting-enforcement'
 import { resolveTaskIdOrIdentifier } from '@/lib/task-identifier'
-import { BLOCKER_CLEARED_SELECT, isBlockerCleared } from '@/lib/task-dependencies'
+import { BLOCKER_CLEARED_COLUMNS, isBlockerCleared } from '@/lib/task-dependencies'
 import { attachBlocker, checkBlockerCandidate } from '@/services/task-dependency.service'
 import { isOnProjectBoard } from '@/services/task-status-role'
 
@@ -68,10 +68,12 @@ export interface WaitingRequest {
 
 /** A task's blockers, each with its completion — the rules' `blockers`. */
 export async function loadWaitingBlockers(taskId: string): Promise<WaitingBlocker[]> {
-  const rows = await prisma.taskDependency.findMany({
-    where: { blockedTaskId: taskId },
-    select: { blockingTaskId: true, blockingTask: { select: BLOCKER_CLEARED_SELECT } },
-  })
+  const db = await getPrisma8()
+  const rows = await db.orm.public.TaskDependency
+    .where({ blockedTaskId: taskId })
+    .select('blockingTaskId')
+    .include('blockingTask', task => task.select(...BLOCKER_CLEARED_COLUMNS))
+    .all()
   // `completed` here means cleared: done, or in Testing (ADEV-852).
   return rows.map(row => ({ id: row.blockingTaskId, completed: isBlockerCleared(row.blockingTask) }))
 }
@@ -266,6 +268,11 @@ export async function resolveWaitingForCreate(args: {
   return { ok: true, data: columnsFor(answer.value.statusRole, answer.value.assignee === 'clear'), attachBlockerId, transition: answer.value.transition }
 }
 
+async function moveToInbox(taskId: string): Promise<void> {
+  const db = await getPrisma8()
+  await db.orm.public.Task.where({ id: taskId }).updateFirst({ statusRole: null })
+}
+
 /**
  * Attach a new task's `waitOnTaskId` blocker. If the attach fails and that blocker was the task's
  * only condition (no future date), the task would be a Waiting task with nothing to wait on — so it
@@ -284,7 +291,7 @@ export async function attachCreatedBlocker(
     log.error({ err, taskId: task.id }, 'Failed to attach the waitOnTaskId blocker to a new task')
     const due = time(task.dueDateTime)
     if (task.statusRole !== WAITING_ROLE || (due !== null && due > Date.now())) return {}
-    await prisma.task.update({ where: { id: task.id }, data: { statusRole: null } }).catch(() => undefined)
+    await moveToInbox(task.id).catch(() => undefined)
     return { statusRole: null }
   }
 }

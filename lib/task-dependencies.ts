@@ -53,8 +53,8 @@ export function isBlockerCleared(
   return (blocker.statusRole ?? '').trim().toLowerCase() === TESTING_STATUS_ROLE
 }
 
-/** The blocker fields `isBlockerCleared` reads, as a Prisma select. */
-export const BLOCKER_CLEARED_SELECT = { completed: true, statusRole: true } as const
+/** The blocker columns `isBlockerCleared` reads. */
+export const BLOCKER_CLEARED_COLUMNS = ['completed', 'statusRole'] as const
 
 export interface DependencyCycleInput {
   /** The task that would be held up. */
