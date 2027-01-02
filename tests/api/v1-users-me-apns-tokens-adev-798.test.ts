@@ -67,6 +67,19 @@ describe('POST /api/v1/users/me/apns-tokens (ADEV-798)', () => {
     expect(saved).toEqual([[true, true], [false, false]])
   })
 
+  it('ADEV-1757: says whether this server can send to Apple, so the app knows who tells the person', async () => {
+    mockPrisma.apnsDeviceToken.upsert.mockResolvedValue({ id: 'a1' } as never)
+    const names = ['APNS_KEY_P8', 'APNS_KEY_ID', 'APNS_TEAM_ID', 'APNS_BUNDLE_ID']
+    try {
+      for (const name of names) vi.stubEnv(name, 'set')
+      expect((await (await POST(req('POST', { token }))).json()).delivers).toBe(true)
+      vi.stubEnv('APNS_KEY_ID', '')
+      expect((await (await POST(req('POST', { token }))).json()).delivers).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('rejects a non-hex token', async () => {
     const res = await POST(req('POST', { token: 'not a token' }))
     expect(res.status).toBe(400)

@@ -8,6 +8,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withAuth } from '@/lib/api-auth-wrapper'
+import { apnsConfigFromEnv } from '@/lib/apns'
 import { registerApnsToken, deactivateApnsToken } from '@/lib/apns-tokens'
 import { createLogger } from '@/lib/logger'
 
@@ -27,7 +28,9 @@ export const POST = withAuth(
     try {
       const data = Body.parse(await req.json().catch(() => ({})))
       const row = await registerApnsToken(auth.userId, data)
-      return NextResponse.json({ id: row.id, meta: { apiVersion: 'v1' as const, authSource: auth.source } })
+      // The app posts its own notification until this server can send one (ADEV-1757).
+      const delivers = apnsConfigFromEnv() !== null
+      return NextResponse.json({ id: row.id, delivers, meta:{ apiVersion: 'v1' as const, authSource: auth.source } })
     } catch (error) {
       if (error instanceof z.ZodError) {
         return NextResponse.json({ error: 'Invalid request data', details: error.issues }, { status: 400 })
