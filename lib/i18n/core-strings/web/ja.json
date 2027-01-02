@@ -172,6 +172,8 @@
   "filtered_due_this_month": "今月が期限",
   "filtered_due_this_week": "今週が期限",
   "filtered_due_today": "今日が期限",
+  "filtered_hide": "非表示",
+  "filtered_hide_sentence": "フィルターの行を非表示",
   "filtered_label": "フィルター中:",
   "filtered_more": "{first} + 他{count}件",
   "filtered_priority_high": "優先度: 高",

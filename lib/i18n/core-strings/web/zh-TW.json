@@ -172,6 +172,8 @@
   "filtered_due_this_month": "本月到期",
   "filtered_due_this_week": "本週到期",
   "filtered_due_today": "今天到期",
+  "filtered_hide": "隱藏",
+  "filtered_hide_sentence": "隱藏篩選列",
   "filtered_label": "已篩選：",
   "filtered_more": "{first} + 另外 {count} 項",
   "filtered_priority_high": "高優先順序",

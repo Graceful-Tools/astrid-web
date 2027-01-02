@@ -172,6 +172,8 @@
   "filtered_due_this_month": "Due this month",
   "filtered_due_this_week": "Due this week",
   "filtered_due_today": "Due today",
+  "filtered_hide": "Hide",
+  "filtered_hide_sentence": "Hide the filter line",
   "filtered_label": "Filtered:",
   "filtered_more": "{first} + {count} more",
   "filtered_priority_high": "High priority",

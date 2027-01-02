@@ -172,6 +172,8 @@
   "filtered_due_this_month": "Срок в этом месяце",
   "filtered_due_this_week": "Срок на этой неделе",
   "filtered_due_today": "Срок сегодня",
+  "filtered_hide": "Скрыть",
+  "filtered_hide_sentence": "Скрыть строку фильтров",
   "filtered_label": "Отфильтровано:",
   "filtered_more": "{first} + ещё {count}",
   "filtered_priority_high": "Высокий приоритет",
