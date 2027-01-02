@@ -6,8 +6,8 @@
  */
 
 import { NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
-import { LIST_PROJECT_PEOPLE } from '@/lib/list-people'
+import { getPrisma8 } from '@/lib/prisma8'
+import { commentWithAuthor, taskForComment } from '@/lib/prisma8-shapes'
 import { hideProjectAddresses } from '@/lib/project-addresses'
 import { createCommentWithSideEffects } from '@/services/comment.service'
 import { checkAgentRateLimit, addRateLimitHeaders, AGENT_RATE_LIMITS } from '@/lib/agent-rate-limiter'
@@ -27,29 +27,18 @@ export const GET = withAgentAuth<RouteContext>(
     const { id } = await params
 
     // Agents can only see comments on tasks assigned to them
-    const task = await prisma.task.findFirst({
-      where: { id, assigneeId: auth.userId },
-      select: { id: true },
-    })
+    const db = await getPrisma8()
+    const task = await db.orm.public.Task.where({ id, assigneeId: auth.userId }).select('id').first()
 
     if (!task) {
       return NextResponse.json({ error: 'Task not found' }, { status: 404 })
     }
 
-    const comments = await prisma.comment.findMany({
-      where: { taskId: id },
-      include: {
-        author: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            isAIAgent: true,
-          },
-        },
-      },
-      orderBy: { createdAt: 'asc' },
-    })
+    const comments = await db.orm.public.Comment
+      .where({ taskId: id })
+      .include('author', user => user.select('id', 'name', 'email', 'isAIAgent'))
+      .orderBy(comment => comment.createdAt.asc())
+      .all()
 
     return addRateLimitHeaders(
       NextResponse.json({
@@ -75,39 +64,19 @@ export const POST = withAgentAuth<RouteContext>(
 
     const { id } = await params
 
-    const task = await prisma.task.findFirst({
-      where: { id, assigneeId: auth.userId },
-      include: {
-        // assignee and the two list columns are read by the post-comment side
-        // effects (agent wake-up, repository routing). This route used to omit
-        // them because it fired no side effects at all.
-        assignee: {
-          select: { id: true, email: true, name: true, isAIAgent: true, aiAgentType: true },
-        },
-        lists: {
-          include: {
-            listMembers: {
-              include: { user: { select: { id: true } } },
-            },
-            project: LIST_PROJECT_PEOPLE,
-          },
-        },
-      },
-    })
+    const db = await getPrisma8()
+    const task = await taskForComment(db.orm.public).where({ id, assigneeId: auth.userId }).first()
 
     if (!task) {
       return NextResponse.json({ error: 'Task not found' }, { status: 404 })
     }
 
     // Per-task spam guard: max 10 comments per minute per agent
-    const recentComments = await prisma.comment.count({
-      where: {
-        taskId: id,
-        authorId: auth.userId,
-        createdAt: { gte: new Date(Date.now() - 60_000) },
-      },
-    })
-    if (recentComments >= 10) {
+    const recent = await db.orm.public.Comment
+      .where({ taskId: id, authorId: auth.userId })
+      .where(comment => comment.createdAt.gte(new Date(Date.now() - 60_000)))
+      .aggregate(aggregate => ({ comments: aggregate.count() }))
+    if (recent.comments >= 10) {
       return NextResponse.json({ error: 'Rate limit: max 10 comments per minute per task' }, { status: 429 })
     }
 
@@ -119,15 +88,7 @@ export const POST = withAgentAuth<RouteContext>(
     const content = body.content.slice(0, 10_000)
 
     const outcome = await createCommentWithSideEffects({
-      task: {
-        id: task.id,
-        identifier: task.identifier,
-        title: task.title,
-        creatorId: task.creatorId,
-        assigneeId: task.assigneeId,
-        assignee: task.assignee,
-        lists: task.lists,
-      },
+      task,
       authorId: auth.userId,
       content,
       type: 'MARKDOWN',

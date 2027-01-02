@@ -10,14 +10,11 @@
  * own copy of this — about thirty-five lines each, including the concurrency
  * fallback below, which is the part you least want two versions of.
  * (Task e0613ae5.)
- *
- * The `include` stays a parameter because the two routes return different
- * shapes: legacy nests `replies`, v1 returns them flat.
  */
 
-import type { Prisma } from '@prisma/client'
-import { prisma } from '@/lib/prisma'
 import { isUniqueConstraintError } from '@/lib/prisma-errors'
+import { getPrisma8 } from '@/lib/prisma8'
+import { commentWithAuthor, type CommentWithAuthor } from '@/lib/prisma8-shapes'
 import { COMMENT_CLIENT_REQUEST_ID_MAX } from '@/lib/task-attachment-key'
 
 /** Long enough that a collision is not an accident, short enough to index. */
@@ -56,24 +53,21 @@ export function parseClientRequestId(raw: unknown): ClientRequestIdResult {
  * someone else's id would be handed that person's comment. A mismatch returns
  * null rather than the row.
  */
-export async function findCommentByClientRequestId<T extends Prisma.CommentInclude>(args: {
+export async function findCommentByClientRequestId(args: {
   clientRequestId: string
   taskId: string
   authorId: string
-  include: T
-}): Promise<Prisma.CommentGetPayload<{ include: T }> | null> {
-  const { clientRequestId, taskId, authorId, include } = args
+}): Promise<CommentWithAuthor | null> {
+  const { clientRequestId, taskId, authorId } = args
 
-  const existing = await prisma.comment.findUnique({
-    where: { clientRequestId },
-    include: include as never,
-  })
+  const db = await getPrisma8()
+  const existing = await commentWithAuthor(db.orm.public).where({ clientRequestId }).first()
 
   if (!existing) return null
   if (existing.taskId !== taskId) return null
   if (existing.authorId !== authorId) return null
 
-  return existing as unknown as Prisma.CommentGetPayload<{ include: T }>
+  return existing
 }
 
 /**
