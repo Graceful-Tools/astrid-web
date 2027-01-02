@@ -9,7 +9,11 @@ export const OWN_COMPUTER_MAILBOXES: readonly string[] = [AGENT_MAILBOXES.astrid
 export const COMPUTER_HARNESSES = [AGENT_MAILBOXES.claude, AGENT_MAILBOXES.copilot, AGENT_MAILBOXES.codex] as const
 export type ComputerHarness = (typeof COMPUTER_HARNESSES)[number]
 
-const COMPUTER_ID = /^[A-Za-z0-9._:-]{1,128}$/
+/** Older helpers name none, and a newer one may name one this server does not know. Neither is refused. */
+export const parseHarness = (value: unknown): ComputerHarness | undefined =>
+  COMPUTER_HARNESSES.find(name => name === value)
+
+const COMPUTER_ID =/^[A-Za-z0-9._:-]{1,128}$/
 
 export function parseComputerId(value: unknown): string | null {
   return typeof value === 'string' && COMPUTER_ID.test(value) ? value : null
@@ -29,9 +33,8 @@ export function parseComputerRequestBody(
   const computerId = parseComputerId(rawId)
   if (!computerId) return { ok: false, error: `${idField} is required (up to 128 characters)` }
   if (action === 'claim') {
-    // Older helpers name none, and a newer one may name one this server does not know. Both
-    // still answer, as the agent the message was for.
-    const harness = COMPUTER_HARNESSES.find(name => name === (body as { harness?: unknown }).harness)
+    // Without one it still answers, as the agent the message was for.
+    const harness = parseHarness((body as { harness?: unknown }).harness)
     return { ok: true, value: { action, computerId, ...(harness ? { harness } : {}) } }
   }
   if (action !== 'heartbeat' && action !== 'release' && action !== 'reply') {

@@ -2,15 +2,16 @@
  * Messages answered by the caller's own computer (ADEV-1284, lib/chat-computer.ts).
  *
  * GET  /api/v1/chat/computer?channelId= — what the apps draw: the caller's open
- *      messages with their state, and when their computer was last seen.
- * POST /api/v1/chat/computer { computerId, name? } — the computer checks in and
- *      reads the messages waiting for it.
+ *      messages with their state, when their computer was last seen, and the agent
+ *      it answers with.
+ * POST /api/v1/chat/computer { computerId, name?, harness? } — the computer checks
+ *      in and reads the messages waiting for it.
  */
 
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { checkIn, getComputerStatus } from '@/lib/chat-computer'
-import { parseComputerId } from '@/lib/chat-computer-request'
+import { parseComputerId, parseHarness } from '@/lib/chat-computer-request'
 
 export const GET = withAuth(
   { scopes: ['chat:read'], tag: 'v1.chat.computer' },
@@ -33,7 +34,7 @@ export const POST = withAuth(
     }
     const name = typeof body.name === 'string' ? body.name.trim().slice(0, 100) || undefined : undefined
     return NextResponse.json({
-      ...(await checkIn({ userId: auth.userId, computerId, name })),
+      ...(await checkIn({ userId: auth.userId, computerId, name, harness: parseHarness(body.harness) })),
       meta: { apiVersion: 'v1' as const, authSource: auth.source },
     })
   }
