@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   taskCostGate: vi.fn(),
   resolveTaskId: vi.fn(),
   loadListAgentRoster: vi.fn(),
+  loadProjectAgentRoster: vi.fn(),
   recordGoalMeasurement: vi.fn(),
 }))
 
@@ -40,7 +41,10 @@ vi.mock('@/lib/task-identifier', () => ({ resolveTaskIdOrIdentifier: m.resolveTa
 vi.mock('@/services/task-handoff.service', () => ({ handoffTask: m.handoffTask }))
 vi.mock('@/lib/task-cost', () => ({ taskCostGate: m.taskCostGate }))
 vi.mock('@/lib/task-cost-events', () => ({ recordTaskCost: m.recordTaskCost }))
-vi.mock('@/services/agent-presence.service', () => ({ loadListAgentRoster: m.loadListAgentRoster }))
+vi.mock('@/services/agent-presence.service', () => ({
+  loadListAgentRoster: m.loadListAgentRoster,
+  loadProjectAgentRoster: m.loadProjectAgentRoster,
+}))
 vi.mock('@/services/project-goals.service', () => ({ recordGoalMeasurement: m.recordGoalMeasurement }))
 vi.mock('@/lib/api/project-goals-response', () => ({
   goalsResponse: (result: { ok: boolean; status?: number; error?: string }) =>
@@ -55,6 +59,7 @@ vi.mock('@/lib/analytics-events', () => ({ analyticsFromRequest: vi.fn(() => ({ 
 import { POST as handoff } from '@/app/api/v1/tasks/[id]/handoff/route'
 import { POST as cost } from '@/app/api/v1/tasks/[id]/cost/route'
 import { GET as agents } from '@/app/api/v1/lists/[id]/agents/route'
+import { GET as projectAgents } from '@/app/api/v1/projects/[id]/agents/route'
 import { PUT as measure } from '@/app/api/v1/projects/[id]/goals/[goalId]/measure/route'
 import { UnauthorizedError, ForbiddenError } from '@/lib/api-auth-middleware'
 
@@ -179,6 +184,28 @@ describe('GET /api/v1/lists/:id/agents (ADEV-293)', () => {
     const res = await call()
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ roster: { agents: [{ mailbox: 'claude' }] } })
+  })
+})
+
+describe('GET /api/v1/projects/:id/agents (ADEV-1684)', () => {
+  const call = () => projectAgents(json('/api/v1/projects/p1/agents', 'GET'), ctx({ id: 'p1' }))
+
+  it('401 when unauthenticated', async () => {
+    m.authenticateAPI.mockRejectedValue(new UnauthorizedError())
+    expect((await call()).status).toBe(401)
+  })
+
+  it('404 for somebody who is not in the project', async () => {
+    m.loadProjectAgentRoster.mockResolvedValue(null)
+    expect((await call()).status).toBe(404)
+    expect(m.loadProjectAgentRoster).toHaveBeenCalledWith('p1', 'user-1')
+  })
+
+  it('returns the roster, in the shape a list answers', async () => {
+    m.loadProjectAgentRoster.mockResolvedValue({ agents: [] })
+    const res = await call()
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ roster: { agents: [] } })
   })
 })
 

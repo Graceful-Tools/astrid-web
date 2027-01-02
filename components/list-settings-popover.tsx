@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
+import dynamic from "next/dynamic"
 import { useTranslations } from "@/lib/i18n/client"
 import { TabsContent } from "@/components/ui/tabs"
 import { SettingsModalShell } from "./list-settings/SettingsModalShell"
@@ -8,12 +9,18 @@ import { SettingsTabs } from "./list-settings/SettingsTabs"
 import { ListMembership } from "./list-membership"
 import { ListAdminSettings } from "./list-admin-settings"
 import type { ProjectBoardColumn } from "@/lib/project-status"
-import { ListAgentsSettings } from "./list-settings/ListAgentsSettings"
 import type { TaskList, User } from "../types/task"
 import { Lock, Unlock } from "lucide-react"
 import { ListSortAndFilters } from "./list-sort-and-filters"
-import { listSettingsTabs, type ListSettingsTabId } from "@/lib/list-settings-layout"
+import { SETTINGS_TAB_TITLE_KEYS, settingsLayout, type ListSettingsTabId } from "@/lib/list-settings-layout"
 import { ListInsightsPanel } from "./list-insights/ListInsightsPanel"
+import { loadWhenOnline } from "@/lib/load-when-online"
+
+// Loaded when its tab is opened, so no route pays for it in its first load (npm run check:bundle).
+const ListAgentsSettings = dynamic(
+  () => loadWhenOnline(() => import("./list-settings/ListAgentsSettings")).then(module => module.ListAgentsSettings),
+  { ssr: false },
+)
 
 interface ListSettingsPopoverProps {
   list: TaskList
@@ -41,14 +48,6 @@ interface ListSettingsPopoverProps {
   // No longer need local filter props as they will be loaded from database
 }
 
-const TAB_TITLE_KEYS: Record<ListSettingsTabId, string> = {
-  filters: 'listSettings.filtersTab',
-  members: 'lists.members',
-  insights: 'listInsights.tab',
-  admin: 'listSettings.adminTab',
-  projectAgents: 'listSettings.agentsTab',
-}
-
 export function ListSettingsPopover({
   list,
   currentUser,
@@ -74,7 +73,12 @@ export function ListSettingsPopover({
   // Opens on Filters, as the iPad does (ADEV-1233). Which tabs, in what order, is astrid-core's
   // rule (ADEV-536).
   const [activeTab, setActiveTab] = useState<ListSettingsTabId>("filters")
-  const tabs = listSettingsTabs({ isSavedFilter: Boolean(list.isVirtual), canEditSettings })
+  const tabs = settingsLayout({
+    settingsFor: 'list',
+    isSavedFilter: Boolean(list.isVirtual),
+    canEditSettings,
+    inProject: Boolean(list.projectId),
+  }).map(tab => tab.id)
 
   // Ensure activeTab is valid when the viewer's tabs change
   React.useEffect(() => {
@@ -98,7 +102,7 @@ export function ListSettingsPopover({
     >
             {/* Filters, Members, Insights, Admin, then Project & Agents, as astrid-core's `listSettings`
                 says (ADEV-536); a viewer who cannot edit settings gets the first three. */}
-            <SettingsTabs tabs={tabs.map(id => ({ id, title: t(TAB_TITLE_KEYS[id]) }))} active={activeTab} onChange={setActiveTab}>
+            <SettingsTabs tabs={tabs.map(id => ({ id, title: t(SETTINGS_TAB_TITLE_KEYS[id]) }))} active={activeTab} onChange={setActiveTab}>
                 <TabsContent value="filters" className="mt-0 space-y-4">
                   {/* The one tab that is the viewer's own, not the list's (task aa4e7eb0). */}
                   <p className="text-sm theme-text-muted">{t('listSettings.sortAndFiltersAreYours')}</p>

@@ -157,25 +157,30 @@ export async function recordEscalation(args: {
   taskId: string
   targetId: string
   fromStatusRole: string | null
+  /** The Inbox unless given; a merge card's handover stays in Ready (ADEV-1716). */
+  toStatusRole?: string | null
   formerAssigneeId: string | null
+  /** The agent asking, when the task was not assigned to it. */
+  actorId?: string
   reason: TaskAttentionReason
 }): Promise<void> {
-  const { taskId, targetId, fromStatusRole, formerAssigneeId, reason } = args
+  const { taskId, targetId, fromStatusRole, toStatusRole = null, formerAssigneeId, reason } = args
+  const actorId = args.actorId ?? formerAssigneeId
   const events: TaskEventInput[] = [
-    { kind: 'status_changed', from: fromStatusRole, to: null },
+    ...(fromStatusRole === toStatusRole ? [] : [{ kind: 'status_changed' as const, from: fromStatusRole, to: toStatusRole }]),
     { kind: 'assigned', from: formerAssigneeId, to: targetId },
   ]
-  await recordTaskEvents({ taskId, actorId: formerAssigneeId, actorType: 'system', events })
+  await recordTaskEvents({ taskId, actorId, actorType: 'system', events })
   await persistNotifications({
     targets: [{ userId: targetId, kind: 'assigned' }],
-    context: { taskId, actorId: formerAssigneeId },
+    context: { taskId, actorId },
     dedupeKey: `attention:${taskId}:${reason}:${Date.now()}`,
   })
-  await pushWaitingOnPerson({ taskId, targetId, actorId: formerAssigneeId })
+  await pushWaitingOnPerson({ taskId, targetId, actorId })
   // Every open board moves the card now, not at the next sync (ADEV-503 review).
   try {
     const task = await prisma.task.findUnique({ where: { id: taskId }, include: TASK_FULL_INCLUDE })
-    if (task) await broadcastServerTaskMove(task, formerAssigneeId)
+    if (task) await broadcastServerTaskMove(task, actorId)
   } catch (err) {
     log.error({ err, taskId }, 'Failed to announce an escalated task')
   }

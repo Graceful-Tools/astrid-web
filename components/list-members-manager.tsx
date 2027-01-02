@@ -1,7 +1,7 @@
 "use client"
 
 import { useTranslations } from "@/lib/i18n/client"
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useCallback, useRef, type Dispatch, type SetStateAction } from "react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
@@ -10,7 +10,8 @@ import { InviteMemberForm, inviteEmailProblem } from "@/components/list-admin/In
 import { MemberRow } from "@/components/list-admin/MemberRow"
 import { ProjectRoster } from "@/components/list-admin/ProjectRoster"
 import { useFeatureFlags } from "@/contexts/feature-flag-context"
-import { drawnRoster, type DrawnRoster } from "@/lib/list-roster"
+import { ApiError } from "@/lib/api"
+import { drawnRoster, fetchListMembers, fetchProjectMembers, projectRoster, type DrawnRoster } from "@/lib/list-roster"
 import { PROJECT_MEMBERS_FEATURE_KEY } from "@/lib/project-members-shared"
 import { useToast } from "@/hooks/use-toast"
 import type { TaskList, User } from "@/types/task"
@@ -32,9 +33,12 @@ interface Member {
 }
 
 interface ListMembersManagerProps {
-  list: TaskList
-  currentUser: User
-  onUpdate?: (updatedList: TaskList) => void
+  /** Whose people these are: one list's, or a project's (ADEV-1684). */
+  list?: TaskList
+  project?: { id: string; name: string }
+  currentUser: Pick<User, "id">
+  /** A new number reads the people again, after an agent joined or left. */
+  version?: number
   /**
    * Leave this list. Supplied by the caller so there is ONE implementation
    * (task 9377bc2c).
@@ -48,24 +52,109 @@ interface ListMembersManagerProps {
    * away properly.
    */
   onLeave?: (list: TaskList) => void
-  /** The reader left the project this list is in, and with it the lists it gave them (ADEV-1582). */
+  /** The reader left the project, or the one this list is in, and the lists it gave them (ADEV-1582). */
   onLeftProject?: () => void
-  /** Whether the roster drawn is a project's, which offers its own Leave. */
-  onProjectRoster?: (drawn: boolean) => void
+  /** The people by where they are from, once read; null for a list whose people are its own alone. */
+  onRoster?: (roster: DrawnRoster | null) => void
   canEditSettings?: boolean
 }
 
-export function ListMembersManager({ list, currentUser, onUpdate, onLeave, onLeftProject, onProjectRoster, canEditSettings = false }: ListMembersManagerProps) {
+/**
+ * The people of a list or of a project. Anyone who is here through a project is drawn by
+ * ProjectRoster; a list in no project keeps the roster below.
+ */
+export function ListMembersManager({ list, project, currentUser, version = 0, onLeave, onLeftProject, onRoster, canEditSettings = false }: ListMembersManagerProps) {
   const { t } = useTranslations()
-  // `t` is a new function every render; loadMembers must not depend on it.
-  const tRef = useRef(t)
-  useEffect(() => { tRef.current = t })
-  const listRef = useRef(list)
-  const onProjectRosterRef = useRef(onProjectRoster)
-  useEffect(() => { listRef.current = list; onProjectRosterRef.current = onProjectRoster })
+  const { toast } = useToast()
+  // New on every render, and loadMembers must not depend on them.
+  const latest = useRef({ t, toast, list, onRoster })
+  useEffect(() => { latest.current = { t, toast, list, onRoster } })
   const [members, setMembers] = useState<Member[]>([])
   const showsProjectPeople = useFeatureFlags().isEnabled(PROJECT_MEMBERS_FEATURE_KEY)
   const [roster, setRoster] = useState<DrawnRoster | null>(null)
+  const [failed, setFailed] = useState(false)
+  const listId = list?.id
+  const projectId = project?.id
+  const projectName = project?.name ?? ""
+
+  const loadMembers = useCallback(async () => {
+    const draw = (next: DrawnRoster | null) => {
+      setRoster(next)
+      latest.current.onRoster?.(next)
+    }
+    try {
+      if (projectId) {
+        draw(projectRoster({ id: projectId, name: projectName }, await fetchProjectMembers(projectId), currentUser.id))
+        setFailed(false)
+        return
+      }
+      if (!listId) return
+      const data = await fetchListMembers(listId)
+      // v1 names a member's user by `id`; this component was written against
+      // the legacy row's `user_id`, so without this no member linked to their
+      // profile and role changes went to /members/undefined (AWTD-1419). A
+      // pending invite's id is `invite_<id>`, not a user — it gets none.
+      const rows = (data.members ?? []) as unknown as Member[]
+      const { id, privacy, publicListType, listType } = latest.current.list!
+      draw(showsProjectPeople ? drawnRoster({ id, privacy, publicListType, listType }, data, currentUser.id) : null)
+      setMembers(rows.map(m => ({ ...m, user_id: m.user_id ?? (m.type === 'member' ? m.id : undefined) })))
+    } catch (error) {
+      // Somebody who may not see a list's members is told nothing.
+      if (!projectId && error instanceof ApiError && error.status === 403) return
+      console.error("Error loading members:", error)
+      setFailed(true)
+      if (projectId) return
+      latest.current.toast({
+        title: latest.current.t('messages.error'),
+        description: latest.current.t('lists.membersManager.loadFailed'),
+        variant: "destructive",
+      })
+    }
+  }, [listId, projectId, projectName, showsProjectPeople, currentUser.id])
+
+  useEffect(() => {
+    void loadMembers()
+  }, [loadMembers, version])
+
+  if (roster) {
+    return (
+      <ProjectRoster
+        listId={listId}
+        userId={currentUser.id}
+        roster={roster}
+        reload={loadMembers}
+        // Somebody who runs the place has Leave in their own row's menu.
+        leaveButton={project ? !roster.canAddToProject : !canEditSettings}
+        onLeaveList={list && onLeave ? () => onLeave(list) : undefined}
+        onLeftProject={onLeftProject}
+      />
+    )
+  }
+  if (!list) {
+    return failed ? <p role="alert" className="text-sm text-danger">{t('lists.membersManager.loadFailed')}</p> : null
+  }
+  return (
+    <ListPeople
+      list={list}
+      currentUser={currentUser}
+      members={members}
+      setMembers={setMembers}
+      reload={loadMembers}
+      onLeave={onLeave}
+    />
+  )
+}
+
+type ListPeopleProps = Pick<ListMembersManagerProps, "currentUser" | "onLeave"> & {
+  list: TaskList
+  members: Member[]
+  setMembers: Dispatch<SetStateAction<Member[]>>
+  reload: () => Promise<void>
+}
+
+/** The people of a list whose people are its own alone. */
+function ListPeople({ list, currentUser, members, setMembers, reload: loadMembers, onLeave }: ListPeopleProps) {
+  const { t } = useTranslations()
   const [loading, setLoading] = useState(false)
   const [showInviteForm, setShowInviteForm] = useState(false)
   const [inviteEmail, setInviteEmail] = useState("")
@@ -74,49 +163,6 @@ export function ListMembersManager({ list, currentUser, onUpdate, onLeave, onLef
 
   // Owner or admin — canonical helper, not an inline ownerId compare (task e2803305).
   const isAdmin = canUserManageList(currentUser, list as never)
-
-  const loadMembers = useCallback(async () => {
-    try {
-      setLoading(true)
-      
-      const response = await fetch(`/api/v1/lists/${list.id}/members`, {
-        credentials: 'include'
-      })
-      
-      if (!response.ok) {
-        if (response.status === 403) {
-          // No permission to view members - silently return
-          return
-        }
-        throw new Error('Failed to fetch members')
-      }
-      
-      const data = await response.json()
-      // v1 names a member's user by `id`; this component was written against
-      // the legacy row's `user_id`, so without this no member linked to their
-      // profile and role changes went to /members/undefined (AWTD-1419). A
-      // pending invite's id is `invite_<id>`, not a user — it gets none.
-      const rows: Array<Member & { id: string }> = data.members || []
-      const { id, privacy, publicListType, listType } = listRef.current
-      const next = showsProjectPeople ? drawnRoster({ id, privacy, publicListType, listType }, data, currentUser.id) : null
-      setRoster(next)
-      onProjectRosterRef.current?.(next !== null)
-      setMembers(rows.map(m => ({ ...m, user_id: m.user_id ?? (m.type === 'member' ? m.id : undefined) })))
-    } catch (error) {
-      console.error("Error loading members:", error)
-      toast({
-        title: tRef.current('messages.error'),
-        description: tRef.current('lists.membersManager.loadFailed'),
-        variant: "destructive",
-      })
-    } finally {
-      setLoading(false)
-    }
-  }, [list.id, toast, showsProjectPeople, currentUser.id])
-
-  useEffect(() => {
-    loadMembers()
-  }, [list.id, loadMembers])
 
   // Check if current user can leave the list
   const canCurrentUserLeave = () => {
@@ -433,20 +479,6 @@ export function ListMembersManager({ list, currentUser, onUpdate, onLeave, onLef
     }
   }
 
-
-  if (roster) {
-    return (
-      <ProjectRoster
-        listId={list.id}
-        userId={currentUser.id}
-        roster={roster}
-        reload={loadMembers}
-        leaveButton={!canEditSettings}
-        onLeaveList={onLeave && handleLeaveList}
-        onLeftProject={onLeftProject}
-      />
-    )
-  }
 
   const roleItem = (role: "admin" | "member", choose: () => void) => (
     <DropdownMenuItem onClick={(e) => {

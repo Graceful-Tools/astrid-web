@@ -19,6 +19,7 @@ import {
   type GivenRole,
   type ProjectPeopleChange,
 } from '@/lib/core-rules/project-people-core'
+import { nameProjectAgents } from '@/lib/custom-agents/agent-names'
 import { describeMembers, PROJECT_AGENT_SELECT, projectAgentOf } from '@/lib/custom-agents/project-agents'
 import { UNASSIGNED } from '@/lib/default-assignee'
 import { sendProjectInvitationEmail } from '@/lib/email'
@@ -105,6 +106,13 @@ const asRole = (role: unknown): GivenRole => {
 const listsOf = (db: Db, projectId: string): Promise<ProjectList[]> =>
   db.taskList.findMany({ where: { projectId }, select: PROJECT_LIST_SELECT, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })
 
+/** People as a roster draws them: two Jons' agents are told apart, and each agent says whose it is. */
+const describePeople = async <U extends { id: string; name: string | null; email: string; isAIAgent?: boolean | null }>(
+  users: U[],
+  projectId: string,
+  viewerId: string,
+) => describeMembers(await nameProjectAgents(users, projectId), viewerId)
+
 /** A project's people, and its pending invitations for those who may manage them. */
 export async function readProjectMembers(projectId: string, viewerId: string) {
   const project = await loadProject(prisma, projectId)
@@ -112,7 +120,7 @@ export async function readProjectMembers(projectId: string, viewerId: string) {
   if (!people?.role) throw new ProjectPeopleRefusal('PROJECT_NOT_FOUND', 404)
 
   const users = await prisma.user.findMany({ where: { id: { in: people.people.map(p => p.userId) } }, select: PERSON_SELECT })
-  const byId = new Map((await describeMembers(users, viewerId)).map(user => [user.id, user]))
+  const byId = new Map((await describePeople(users, projectId, viewerId)).map(user => [user.id, user]))
   const members = people.people.flatMap(({ userId, role }) => {
     const user = byId.get(userId)
     return user ? [{ user, role }] : []
@@ -263,7 +271,7 @@ async function joinProject(args: {
     })
   }
   const { id, name, email, image, isAIAgent } = person
-  const [user] = await describeMembers([{ id, name, email, image, isAIAgent }], actor.id)
+  const [user] = await describePeople([{ id, name, email, image, isAIAgent }], projectId, actor.id)
   return { user, role: joined.role }
 }
 
@@ -351,7 +359,7 @@ export async function changeProjectMemberRole(args: { projectId: string; userId:
       type: 'project_member_updated', projectId, project, lists: await listsOf(prisma, projectId), personId: userId, role, actor,
     })
   }
-  const [user] = await describeMembers([await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: PERSON_SELECT })], actor.id)
+  const [user] = await describePeople([await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: PERSON_SELECT })], projectId, actor.id)
   return { user, role }
 }
 

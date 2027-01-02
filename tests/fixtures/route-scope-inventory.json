@@ -85,6 +85,7 @@
   "openclaw/agents/[id]/route.ts": "handler-auth",
   "openclaw/agents/route.ts": "handler-auth",
   "openclaw/register/route.ts": "handler-auth",
+  "projects/[id]/agents/route.ts": "all:lists:read,projects:read",
   "projects/[id]/board-rows/route.ts": "all:projects:read,projects:write",
   "projects/[id]/connectors/[connectorId]/route.ts": "all:projects:write",
   "projects/[id]/connectors/[connectorId]/test/route.ts": "all:projects:write",

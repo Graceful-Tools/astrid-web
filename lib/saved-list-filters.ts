@@ -13,11 +13,11 @@ export const savedPriorityFilter = (value?: string | null): number[] => {
 }
 
 /**
- * A list's saved assignee as the live filter (task ADEV-91). `not_current_user` has no
- * list-of-ids form and, like a `current_user` with nobody signed in, stays unfiltered.
+ * A list's saved assignee as the live filter (task ADEV-91). `not_current_user` stays that word,
+ * which matchesAssigneeFilter reads (ADEV-1714). A `current_user` with nobody signed in is unfiltered.
  */
 export const savedAssigneeFilter = (value?: string | null, currentUserId?: string | null): string[] => {
-  if (!value || value === "all" || value === "not_current_user") return []
+  if (!value || value === "all") return []
   if (value === "current_user") return currentUserId ? [currentUserId] : []
   return [value]
 }

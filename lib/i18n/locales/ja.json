@@ -2362,7 +2362,11 @@
     "adminTab": "管理",
     "filtersTab": "フィルター",
     "agentsTab": "プロジェクトとエージェント",
-    "agentsSharedGoals": "これらの目標は、このプロジェクトの他の {count} 件のリストと共有されます。"
+    "agentsSharedGoals": "これらの目標は、このプロジェクトの他の {count} 件のリストと共有されます。",
+    "projectAiAgent": {
+      "everyList": "ここで選んだ内容は、現在このプロジェクトにあるすべてのリストに保存されます。各リストの設定で個別に変更することもできます。",
+      "differs": "リストごとに異なります"
+    }
   },
   "reminderSettings": {
     "title": "リマインダー設定",

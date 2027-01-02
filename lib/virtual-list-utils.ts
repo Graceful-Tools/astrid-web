@@ -1,6 +1,6 @@
 import { Task, TaskList } from "@/types/task"
 import { applyDateFilter, coreDueDateWindow } from "@/lib/date-filter-utils"
-import { isInMyTasksScope } from "@/lib/my-tasks-scope"
+import { isInMyTasksScope, matchesAssigneeFilter, NOT_ME } from "@/lib/my-tasks-scope"
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('virtual-list-utils')
@@ -143,8 +143,8 @@ export function applyVirtualListFilter(
         return task.assigneeId === currentUserId
       } else if (list.filterAssignee === "unassigned") {
         return !task.assigneeId
-      } else if (list.filterAssignee === "not_current_user") {
-        return task.assigneeId !== currentUserId && task.assigneeId !== null
+      } else if (list.filterAssignee === NOT_ME) {
+        return matchesAssigneeFilter(task, [NOT_ME], currentUserId)
       } else {
         // Specific user ID
         return task.assigneeId === list.filterAssignee

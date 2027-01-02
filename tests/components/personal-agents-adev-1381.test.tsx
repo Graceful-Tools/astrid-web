@@ -137,7 +137,7 @@ describe('your agents in a list\'s settings', () => {
     api.get.mockResolvedValueOnce(mine([])).mockResolvedValue(mine([{ id: 'list-1', workFrom: 'onlyMe' }]))
     api.post.mockResolvedValue(answers({}))
     const onMembersChanged = vi.fn()
-    render(<MyListAgents listId="list-1" onMembersChanged={onMembersChanged} />)
+    render(<MyListAgents subject={{ for: 'list', id: 'list-1' }} onMembersChanged={onMembersChanged} />)
     expect(await screen.findByText("Jon's Claude")).toBeInTheDocument()
     expect(screen.queryByTestId('agent-work-from')).not.toBeInTheDocument()
 
@@ -151,7 +151,7 @@ describe('your agents in a list\'s settings', () => {
     api.get.mockResolvedValue(mine([{ id: 'list-1', workFrom: 'everyoneOnList' }]))
     api.del.mockRejectedValue(new Error('no'))
     const onMembersChanged = vi.fn()
-    render(<MyListAgents listId="list-1" onMembersChanged={onMembersChanged} />)
+    render(<MyListAgents subject={{ for: 'list', id: 'list-1' }} onMembersChanged={onMembersChanged} />)
     expect(await screen.findByTestId('agent-work-from')).toHaveTextContent('Everyone on this list')
     fireEvent.click(screen.getByRole('button', { name: 'Remove Agent' }))
     await waitFor(() => expect(api.toastError).toHaveBeenCalled())
@@ -161,7 +161,7 @@ describe('your agents in a list\'s settings', () => {
 
   it('draws nothing for a person with no agent of their own', async () => {
     api.get.mockResolvedValue(answers({ agents: [] }))
-    const { container } = render(<MyListAgents listId="list-1" onMembersChanged={() => {}} />)
+    const { container } = render(<MyListAgents subject={{ for: 'list', id: 'list-1' }} onMembersChanged={() => {}} />)
     await waitFor(() => expect(api.get).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
   })

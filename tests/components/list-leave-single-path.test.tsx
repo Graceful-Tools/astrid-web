@@ -91,7 +91,6 @@ describe('leaving a list has one implementation (task 9377bc2c)', () => {
       <ListMembersManager
         list={LIST}
         currentUser={CURRENT_USER}
-        onUpdate={vi.fn()}
         onLeave={onLeave}
       />
     )

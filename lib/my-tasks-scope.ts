@@ -41,9 +41,20 @@ export function matchesPriorityFilter(task: MyTasksScopeTask, priorities: number
   return priorities.length === 0 || priorities.includes(task.priority || 0)
 }
 
-/** The assignee filter every list applies: no assignee matches `'unassigned'`. */
-export function matchesAssigneeFilter(task: MyTasksScopeTask, assignees: string[]): boolean {
-  return assignees.length === 0 || assignees.includes(task.assigneeId || 'unassigned')
+/** The assignee filter's "Not me (others)": assigned to somebody, and not to the reader. */
+export const NOT_ME = 'not_current_user'
+
+/**
+ * The assignee filter every list applies, as astrid-core's `matches_assignee` does: no assignee
+ * matches `'unassigned'`, and never {@link NOT_ME} (ADEV-1714).
+ */
+export function matchesAssigneeFilter(task: MyTasksScopeTask, assignees: string[], userId?: string | null): boolean {
+  const assignee = task.assigneeId || task.assignee?.id
+  return (
+    assignees.length === 0 ||
+    assignees.includes(assignee || 'unassigned') ||
+    (assignees.includes(NOT_ME) && Boolean(assignee) && assignee !== userId)
+  )
 }
 
 /** In My Tasks, before completion, due date and sort. `filterAssignee` is not read (D25). */

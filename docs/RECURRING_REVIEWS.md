@@ -38,6 +38,7 @@ are switched off.
 | `[mac] [recurring] Workflow audit` | Where did agent work lose time or fail last week, and what one change prevents it? | [`scripts/recurring/workflow-audit.prompt.md`](../scripts/recurring/workflow-audit.prompt.md) | weekly | `gh` (run history and logs), local transcripts; a Mac session |
 | `[recurring] Rule verification` | Do the shared rules (repeats, permissions, Waiting) hold for inputs nobody wrote a test for? | [`scripts/recurring/rule-verification.prompt.md`](../scripts/recurring/rule-verification.prompt.md) | weekly | the astrid-core checkout with a Rust toolchain; Kani for the proofs (missing is `could not measure`) |
 | `[recurring] White label drill` | Could a partner install, upgrade, brand and run agents on what we ship, using only our docs? | [`scripts/recurring/white-label-drill.prompt.md`](../scripts/recurring/white-label-drill.prompt.md) | weekly | `gh` (run history and logs); the runs themselves are GitHub's |
+| `[mac] [recurring] Market review` | What should Astrid add, change, simplify or remove next, judging by what people say about similar apps? | [`scripts/recurring/market-review.prompt.md`](../scripts/recurring/market-review.prompt.md) | weekly, due Saturday | web search, which cloud runs don't have; a Mac session |
 
 ### Who owns what, in short
 
@@ -50,6 +51,7 @@ are switched off.
 | Agent sessions, CI failures, ship-bot holds, merge churn, hook and permission blocks, board flow | Workflow audit | skip it |
 | Whether the shared rules (repeats, permissions, Waiting) hold for inputs no test names: property tests and bounded proofs | Rule verification | skip it |
 | The partner path: image, upgrade, release age, white label docs, agents on a partner's server | White label drill | skip it |
+| What people want from apps like ours, and what Astrid should add, simplify or remove | Market review | skip it |
 
 A run that notices something owned by another review mentions it in its summary under
 "Seen, owned elsewhere" and does not file it.
@@ -105,7 +107,8 @@ and a prompt may tighten them but never loosen them.
    - gives evidence (`file:line`, or the command and its output), why it matters, the concrete
      change, and a done-when;
    - goes to **Ready**, assigned to the agent mailbox, priority by impact (3 only for a security
-     hole or live breakage);
+     hole or live breakage). The one exception is the market review: what Astrid should become is
+     Jon's call, so its proposals go to Jon's Inbox as Decision cards;
    - is created with MCP `create_task { listId, ... }` (it takes no `agent` field), checking the
      response's `lists` is not empty. Fallback: `npx tsx scripts/create-task.ts "<title>"
      "<description>" -p <n>` (`scripts/file-ios-task.ts` for the iOS board). The scripts set no

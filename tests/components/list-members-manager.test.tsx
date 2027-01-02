@@ -148,7 +148,6 @@ describe('ListMembersManager', () => {
       <ListMembersManager 
         list={mockList}
         currentUser={currentUser}
-        onUpdate={() => {}}
       />
     )
     
@@ -171,7 +170,6 @@ describe('ListMembersManager', () => {
       <ListMembersManager 
         list={mockList}
         currentUser={currentUser}
-        onUpdate={() => {}}
       />
     )
     
@@ -189,13 +187,11 @@ describe('ListMembersManager', () => {
 
   it('allows inviting new members', { timeout: 15000 }, async () => {
     const user = userEvent.setup()
-    const mockOnUpdate = vi.fn()
     
     render(
       <ListMembersManager 
         list={mockList}
         currentUser={currentUser}
-        onUpdate={mockOnUpdate}
       />
     )
     
@@ -235,7 +231,6 @@ describe('ListMembersManager', () => {
       <ListMembersManager 
         list={mockList}
         currentUser={currentUser}
-        onUpdate={() => {}}
       />
     )
     
@@ -265,13 +260,11 @@ describe('ListMembersManager', () => {
 
   it('allows current user to leave list', async () => {
     const user = userEvent.setup()
-    const mockOnUpdate = vi.fn()
     
     render(
       <ListMembersManager 
         list={mockList}
         currentUser={currentUser}
-        onUpdate={mockOnUpdate}
       />
     )
     
@@ -310,7 +303,6 @@ describe('ListMembersManager', () => {
       <ListMembersManager 
         list={mockList}
         currentUser={regularUser}
-        onUpdate={() => {}}
       />
     )
     
@@ -342,7 +334,6 @@ describe('ListMembersManager', () => {
       <ListMembersManager 
         list={mockList}
         currentUser={currentUser}
-        onUpdate={() => {}}
       />
     )
     
@@ -361,7 +352,6 @@ describe('ListMembersManager', () => {
       <ListMembersManager 
         list={mockList}
         currentUser={currentUser}
-        onUpdate={() => {}}
       />
     )
     
@@ -376,7 +366,6 @@ describe('ListMembersManager', () => {
       <ListMembersManager 
         list={mockList}
         currentUser={currentUser}
-        onUpdate={() => {}}
       />
     )
     

@@ -43,6 +43,9 @@ import {
   type TradeoffPolicy,
 } from "@/lib/orchestration-policy"
 import type { ProjectGoal } from "@/lib/goals-guardrails"
+import { useAsyncData } from "@/hooks/useAsyncData"
+import { fetchProjectMembers } from "@/lib/list-roster"
+import { subjectPath } from "@/lib/settings-subject"
 import type { TaskList } from "@/types/task"
 
 /** GET /api/v1/lists/:id/orchestration-policy (services/orchestration-policy.service.ts). */
@@ -64,21 +67,23 @@ const PERSON = "person:"
 type Part = "agents" | "tradeoff"
 const ALL_PARTS: Part[] = ["agents", "tradeoff"]
 
-interface OrchestrationPolicySectionProps {
-  list: TaskList
-  /**
-   * Which scopes to draw. List settings draws what the list has (both, or only its own); the
-   * project screen draws "project" alone (ADEV-430).
-   */
-  scopes?: Scope[]
+type OrchestrationPolicySectionProps = {
   /** "agents" is routing, the nine actions and who is asked; "tradeoff" is How ideas are judged. */
   parts?: Part[]
+} & ({ list: TaskList; project?: undefined } | { project: { id: string }; list?: undefined })
+
+/** Somebody the policy can name: on the list, or in the project. */
+interface PolicyPerson {
+  id: string
+  name?: string | null
+  email?: string | null
 }
 
 /**
  * The orchestration policy in list settings (AWTD-1693): who takes this board's unassigned Ready
  * work, what an agent may do alone, and who it asks. One policy per project, which this list may
- * override field by field; a list with no project has only its own.
+ * override field by field; a list with no project has only its own. Project settings draws the
+ * project's policy alone, in the same rows (ADEV-1684).
  *
  * Every choice saves at once, like the switches beside it. The server resolves and answers the
  * effective policy (the browser has no core build for these rules); "inherit" labels show what
@@ -86,26 +91,32 @@ interface OrchestrationPolicySectionProps {
  *
  * Loaded lazily from list-admin-settings.tsx, so it costs no route its first load.
  */
-/** A response that is not the policy view (an error body, an older server) hides the section. */
-function isPolicyView(data: unknown): data is PolicyView {
-  if (!data || typeof data !== "object") return false
-  const view = data as Partial<PolicyView>
-  return !!view.effective && !!view.canEdit && typeof view.canEdit === "object"
+/** A response that is not a policy view (an error body, an older server) hides the section. */
+function policyView(data: unknown): PolicyView | null {
+  if (!data || typeof data !== "object") return null
+  const view = data as Partial<Omit<PolicyView, "canEdit">> & { canEdit?: PolicyView["canEdit"] | boolean }
+  if (!view.effective) return null
+  // A project answers for itself alone: no list, and one yes or no.
+  if (typeof view.canEdit === "boolean") {
+    return { ...(view as PolicyView), list: null, canEdit: { list: false, project: view.canEdit } }
+  }
+  return view.canEdit ? (view as PolicyView) : null
 }
 
-export default function OrchestrationPolicySection({ list, scopes: onlyScopes, parts = ALL_PARTS }: OrchestrationPolicySectionProps) {
+export default function OrchestrationPolicySection({ list, project, parts = ALL_PARTS }: OrchestrationPolicySectionProps) {
   const { t } = useTranslations()
   const [view, setView] = useState<PolicyView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState<Scope | null>(null)
+  const projectId = project?.id
 
-  const url = `/api/v1/lists/${encodeURIComponent(list.id)}/orchestration-policy`
+  const url = `${subjectPath(projectId ? { for: "project", id: projectId } : { for: "list", id: list!.id })}/orchestration-policy`
 
   useEffect(() => {
     let cancelled = false
     fetch(url, { credentials: "include" })
       .then(response => (response.ok ? response.json() : null))
-      .then(data => { if (!cancelled && isPolicyView(data)) setView(data) })
+      .then(data => { if (!cancelled) setView(current => policyView(data) ?? current) })
       .catch(() => {})
     return () => { cancelled = true }
   }, [url])
@@ -113,7 +124,14 @@ export default function OrchestrationPolicySection({ list, scopes: onlyScopes, p
   // The project's goals, for the trade-off's goal order.
   const { state: goals } = useProjectGoals(view?.projectId ?? undefined)
 
-  const members = useMemo(() => getAllListMembers(list as never), [list])
+  const { data: inProject } = useAsyncData<PolicyPerson[]>(
+    async signal => (await fetchProjectMembers(projectId!, signal)).members.map(({ user }) => user),
+    { queryKey: projectId ?? "", skip: !projectId },
+  )
+  const members = useMemo<PolicyPerson[]>(
+    () => (list ? getAllListMembers(list as never) : inProject ?? []),
+    [list, inProject],
+  )
   const agents = useMemo(
     () => [...new Set(members.map(member => agentMailboxFromEmail(member.email)).filter((m): m is string => !!m))],
     [members],
@@ -138,7 +156,7 @@ export default function OrchestrationPolicySection({ list, scopes: onlyScopes, p
       if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : t("orchestrationPolicy.saveFailed"))
       // A project write answers the project's view; re-read the list's so its effective policy follows.
       const fresh = scope === "project" ? await fetch(url, { credentials: "include" }).then(r => r.json()) : data
-      if (isPolicyView(fresh)) setView(fresh)
+      setView(current => policyView(fresh) ?? current)
     } catch (err) {
       setError(err instanceof Error ? err.message : t("orchestrationPolicy.saveFailed"))
     } finally {
@@ -147,10 +165,8 @@ export default function OrchestrationPolicySection({ list, scopes: onlyScopes, p
   }, [t, url, view])
 
   if (!view) return null
-  const available: Scope[] = view.projectId ? ["project", "list"] : ["list"]
-  const scopes = available.filter(scope => !onlyScopes || onlyScopes.includes(scope))
+  const scopes: Scope[] = [...(view.projectId ? ["project" as const] : []), ...(list ? ["list" as const] : [])]
   if (!view.canEdit.list && !view.canEdit.project) return null
-  const projectScreen = !!onlyScopes && !onlyScopes.includes("list")
   const agentsShown = parts.includes("agents")
   const tradeoffShown = parts.includes("tradeoff")
 
@@ -166,8 +182,8 @@ export default function OrchestrationPolicySection({ list, scopes: onlyScopes, p
   const routingLabel = (assignTo: string | null) => assignTo ?? t("orchestrationPolicy.routing.anyAgent")
 
   return (
-    <div className={projectScreen || !agentsShown ? "space-y-3" : "border-t theme-border pt-4 space-y-3"} data-testid="orchestration-policy">
-      {!projectScreen && agentsShown && (
+    <div className={agentsShown ? "border-t theme-border pt-4 space-y-3" : "space-y-3"} data-testid="orchestration-policy">
+      {agentsShown && (
         <>
           <div className="flex items-center space-x-2">
             <ShieldCheck className="w-4 h-4 text-brand" />
@@ -195,7 +211,7 @@ export default function OrchestrationPolicySection({ list, scopes: onlyScopes, p
           ? INHERIT
           : escalation.to === "people" ? `${PERSON}${escalation.userIds[0] ?? ""}` : escalation.to
         const personOptions = [
-          ...people.map(person => ({ id: person.id, label: person.name || person.email })),
+          ...people.map(person => ({ id: person.id, label: person.name || person.email || person.id })),
           ...(escalation?.to === "people" && escalation.userIds[0] && !people.some(p => p.id === escalation.userIds[0])
             ? [{ id: escalation.userIds[0], label: escalationLabel(escalation) }]
             : []),
@@ -203,7 +219,7 @@ export default function OrchestrationPolicySection({ list, scopes: onlyScopes, p
 
         return (
           <div key={scope} className="space-y-2" data-testid={`orchestration-policy-${scope}`}>
-            {!projectScreen && agentsShown && (
+            {agentsShown && (
               <div className="space-y-0.5">
                 <Label className="text-sm theme-text-secondary">{t(`orchestrationPolicy.scope.${scope}`)}</Label>
                 <p className="text-xs theme-text-muted">{t(`orchestrationPolicy.scope.${scope}Help`)}</p>
@@ -311,7 +327,7 @@ export default function OrchestrationPolicySection({ list, scopes: onlyScopes, p
         )
       })}
 
-      {!projectScreen && agentsShown && (
+      {list && agentsShown && (
       <div className="space-y-1" data-testid="orchestration-policy-effective">
         <Label className="text-sm theme-text-secondary">{t("orchestrationPolicy.effective")}</Label>
         <ul className="text-xs theme-text-muted space-y-0.5">

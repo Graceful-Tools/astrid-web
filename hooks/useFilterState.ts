@@ -400,7 +400,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     // Not in My Tasks, which is already only what is assigned to you and does not read it
     // (lib/my-tasks-scope.ts, AWTD-1583 / astrid-core D25).
     if (activeFilters.assignee.length > 0 && selectedListId !== "my-tasks") {
-      filtered = filtered.filter(task => matchesAssigneeFilter(task, activeFilters.assignee))
+      filtered = filtered.filter(task => matchesAssigneeFilter(task, activeFilters.assignee, userId))
     }
 
     // Board state filter: the columns the viewer hides (ADEV-397). My Tasks has none.

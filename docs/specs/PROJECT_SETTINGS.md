@@ -111,6 +111,18 @@ Delete / Cancel / Save footer stay put, and the body between them is the only th
 a **Members** tab before **Admin** while `project_members` is on; see
 [PROJECT_MEMBERSHIP.md](./PROJECT_MEMBERSHIP.md) → *Screens*. Without the flag it has no tabs.
 
+**Since ADEV-1684** it also has the list's **Project & Agents** tab, last as in a list. Both windows
+draw the tabs and sections astrid-core's `listSettings` answers (`lib/list-settings-layout.ts`), with
+the same components:
+
+- Task ID prefix, board columns, board rows, goals and guardrails, how ideas are judged and the agent
+  policy are the project's own, so both places edit the same ones.
+- **AI agent** settings are stored on lists only. A choice here is saved on every list now in the
+  project, and the screen says when they differ. A list added later keeps its own.
+- **Which agents are alive** covers all the project's lists (`GET /api/v1/projects/:id/agents`).
+- Left out, since they are one list's: which project it is in, board on or off, the list's own policy
+  overrides and its loop recipe.
+
 | Setting | Lives in |
 |---|---|
 | Goals and guardrails, data sources, how ideas are judged | A list's settings → Agents |

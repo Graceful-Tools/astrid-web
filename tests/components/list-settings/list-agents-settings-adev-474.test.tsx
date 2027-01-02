@@ -73,8 +73,9 @@ describe('ADEV-474 Agents tab', () => {
     render(<ListAgentsSettings list={alone} canEditSettings onUpdate={() => {}} />)
     expect(screen.getByTestId('list-agents-goals')).toBeTruthy()
     expect(screen.getByTestId('edit-goals')).toBeTruthy()
-    expect(await screen.findByTestId('policy-tradeoff')).toBeTruthy()
-    expect(await screen.findByTestId('policy-agents')).toBeTruthy()
+    // ADEV-1684: core gives it no "How ideas are judged", so the policy keeps its trade-off part.
+    expect(await screen.findByTestId('policy-agents+tradeoff')).toBeTruthy()
+    expect(screen.queryByTestId('list-agents-judged')).toBeNull()
     expect(screen.queryByTestId('list-agents-goals-shared')).toBeNull()
     expect(screen.getByTestId('ai-agent')).toBeTruthy()
   })
