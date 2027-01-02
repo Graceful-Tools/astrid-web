@@ -1283,6 +1283,9 @@ What the person's other devices are told (ADEV-1695):
   `content-available` background push with these at the top level; Android gets a data-only message, so
   every value is a string and both id lists are comma-separated. A build that does not send the flag gets no such push. Send it on every registration:
   leaving it out turns it off.
+- `POST /api/v1/users/me/apns-tokens` also answers `delivers`: whether this server is set up to send to
+  Apple (ADEV-1757). While it is false or missing, the Apple apps post their own notification when a task
+  starts waiting on the person; once it is true the push is the only one.
 - Silent pushes can be delayed or dropped. On opening, also read the list and take down the OS
   notifications of tasks and chats that have only read rows.
 
