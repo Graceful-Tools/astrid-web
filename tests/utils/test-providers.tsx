@@ -92,7 +92,7 @@ export function makeMainContentProps(overrides: Partial<MainContentTestProps> = 
       setPriority: vi.fn(), setAssignee: vi.fn(), setDueDate: vi.fn(), setHiddenStatuses: vi.fn(), setCompleted: vi.fn(), setSortBy: vi.fn(),
       hasActiveFilters: false,
       clearAllFilters: vi.fn(),
-      myTasks: { values: myTasksView({}), onChange: vi.fn() },
+      myTasks: { values: myTasksView({}), onChange: vi.fn(), loading: false },
     },
     selectedTaskId: '',
     showSettingsPopover: null, setShowSettingsPopover: vi.fn(),

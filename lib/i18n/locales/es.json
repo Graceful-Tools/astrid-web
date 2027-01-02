@@ -925,6 +925,9 @@
     "releaseToRefresh": "Suelta para actualizar",
     "clearAll": "Borrar todo"
   },
+  "filtered": {
+    "hide_sentence": "Ocultar la línea de filtros"
+  },
   "search": {
     "placeholder": "Buscar tareas y usuarios",
     "noResults": "No se encontraron resultados",

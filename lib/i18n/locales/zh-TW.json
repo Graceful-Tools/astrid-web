@@ -925,6 +925,9 @@
     "releaseToRefresh": "放開重新整理",
     "clearAll": "全部清除"
   },
+  "filtered": {
+    "hide_sentence": "隱藏篩選列"
+  },
   "search": {
     "placeholder": "搜尋任務和使用者",
     "noResults": "未找到結果",

@@ -925,6 +925,9 @@
     "releaseToRefresh": "Relâchez pour actualiser",
     "clearAll": "Tout effacer"
   },
+  "filtered": {
+    "hide_sentence": "Masquer la ligne des filtres"
+  },
   "search": {
     "placeholder": "Rechercher des tâches et des utilisateurs",
     "noResults": "Aucun résultat trouvé",
