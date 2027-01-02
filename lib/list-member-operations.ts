@@ -16,10 +16,10 @@
  * for permission/role checks against an in-memory list shape).
  */
 
-import { prisma } from "./prisma"
+import { getPrisma8 } from "./prisma8"
 import { RedisCache } from "./redis"
 import { createLogger } from "./logger"
-import { safeUserSelect } from "./user-select"
+import { SAFE_USER_NAMES } from "./user-select"
 
 const log = createLogger("list-member-operations")
 
@@ -51,14 +51,13 @@ export function invalidateMemberCache(userId: string): Promise<void> {
  * Load a list with the relations needed to derive member IDs for SSE /
  * cache fanout: owner + listMembers.user.
  */
-export function loadListWithMembers(listId: string) {
-  return prisma.taskList.findUnique({
-    where: { id: listId },
-    include: {
-      owner: { select: safeUserSelect },
-      listMembers: { include: { user: { select: safeUserSelect } } },
-    },
-  })
+export async function loadListWithMembers(listId: string) {
+  const db = await getPrisma8()
+  return db.orm.public.TaskList
+    .where({ id: listId })
+    .include("owner", user => user.select(...SAFE_USER_NAMES))
+    .include("listMembers", members => members.include("user", user => user.select(...SAFE_USER_NAMES)))
+    .first()
 }
 
 /**
@@ -77,13 +76,11 @@ export async function isLastAdminInList(args: {
 }): Promise<boolean> {
   if (!args.removingAdmin) return false
 
-  const adminCount = await prisma.listMember.count({
-    where: { listId: args.listId, role: "admin" },
-  })
-  const list = await prisma.taskList.findUnique({
-    where: { id: args.listId },
-    select: { ownerId: true },
-  })
+  const db = await getPrisma8()
+  const { adminCount } = await db.orm.public.ListMember
+    .where({ listId: args.listId, role: "admin" })
+    .aggregate(admins => ({ adminCount: admins.count() }))
+  const list = await db.orm.public.TaskList.where({ id: args.listId }).select("ownerId").first()
 
   const totalAdmins = adminCount + (list?.ownerId ? 1 : 0)
   return totalAdmins <= 1

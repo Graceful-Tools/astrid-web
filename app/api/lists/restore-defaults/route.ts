@@ -27,14 +27,14 @@ export async function POST(request: NextRequest) {
     // First, remove existing default saved filters for this user
     // Delete by virtualListType AND by name to prevent duplicates
     const defaultNames = ["Today", "Not in a List", "I've Assigned"]
-    await deleteListsWithImageRelease({
-      ownerId: userId,
-      isVirtual: true,
-      OR: [
-        { virtualListType: { in: ["today", "not-in-list", "assigned"] } },
-        { name: { in: defaultNames } }
-      ]
-    })
+    await deleteListsWithImageRelease((list, { fns }) => fns.and(
+      list.ownerId.eq(userId),
+      list.isVirtual.eq(true),
+      fns.or(
+        list.virtualListType.in(["today", "not-in-list", "assigned"]),
+        list.name.in(defaultNames),
+      ),
+    ))
 
     // Create the default saved filter lists based on README specs
     const defaultLists = [

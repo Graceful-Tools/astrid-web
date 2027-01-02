@@ -11,6 +11,7 @@ import { DEFAULT_LIST_COLOR, isListColor } from '@/lib/brand/colors'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { definedOnly } from '@/lib/prisma-values'
+import { TASK_USER_COLUMNS } from '@/lib/user-select'
 import { nameListAgents } from '@/lib/custom-agents/agent-names'
 import { getMultipleListTaskCounts } from '@/lib/task-count-utils'
 import { resolveDefaultAssignees, pickDefaultAssignee } from '@/lib/default-assignee'
@@ -314,44 +315,41 @@ export const POST = withAuth(
     const people = await resolveNewListPeople(auth.userId, body)
     if (!people.ok) return NextResponse.json(people.body, { status: people.status })
 
+    const columns = {
+      name,
+      description: body.description || '',
+      color: body.color || DEFAULT_LIST_COLOR,
+      privacy: body.privacy || 'PRIVATE',
+      ownerId: auth.userId,
+      projectId,
+      // Saved, not left null: a client that reads a missing sort as Manual (ADEV-894).
+      sortBy: 'auto',
+      ...definedOnly({
+        imageUrl: body.imageUrl,
+        defaultAssigneeId: body.defaultAssigneeId,
+        defaultPriority: body.defaultPriority,
+        defaultRepeating: body.defaultRepeating,
+        defaultIsPrivate: body.defaultIsPrivate,
+        defaultDueDate: body.defaultDueDate,
+        githubRepositoryId: body.githubRepositoryId,
+        preferredAiProvider: body.preferredAiProvider,
+      }),
+    }
+
     let list
     try {
       list = await createListWithImageOwnership(
         body.imageUrl,
         auth.userId,
-        client => client.taskList.create({
-          data: {
-            name,
-            description: body.description || '',
-            color: body.color || DEFAULT_LIST_COLOR,
-            privacy: body.privacy || 'PRIVATE',
-            ownerId: auth.userId,
-            projectId,
-            // Saved, not left null: a client that reads a missing sort as Manual (ADEV-894).
-            sortBy: 'auto',
-            ...definedOnly({
-              imageUrl: body.imageUrl,
-              defaultAssigneeId: body.defaultAssigneeId,
-              defaultPriority: body.defaultPriority,
-              defaultRepeating: body.defaultRepeating,
-              defaultIsPrivate: body.defaultIsPrivate,
-              defaultDueDate: body.defaultDueDate,
-              githubRepositoryId: body.githubRepositoryId,
-              preferredAiProvider: body.preferredAiProvider,
-            }),
-            listMembers: { create: people.members },
-          },
-          include: {
-            owner: {
-              select: { id: true, name: true, email: true, image: true, isAIAgent: true, aiAgentType: true }
-            },
-            listMembers: {
-              include: {
-                user: { select: { id: true, name: true, email: true, image: true, isAIAgent: true, aiAgentType: true } }
-              }
-            }
-          },
-        }),
+        models => {
+          const lists = models.TaskList
+            .include('owner', user => user.select(...TASK_USER_COLUMNS))
+            .include('listMembers', members => members.include('user', user => user.select(...TASK_USER_COLUMNS)))
+          // Prisma 8 fails when asked to create no members.
+          return people.members.length === 0
+            ? lists.create(columns)
+            : lists.create({ ...columns, listMembers: seats => seats.create(people.members) })
+        },
       )
     } catch (error) {
       if (error instanceof ListImageClaimError) {

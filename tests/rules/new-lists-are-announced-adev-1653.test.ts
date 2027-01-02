@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { PRISMA8_CREATES, prisma8Write } from '@/tests/helpers/prisma8-writes'
 
 const ROOT = join(__dirname, '..', '..')
 const SCANNED = ['app', 'lib', 'services', 'mcp']
@@ -17,7 +18,11 @@ const ALLOWED: Record<string, string> = {
   'lib/default-lists.ts': 'runs while the account is being created: nobody has read its lists, so none are cached',
 }
 
-const CREATE = /\.taskList\s*\.(?:create|upsert)\(/g
+/** On Prisma 7, on Prisma 8, and through the helper that claims a new list's picture (ADEV-1770). */
+const CREATE = new RegExp(
+  [String.raw`\.taskList\s*\.(?:create|upsert)\(`, prisma8Write(['TaskList'], PRISMA8_CREATES).source, String.raw`\bcreateListWithImageOwnership\(`].join('|'),
+  'g',
+)
 const ANNOUNCE = /\bafterListCreated\(/g
 /** Lists mirrored from GitHub in bulk belong to one person, whose cached sets are cleared directly. */
 const CREATE_MANY = /\.taskList\s*\.(?:createMany|createManyAndReturn)\(/g
@@ -42,6 +47,8 @@ describe('every list creation is announced (ADEV-1653)', () => {
     expect(unannounced('await prisma.taskList.create({ data })')).toBe(true)
     expect(unannounced('await tx.taskList.create({ data }); await tx.taskList.create({ data }); await afterListCreated({})')).toBe(true)
     expect(unannounced('await prisma.taskList.createMany({ data })')).toBe(true)
+    expect(unannounced(`await db.orm.public.TaskList.select('id').create({ name })`)).toBe(true)
+    expect(unannounced('await createListWithImageOwnership(imageUrl, userId, models => newList(models).create({ name }))')).toBe(true)
     expect(unannounced('await prisma.taskList.create({ data }); await afterListCreated({})')).toBe(false)
   })
 

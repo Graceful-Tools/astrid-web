@@ -3,7 +3,10 @@ import { DEFAULT_LIST_COLOR, isListColor } from '@/lib/brand/colors'
 import { isV1ListPrivacy, V1_LIST_PRIVACY_VALUES } from '@/lib/api-contracts/v1-request-shapes'
 import type { Prisma } from '@prisma/client'
 import { prisma } from "@/lib/prisma"
+import { getPrisma8 } from '@/lib/prisma8'
+import { withTaskCount, type Models } from '@/lib/prisma8-shapes'
 import { definedOnly } from '@/lib/prisma-values'
+import { SAFE_USER_NAMES } from '@/lib/user-select'
 import { getConsistentDefaultImage } from "@/lib/default-images"
 import { listVisibilityWhere } from "@/lib/list-permissions"
 import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
@@ -37,6 +40,11 @@ const safeUserSelect = {
   image: true,
   isAIAgent: true,
 } as const
+
+/** A list with what the create answers. */
+const newList = (models: Models) => models.TaskList
+  .include('owner', owner => owner.select(...SAFE_USER_NAMES))
+  .include('tasks', tasks => tasks.count())
 
 export async function GET(request: NextRequest) {
   try {
@@ -223,35 +231,25 @@ export async function POST(request: NextRequest) {
     if (!people.ok) return NextResponse.json(people.body, { status: people.status })
 
     // Create the list first to get the ID, then assign consistent default image
-    const listData: any = {
+    const listData = {
       name: data.name.trim(),
-      description: data.description,
       color: data.color || DEFAULT_LIST_COLOR,
-      privacy: data.privacy,
-      imageUrl: data.imageUrl, // Use provided imageUrl or null
       ownerId: session.user.id,
       projectId: data.projectId || null,
       listType: data.listType || "regular",
       // Saved, not left null: a client that reads a missing sort as Manual (ADEV-894).
       sortBy: "auto",
       // The four TaskList.status* fields are not seeded: AWTD-853 retired them.
-    }
-
-    // Only include optional fields if they have values
-    if (data.defaultAssigneeId !== undefined) {
-      listData.defaultAssigneeId = data.defaultAssigneeId
-    }
-    if (data.defaultPriority !== undefined) {
-      listData.defaultPriority = data.defaultPriority
-    }
-    if (data.defaultRepeating !== undefined) {
-      listData.defaultRepeating = data.defaultRepeating
-    }
-    if (data.defaultIsPrivate !== undefined) {
-      listData.defaultIsPrivate = data.defaultIsPrivate
-    }
-    if (data.defaultDueDate !== undefined) {
-      listData.defaultDueDate = data.defaultDueDate
+      ...definedOnly({
+        description: data.description,
+        privacy: data.privacy as CreateListData["privacy"] | undefined,
+        imageUrl: data.imageUrl,
+        defaultAssigneeId: data.defaultAssigneeId,
+        defaultPriority: data.defaultPriority,
+        defaultRepeating: data.defaultRepeating,
+        defaultIsPrivate: data.defaultIsPrivate,
+        defaultDueDate: data.defaultDueDate,
+      }),
     }
 
     let list: any
@@ -260,17 +258,7 @@ export async function POST(request: NextRequest) {
       list = await createListWithImageOwnership(
         data.imageUrl,
         session.user.id,
-        client => client.taskList.create({
-          data: definedOnly(listData) as Prisma.TaskListUncheckedCreateInput,
-          include: {
-            owner: { select: safeUserSelect },
-            _count: {
-              select: {
-                tasks: true,
-              },
-            },
-          },
-        }),
+        async models => withTaskCount(await newList(models).create(listData)),
       )
 
     } catch (error) {
@@ -285,18 +273,9 @@ export async function POST(request: NextRequest) {
     let updatedList = list
     if (list && !list.imageUrl) {
       const consistentImage = getConsistentDefaultImage(list.id)
-      updatedList = await prisma.taskList.update({
-        where: { id: list.id },
-        data: { imageUrl: consistentImage.filename },
-        include: {
-          owner: { select: safeUserSelect },
-          _count: {
-            select: {
-              tasks: true,
-            },
-          },
-        },
-      })
+      const db = await getPrisma8()
+      const withImage = await newList(db.orm.public).where({ id: list.id }).updateFirst({ imageUrl: consistentImage.filename })
+      if (withImage) updatedList = withTaskCount(withImage)
     }
 
     // Manually fetch defaultAssignee if it's a valid user ID (not "unassigned")

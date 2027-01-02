@@ -17,6 +17,9 @@ import { PERSONAL_AGENT_TYPE } from '@/lib/custom-agents/personal-agent'
 type Row<Model extends string> = ModelAccessor<Contract, Model, 'public'>
 type Tools<Model extends string> = ModelCallbackTools<Contract, Model, 'public'>
 
+/** A condition on a list, for a helper that takes one. It must name whose lists they are. */
+export type ListCondition = (list: Row<'TaskList'>, tools: Tools<'TaskList'>) => ReturnType<Tools<'TaskList'>['fns']['and']>
+
 /**
  * Lists this person is on: `onListWhere` in lib/list-people.ts. Also the lists whose TASKS they may
  * open, `listVisibilityWhere(id, { includePublic: false, reachesTasks: true })`.

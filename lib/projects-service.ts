@@ -8,12 +8,16 @@
  * owns auth/scope checks and Redis-invalidation cleanup.
  */
 
-import { Prisma } from '@prisma/client'
+import type { DefaultModelRow } from '@prisma/orm-postgres/orm-client'
+import type { Contract } from '@/generated/prisma8/contract'
 import { toJsonColumn } from '@/lib/prisma-values'
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { describeMembers } from '@/lib/custom-agents/project-agents'
-import { prisma } from '@/lib/prisma'
-import { PROJECT_LIST_SELECT } from '@/lib/project-lists'
+import { getPrisma8 } from '@/lib/prisma8'
+import { inProject } from '@/lib/prisma8-access'
+import { projectList, type Models } from '@/lib/prisma8-shapes'
+import { prisma8Transaction } from '@/lib/prisma8-transaction'
+import { SAFE_USER_NAMES } from '@/lib/user-select'
 import { boardPresets } from '@/lib/waiting-rules'
 import { offerableBoardPresets } from '@/lib/board-presets'
 import { canUseGoalSignals } from '@/lib/goal-signals'
@@ -21,36 +25,26 @@ import { addCustomState, addPresetState, renameCustomState, renameBuiltinState, 
 import { isDefaultStatusRole, type StatusState } from '@/lib/task-status'
 import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
 
-/** Either the top-level client or a transaction client. */
-type PrismaLike = typeof prisma | Prisma.TransactionClient
+const models = async (): Promise<Models> => (await getPrisma8()).orm.public
 
-const safeUserSelect = {
-  id: true,
-  name: true,
-  email: true,
-  image: true,
-  isAIAgent: true,
-} as const
-
-const listInclude = {
-  owner: { select: safeUserSelect },
-  listMembers: { include: { user: { select: safeUserSelect } } },
-}
-
-const projectInclude = {
-  owner: { select: safeUserSelect },
+/** A project as the API answers it. */
+const fullProject = ({ Project }: Models) => Project
+  .include('owner', user => user.select(...SAFE_USER_NAMES))
   // Old keys from a rename, so the autolinker links `OLD-12` too (AWTD-1024).
-  keyAliases: { select: { key: true } },
-  members: { include: { user: { select: safeUserSelect } } },
-  lists: {
-    include: listInclude,
+  .include('keyAliases', aliases => aliases.select('key'))
+  .include('members', members => members.include('user', user => user.select(...SAFE_USER_NAMES)))
+  .include('lists', lists => lists
+    .include('owner', user => user.select(...SAFE_USER_NAMES))
+    .include('listMembers', members => members.include('user', user => user.select(...SAFE_USER_NAMES)))
     // No statusOrder key: it was null for every row once Stage D deleted the
     // status lists, so it sorted nothing, and AWTD-853 retired it.
-    orderBy: [
-      { listType: 'asc' as const },
-      { createdAt: 'asc' as const },
-    ],
-  },
+    .orderBy([list => list.listType.asc(), list => list.createdAt.asc()]))
+
+/** A project this transaction has just written. */
+async function writtenProject(db: Models, id: string) {
+  const project = await fullProject(db).where({ id }).first()
+  if (!project) throw new Error(`Project ${id} is gone from the transaction that wrote it`)
+  return project
 }
 
 /**
@@ -65,20 +59,14 @@ const projectInclude = {
  * in the same change as the migration that deleted them.
  */
 export async function listProjectsForUser(userId: string) {
-  const projects = await prisma.project.findMany({
-    where: {
-      // A project that only holds a list's goals is not a group, so no project list shows it (ADEV-476).
-      goalsOnly: false,
-      OR: [
-        { ownerId: userId },
-        { members: { some: { userId } } },
-      ],
-    },
-    include: projectInclude,
-    orderBy: { createdAt: 'desc' },
-  })
+  const projects = await fullProject(await models())
+    // A project that only holds a list's goals is not a group, so no project list shows it (ADEV-476).
+    .where({ goalsOnly: false })
+    .where(inProject(userId))
+    .orderBy(project => project.createdAt.desc())
+    .all()
   // A client puts these people to astrid-core, which has to know whose each agent is (ADEV-1683).
-  const described = await describeMembers(projects.flatMap(project => project.members.map(member => member.user)), userId)
+  const described = await describeMembers(projects.flatMap(project => project.members.flatMap(({ user }) => user ?? [])), userId)
   const agentById = new Map(described.flatMap(({ id, agent }) => (agent ? [[id, agent] as const] : [])))
   if (agentById.size === 0) return projects
   return projects.map(project => ({
@@ -109,25 +97,17 @@ export interface CreateProjectInput {
  */
 export async function createProjectForUser(userId: string, input: CreateProjectInput) {
   const color = input.color || DEFAULT_LIST_COLOR
-  return prisma.$transaction(async (tx) => {
-    const createdProject = await tx.project.create({
-      data: {
-        name: input.name,
-        description: input.description || null,
-        color,
-        imageUrl: input.imageUrl || null,
-        ...(input.key ? { key: input.key } : {}),
-        ownerId: userId,
-        members: {
-          create: { userId, role: 'admin' },
-        },
-      },
+  return prisma8Transaction(async tx => {
+    const created = await tx.orm.public.Project.select('id').create({
+      name: input.name,
+      description: input.description || null,
+      color,
+      imageUrl: input.imageUrl || null,
+      ...(input.key ? { key: input.key } : {}),
+      ownerId: userId,
+      members: members => members.create({ userId, role: 'admin' }),
     })
-
-    return tx.project.findUniqueOrThrow({
-      where: { id: createdProject.id },
-      include: projectInclude,
-    })
+    return writtenProject(tx.orm.public, created.id)
   })
 }
 
@@ -137,7 +117,7 @@ export type CreateProjectFromListResult =
   | { error: 'invalid'; message: string }
   | {
       project: Awaited<ReturnType<typeof listProjectsForUser>>[number]
-      list: Prisma.TaskListGetPayload<Record<string, never>>
+      list: DefaultModelRow<Contract, 'TaskList', 'public'>
     }
 
 /**
@@ -152,21 +132,12 @@ export async function createProjectFromList(
   listId: string,
   options: { key?: string | null; goalsOnly?: boolean } = {},
 ): Promise<CreateProjectFromListResult> {
-  return prisma.$transaction(async (tx) => {
-    const list = await tx.taskList.findUnique({
-      where: { id: listId },
-      select: {
-        id: true,
-        ownerId: true,
-        name: true,
-        description: true,
-        color: true,
-        imageUrl: true,
-        listType: true,
-        projectId: true,
-        goalsProjectId: true,
-      },
-    })
+  return prisma8Transaction(async tx => {
+    const { Project, TaskList } = tx.orm.public
+    const list = await TaskList
+      .where({ id: listId })
+      .select('id', 'ownerId', 'name', 'description', 'color', 'imageUrl', 'listType', 'projectId', 'goalsProjectId')
+      .first()
 
     if (!list) return { error: 'list_not_found' as const }
     // `goalsOnly` is called by goals saves (ADEV-476), which have already checked the person
@@ -188,69 +159,58 @@ export async function createProjectFromList(
         // Not a board and not a group: no key, and the list's own `projectId` stays null, so its
         // view, sidebar entry and task identifiers do not change. Owned by the list's owner, with
         // no one else gets a project role: the list's managers edit the goals through the list.
-        const created = await tx.project.create({
-          data: {
-            name: list.name,
-            description: list.description || null,
-            color: list.color || DEFAULT_LIST_COLOR,
-            imageUrl: list.imageUrl || null,
-            goalsOnly: true,
-            ownerId: list.ownerId,
-            members: { create: { userId: list.ownerId, role: 'admin' } },
-          },
+        const created = await Project.select('id').create({
+          name: list.name,
+          description: list.description || null,
+          color: list.color || DEFAULT_LIST_COLOR,
+          imageUrl: list.imageUrl || null,
+          goalsOnly: true,
+          ownerId: list.ownerId,
+          members: members => members.create({ userId: list.ownerId, role: 'admin' }),
         })
-        const linked = await tx.taskList.updateMany({
-          where: { id: listId, goalsProjectId: null, projectId: null },
-          data: { goalsProjectId: created.id },
-        })
-        if (linked.count === 0) {
-          await tx.project.delete({ where: { id: created.id } })
-          const winner = await tx.taskList.findUniqueOrThrow({ where: { id: listId }, select: { goalsProjectId: true } })
-          projectId = winner.goalsProjectId as string
+        const linked = await TaskList
+          .where({ id: listId, goalsProjectId: null, projectId: null })
+          .updateAndCount({ goalsProjectId: created.id })
+        if (linked === 0) {
+          await Project.where({ id: created.id }).deleteAndCount()
+          const winner = await TaskList.where({ id: listId }).select('goalsProjectId').first()
+          projectId = winner?.goalsProjectId as string
         } else {
           projectId = created.id
         }
       }
-      const project = await tx.project.findUniqueOrThrow({ where: { id: projectId }, include: projectInclude })
-      const unchanged = await tx.taskList.findUniqueOrThrow({ where: { id: listId } })
-      return { project, list: unchanged }
+      const project = await writtenProject(tx.orm.public, projectId)
+      const unchanged = await TaskList.where({ id: listId }).first()
+      return unchanged ? { project, list: unchanged } : { error: 'list_not_found' as const }
     }
 
     if (list.goalsProjectId) {
       // Turning the board on adopts the project the goals already live in, so they carry over.
       projectId = list.goalsProjectId
-      await tx.project.update({
-        where: { id: projectId },
-        data: { goalsOnly: false, ...(options.key ? { key: options.key } : {}) },
-      })
+      await Project
+        .where({ id: projectId })
+        .updateAndCount({ goalsOnly: false, ...(options.key ? { key: options.key } : {}) })
     } else {
       projectId = (
-        await tx.project.create({
-          data: {
-            name: list.name,
-            description: list.description || null,
-            color: list.color || DEFAULT_LIST_COLOR,
-            imageUrl: list.imageUrl || null,
-            ...(options.key ? { key: options.key } : {}),
-            ownerId: userId,
-            members: { create: { userId, role: 'admin' } },
-          },
+        await Project.select('id').create({
+          name: list.name,
+          description: list.description || null,
+          color: list.color || DEFAULT_LIST_COLOR,
+          imageUrl: list.imageUrl || null,
+          ...(options.key ? { key: options.key } : {}),
+          ownerId: userId,
+          members: members => members.create({ userId, role: 'admin' }),
         })
       ).id
     }
-    const created = { id: projectId }
 
-    const updatedList = await tx.taskList.update({
-      where: { id: listId },
-      data: { projectId: created.id, projectJoinedAt: new Date(), goalsProjectId: null, listType: 'regular' },
-    })
+    const updatedList = await TaskList
+      .where({ id: listId })
+      .updateFirst({ projectId, projectJoinedAt: new Date(), goalsProjectId: null, listType: 'regular' })
+    // Deleted since it was read. Throwing takes the new project back with it.
+    if (!updatedList) throw new Error(`List ${listId} was deleted before it could become a board`)
 
-    const project = await tx.project.findUniqueOrThrow({
-      where: { id: created.id },
-      include: projectInclude,
-    })
-
-    return { project, list: updatedList }
+    return { project: await writtenProject(tx.orm.public, projectId), list: updatedList }
   })
 }
 
@@ -265,13 +225,12 @@ export async function createProjectFromList(
  * they were, for `announceProjectAccessChange`.
  */
 export async function deleteProjectAndDetachLists(projectId: string) {
-  const project = await prisma.project.findUnique({
-    where: { id: projectId },
-    include: {
-      members: true,
-      lists: { select: PROJECT_LIST_SELECT },
-    },
-  })
+  const db = await models()
+  const project = await db.Project
+    .where({ id: projectId })
+    .include('members')
+    .include('lists', projectList(db))
+    .first()
 
   if (!project) {
     return null
@@ -286,14 +245,12 @@ export async function deleteProjectAndDetachLists(projectId: string) {
     ...project.members.map((member) => member.userId),
   ])
 
-  const detachedAgents = await prisma.$transaction(async (tx) => {
+  const detachedAgents = await prisma8Transaction(async tx => {
     if (domainListIds.length > 0) {
-      await tx.taskList.updateMany({
-        where: { id: { in: domainListIds } },
-        data: { projectId: null },
-      })
+      await tx.orm.public.TaskList.where(list => list.id.in(domainListIds)).updateAndCount({ projectId: null })
     }
-    await tx.project.delete({ where: { id: projectId } })
+    const deleted = await tx.orm.public.Project.where({ id: projectId }).deleteAndCount()
+    if (deleted === 0) throw new Error(`Project ${projectId} was already deleted`)
     // Whoever saw these lists through the project alone is off them now, and so are their agents (ADEV-1374).
     return detachDepartedAgents(tx, {
       personIds: Array.from(userIdsToInvalidate),
@@ -335,10 +292,8 @@ export async function authorizeBoardOwner(
   projectId: string,
   userId: string,
 ): Promise<BoardOwnerAuthorization> {
-  const project = await prisma.project.findUnique({
-    where: { id: projectId },
-    select: { ownerId: true },
-  })
+  const { Project } = await models()
+  const project = await Project.where({ id: projectId }).select('ownerId').first()
   if (!project) return { error: 'not_found' }
   if (project.ownerId !== userId) return { error: 'forbidden' }
   return { ok: true }
@@ -348,6 +303,16 @@ export type ProjectAttachAuthorization =
   | { error: 'not_found' }
   | { error: 'forbidden' }
   | { ok: true }
+
+/** Who owns the project, and this person's own place in it, if they have one. */
+async function projectWithSeatOf(projectId: string, userId: string) {
+  const { Project } = await models()
+  return Project
+    .where({ id: projectId })
+    .select('ownerId')
+    .include('members', members => members.where({ userId }).select('userId', 'role'))
+    .first()
+}
 
 /**
  * May this user attach a list to this project (AWTD-1540)?
@@ -361,10 +326,7 @@ export async function authorizeProjectAttach(
   projectId: string,
   userId: string,
 ): Promise<ProjectAttachAuthorization> {
-  const project = await prisma.project.findUnique({
-    where: { id: projectId },
-    select: { ownerId: true, members: { where: { userId }, select: { userId: true } } },
-  })
+  const project = await projectWithSeatOf(projectId, userId)
   if (!project) return { error: 'not_found' }
   if (project.ownerId !== userId && project.members.length === 0) return { error: 'forbidden' }
   return { ok: true }
@@ -384,13 +346,22 @@ export async function authorizeProjectListMove(
   projectId: string,
   userId: string,
 ): Promise<ProjectAttachAuthorization> {
-  const project = await prisma.project.findUnique({
-    where: { id: projectId },
-    select: { ownerId: true, members: { where: { userId }, select: { userId: true, role: true } } },
-  })
+  const project = await projectWithSeatOf(projectId, userId)
   if (!project) return { error: 'not_found' }
   if (project.ownerId !== userId && !project.members.some(m => m.role === 'admin')) return { error: 'forbidden' }
   return { ok: true }
+}
+
+/** A board's stored columns, with its owner. */
+async function loadBoard(projectId: string) {
+  const { Project } = await models()
+  return Project.where({ id: projectId }).select('customStates', 'ownerId').first()
+}
+
+/** Store a board's columns. Throws when the board was deleted since it was read. */
+async function saveColumns({ Project }: Models, projectId: string, states: object) {
+  const saved = await Project.where({ id: projectId }).updateAndCount({ customStates: toJsonColumn(states) })
+  if (saved === 0) throw new Error(`Board ${projectId} was deleted before its columns could be saved`)
 }
 
 /**
@@ -427,10 +398,7 @@ export async function addUserStatus(
     return { error: 'invalid', message: 'A status must belong to a board' }
   }
 
-  const project = await prisma.project.findUnique({
-    where: { id: projectId },
-    select: { customStates: true },
-  })
+  const project = await loadBoard(projectId)
   if (!project) {
     return { error: 'invalid', message: 'Board not found' }
   }
@@ -449,10 +417,7 @@ export async function addUserStatus(
     }
   }
 
-  await prisma.project.update({
-    where: { id: projectId },
-    data: { customStates: toJsonColumn(write.states) },
-  })
+  await saveColumns(await models(), projectId, write.states)
 
   return { state: write.state, userIdsToInvalidate: new Set<string>([userId]) }
 }
@@ -464,17 +429,14 @@ export async function addUserPresetStatus(
   projectId: string,
 ): Promise<AddUserStatusResult> {
   if (!projectId) return { error: 'invalid', message: 'A status must belong to a board' }
-  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { customStates: true, ownerId: true } })
+  const project = await loadBoard(projectId)
   if (!project) return { error: 'invalid', message: 'Board not found' }
   // Which presets the board may still add is astrid-core's answer (R7), narrowed by the goal-signals
   // gate for the board's project: Pending results is offered only while it is on (ADEV-279).
   const goalSignalsOn = await canUseGoalSignals(project.ownerId)
   const write = addPresetState(project.customStates, role, offerableBoardPresets(boardPresets(project.customStates), goalSignalsOn))
   if ('error' in write) return { error: write.error === 'duplicate' ? 'duplicate' : 'invalid', message: write.message }
-  await prisma.project.update({
-    where: { id: projectId },
-    data: { customStates: toJsonColumn(write.states) },
-  })
+  await saveColumns(await models(), projectId, write.states)
   return { state: write.state, userIdsToInvalidate: new Set<string>([userId]) }
 }
 
@@ -491,10 +453,12 @@ export async function collectProjectMemberUserIds(
   const ids = projectIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
   if (ids.length === 0) return []
 
-  const projects = await prisma.project.findMany({
-    where: { id: { in: ids } },
-    select: { ownerId: true, members: { select: { userId: true } } },
-  })
+  const { Project } = await models()
+  const projects = await Project
+    .where(project => project.id.in(ids))
+    .select('ownerId')
+    .include('members', members => members.select('userId'))
+    .all()
 
   const userIds = new Set<string>()
   for (const project of projects) {
@@ -535,10 +499,7 @@ export async function renameUserStatus(
     return { error: 'invalid', message: 'A status must belong to a board' }
   }
 
-  const project = await prisma.project.findUnique({
-    where: { id: projectId },
-    select: { customStates: true },
-  })
+  const project = await loadBoard(projectId)
   if (!project) {
     return { error: 'not_found', message: 'Board not found' }
   }
@@ -558,10 +519,7 @@ export async function renameUserStatus(
     }
   }
 
-  await prisma.project.update({
-    where: { id: projectId },
-    data: { customStates: toJsonColumn(write.states) },
-  })
+  await saveColumns(await models(), projectId, write.states)
 
   return { state: write.state, userIdsToInvalidate: new Set<string>([userId]) }
 }
@@ -582,10 +540,7 @@ export async function reorderUserStatus(
     return { error: 'invalid', message: 'A status must belong to a board' }
   }
 
-  const project = await prisma.project.findUnique({
-    where: { id: projectId },
-    select: { customStates: true },
-  })
+  const project = await loadBoard(projectId)
   if (!project) {
     return { error: 'not_found', message: 'Board not found' }
   }
@@ -598,10 +553,7 @@ export async function reorderUserStatus(
     return { error: 'invalid', message: write.message }
   }
 
-  await prisma.project.update({
-    where: { id: projectId },
-    data: { customStates: toJsonColumn(write.states) },
-  })
+  await saveColumns(await models(), projectId, write.states)
 
   return { state: write.state, userIdsToInvalidate: new Set<string>([userId]) }
 }
@@ -626,10 +578,7 @@ export async function removeUserStatus(
     return { error: 'invalid', message: 'A status must belong to a board' }
   }
 
-  const project = await prisma.project.findUnique({
-    where: { id: projectId },
-    select: { customStates: true, lists: { select: { id: true } } },
-  })
+  const project = await loadBoard(projectId)
   if (!project) {
     return { error: 'not_found', message: 'Board not found' }
   }
@@ -642,27 +591,19 @@ export async function removeUserStatus(
     return { error: 'invalid', message: write.message }
   }
 
-  const onBoard = { lists: { some: { id: { in: project.lists.map(l => l.id) } } } }
-  await prisma.$transaction([
-    // Clear the role on tasks that were in this column. Task has no `listId` —
-    // filtering on it made Prisma reject this transaction on every call, so a
-    // status could never be deleted (AWTD-1090).
-    prisma.task.updateMany({
-      where: { ...onBoard, statusRole: role },
-      data: { statusRole: null },
-    }),
+  await prisma8Transaction(async tx => {
+    // Clear the role on tasks that were in this column. Task has no `listId`: a task is on the
+    // board through its lists (AWTD-1090).
+    await tx.orm.public.Task
+      .where({ statusRole: role }).where(task => task.lists.some({ projectId })).updateAndCount({ statusRole: null })
     // A done task remembers the lane it left; reopening must not restore a
     // column that no longer exists.
-    prisma.task.updateMany({
-      where: { ...onBoard, statusRoleBeforeDone: role },
-      data: { statusRoleBeforeDone: null },
-    }),
+    await tx.orm.public.Task
+      .where({ statusRoleBeforeDone: role }).where(task => task.lists.some({ projectId }))
+      .updateAndCount({ statusRoleBeforeDone: null })
     // Remove the state from the board config.
-    prisma.project.update({
-      where: { id: projectId },
-      data: { customStates: toJsonColumn(write.states) },
-    }),
-  ])
+    await saveColumns(tx.orm.public, projectId, write.states)
+  })
 
   return { state: write.state, userIdsToInvalidate: new Set<string>([userId]) }
 }

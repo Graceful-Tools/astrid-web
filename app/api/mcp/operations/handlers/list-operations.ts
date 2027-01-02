@@ -3,6 +3,8 @@
  */
 
 import { prisma } from "@/lib/prisma"
+import { getPrisma8 } from '@/lib/prisma8'
+import type { Models } from '@/lib/prisma8-shapes'
 import { definedOnly } from '@/lib/prisma-values'
 import { DEFAULT_LIST_COLOR, isListColor } from '@/lib/brand/colors'
 import { getErrorMessage } from "@/lib/error-utils"
@@ -204,6 +206,11 @@ export async function copyPublicList(
   }
 }
 
+/** A list with what `create_list` answers. */
+const newList = (models: Models) => models.TaskList
+  .include('owner', owner => owner.select('id', 'name', 'email'))
+  .include('tasks', tasks => tasks.count())
+
 export async function createList(accessToken: string, listData: any, userId: string) {
   const mcpToken = await resolveMCPActor(accessToken, userId)
 
@@ -228,24 +235,14 @@ export async function createList(accessToken: string, listData: any, userId: str
   let list = await createListWithImageOwnership(
     listData.imageUrl,
     mcpToken.userId,
-    client => client.taskList.create({
-      data: {
-        name: listData.name,
-        description: listData.description || '',
-        color: listData.color || DEFAULT_LIST_COLOR,
-        privacy: listData.privacy || 'PRIVATE',
-        ...definedOnly({ imageUrl: listData.imageUrl as string | null | undefined }),
-        ownerId: mcpToken.userId,
-        mcpAccessLevel: 'BOTH'
-      },
-      include: {
-        owner: {
-          select: { id: true, name: true, email: true }
-        },
-        _count: {
-          select: { tasks: true }
-        }
-      },
+    models => newList(models).create({
+      name: listData.name,
+      description: listData.description || '',
+      color: listData.color || DEFAULT_LIST_COLOR,
+      privacy: listData.privacy || 'PRIVATE',
+      ...definedOnly({ imageUrl: listData.imageUrl as string | null | undefined }),
+      ownerId: mcpToken.userId,
+      mcpAccessLevel: 'BOTH'
     }),
   )
 
@@ -253,18 +250,9 @@ export async function createList(accessToken: string, listData: any, userId: str
   if (!list.imageUrl) {
     const { getConsistentDefaultImage } = await import('@/lib/default-images')
     const consistentImage = getConsistentDefaultImage(list.id)
-    list = await prisma.taskList.update({
-      where: { id: list.id },
-      data: { imageUrl: consistentImage.filename },
-      include: {
-        owner: {
-          select: { id: true, name: true, email: true }
-        },
-        _count: {
-          select: { tasks: true }
-        }
-      }
-    })
+    const db = await getPrisma8()
+    // Null only when the list was deleted since.
+    list = await newList(db.orm.public).where({ id: list.id }).updateFirst({ imageUrl: consistentImage.filename }) ?? list
   }
 
   await afterListCreated({ listId: list.id, actor: { id: mcpToken.userId, name: mcpToken.user.name } })
@@ -280,7 +268,7 @@ export async function createList(accessToken: string, listData: any, userId: str
       isFavorite: list.isFavorite,
       favoriteOrder: list.favoriteOrder,
       owner: list.owner,
-      taskCount: list._count.tasks,
+      taskCount: list.tasks,
       mcpEnabled: true, // Token-level permissions control access
       mcpAccessLevel: getTokenAccessLevel(determinePermissions(list, mcpToken.userId)),
       createdAt: list.createdAt

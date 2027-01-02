@@ -14,8 +14,9 @@
  * `listType` — must not turn an unrelated rename into a 400.
  */
 
-import type { Prisma } from '@prisma/client'
-import { definedOnly } from '@/lib/prisma-values'
+import type { MutationUpdateInput } from '@prisma/orm-postgres/orm-client'
+import type { Contract } from '@/generated/prisma8/contract'
+import { definedOnly, toJsonColumn } from '@/lib/prisma-values'
 import { isListColor } from '@/lib/brand/colors'
 import { agentRefusalBody, refuseDefaultAssignee } from '@/lib/custom-agents/personal-agent'
 import { isRealAssigneeId } from '@/lib/default-assignee'
@@ -23,11 +24,11 @@ import { audienceForList, recordDeletion } from '@/lib/deletion-log'
 import { deleteListWithImageRelease, updateListWithImageOwnership } from '@/lib/images/update-list-image'
 import { canConvertListFlavor } from '@/lib/list-flavors'
 import { hasListAccess } from '@/lib/list-member-utils'
-import { LIST_PEOPLE_SELECT, type ListWithPeople, type ProjectWithPeople } from '@/lib/list-people'
-import { broadcastListEvent, V1_LIST_READ_INCLUDE } from '@/lib/lists/v1-list-shape'
+import type { ListWithPeople, ProjectWithPeople } from '@/lib/list-people'
+import { broadcastListEvent, type V1ListRow } from '@/lib/lists/v1-list-shape'
 import { createLogger } from '@/lib/logger'
-import { prisma } from '@/lib/prisma'
-import { PROJECT_LIST_SELECT, PROJECT_PEOPLE_SELECT } from '@/lib/project-lists'
+import { getPrisma8 } from '@/lib/prisma8'
+import { projectList, projectPeople, v1List, withTaskCount, type Models } from '@/lib/prisma8-shapes'
 import { collectProjectMemberUserIds } from '@/lib/projects-service'
 import { invalidatePublicListsCache } from '@/lib/public-lists-cache'
 import { RedisCache } from '@/lib/redis'
@@ -60,6 +61,17 @@ export interface ListBeforeUpdate {
 export interface ListActor {
   id: string
   name?: string | null
+}
+
+/** The columns a save may write. */
+type ListUpdateData = MutationUpdateInput<Contract, 'TaskList', 'public'>
+
+/** A list as `V1_LIST_READ_INCLUDE` reads it, from a query on `v1List`. */
+const v1ListRow = (row: Parameters<typeof withTaskCount>[0]) => withTaskCount(row) as unknown as V1ListRow
+
+const readV1List = async (models: Models, id: string): Promise<V1ListRow | null> => {
+  const row = await v1List(models).where({ id }).first()
+  return row && v1ListRow(row)
 }
 
 /** The fields of a save that have rules. */
@@ -192,9 +204,10 @@ export function agentConfigForUpdate(
 export async function afterListCreated(args: { listId: string; actor: ListActor }): Promise<void> {
   const { listId, actor } = args
 
-  let list: Prisma.TaskListGetPayload<{ include: typeof V1_LIST_READ_INCLUDE }> | null = null
+  let list: V1ListRow | null = null
   try {
-    list = await prisma.taskList.findUnique({ where: { id: listId }, include: V1_LIST_READ_INCLUDE })
+    const db = await getPrisma8()
+    list = await readV1List(db.orm.public, listId)
   } catch (err) {
     log.error({ err, listId }, 'Failed to read who can see a new list')
   }
@@ -218,11 +231,11 @@ export async function afterListCreated(args: { listId: string; actor: ListActor 
  * people, the cached list sets and public pages, the going-public unassign, and the live events.
  *
  * Throws ListImageClaimError when `data.imageUrl` belongs to another list. Returns the saved row
- * read with V1_LIST_READ_INCLUDE, before any viewer's own state is laid over it.
+ * in the shape of V1_LIST_READ_INCLUDE, before any viewer's own state is laid over it.
  */
 export async function updateListWithSideEffects(args: {
   before: ListBeforeUpdate
-  data: Prisma.TaskListUncheckedUpdateInput
+  data: ListUpdateData
   actor: ListActor
 }) {
   const { before, data, actor } = args
@@ -232,7 +245,7 @@ export async function updateListWithSideEffects(args: {
 
   // Moving a list out of a project ends the access of everyone who had it only through that
   // project, so their own agents leave the list in the same transaction (ADEV-1374).
-  const projectPeople = projectAfter === projectBefore ? [] : await collectProjectMemberUserIds([projectBefore])
+  const leaving = projectAfter === projectBefore ? [] : await collectProjectMemberUserIds([projectBefore])
   let detachedAgents = NO_DETACHED_AGENTS
   const moved = projectAfter === projectBefore ? null : await loadListMove(listId, projectBefore, projectAfter)
   // Moving in gives the project's people the list, so the next delta sends them its older tasks (ADEV-1599).
@@ -243,17 +256,14 @@ export async function updateListWithSideEffects(args: {
     previousImageUrl: before.imageUrl ?? null,
     nextImageUrl: data.imageUrl as string | null | undefined,
     userId: actor.id,
-    update: async client => {
-      const saved = await client.taskList.update({
-        where: { id: listId },
-        data: { ...definedOnly(data), ...(joinsProject ? { projectJoinedAt: new Date() } : {}) },
-        include: V1_LIST_READ_INCLUDE,
-      })
-      detachedAgents = await detachDepartedAgents(client, { personIds: projectPeople, listIds: [listId], leftProject: projectPeople })
+    update: async tx => {
+      const columns = { ...definedOnly(data), ...(joinsProject ? { projectJoinedAt: new Date() } : {}) } as ListUpdateData
+      const row = await v1List(tx.orm.public).where({ id: listId }).updateFirst(columns)
+      detachedAgents = await detachDepartedAgents(tx, { personIds: leaving, listIds: [listId], leftProject: leaving })
       // The row just read still names the agents that left, and a default assignee who did.
-      return projectPeople.length === 0
-        ? saved
-        : client.taskList.findUniqueOrThrow({ where: { id: listId }, include: V1_LIST_READ_INCLUDE })
+      const saved = row && (leaving.length === 0 ? v1ListRow(row) : await readV1List(tx.orm.public, listId))
+      if (!saved) throw new Error(`List ${listId} was deleted before it could be saved`)
+      return saved
     },
   })
 
@@ -272,10 +282,10 @@ export async function updateListWithSideEffects(args: {
 
 /** The list and the people of the project it leaves and the one it enters. */
 async function loadListMove(listId: string, from: string | null, to: string | null) {
-  const people = (id: string | null) =>
-    id ? prisma.project.findUnique({ where: { id }, select: PROJECT_PEOPLE_SELECT }) : null
+  const { orm: { public: models } } = await getPrisma8()
+  const people = (id: string | null) => id ? models.Project.with(projectPeople(models)).where({ id }).first() : null
   const [list, before, after] = await Promise.all([
-    prisma.taskList.findUnique({ where: { id: listId }, select: PROJECT_LIST_SELECT }),
+    models.TaskList.with(projectList(models)).where({ id: listId }).first(),
     people(from),
     people(to),
   ])
@@ -289,7 +299,7 @@ async function loadListMove(listId: string, from: string | null, to: string | nu
  */
 async function afterListUpdated(args: {
   before: ListBeforeUpdate
-  list: Record<string, unknown> & ListWithPeople & { privacy?: string | null }
+  list: V1ListRow
   sharedFieldsChanged: boolean
   actor: ListActor
 }): Promise<void> {
@@ -347,10 +357,13 @@ export async function deleteListWithSideEffects(args: { listId: string; actor: L
   let before: { name: string; privacy: string } | null = null
   let audience: string[] = []
   try {
-    const list = await prisma.taskList.findUnique({
-      where: { id: listId },
-      select: { name: true, privacy: true, ...LIST_PEOPLE_SELECT },
-    })
+    const { orm: { public: models } } = await getPrisma8()
+    const list = await models.TaskList
+      .where({ id: listId })
+      .select('name', 'privacy', 'ownerId')
+      .include('listMembers', members => members.select('userId'))
+      .include('project', projectPeople(models))
+      .first()
     if (list) {
       before = list
       audience = audienceForList(list)
@@ -359,10 +372,7 @@ export async function deleteListWithSideEffects(args: { listId: string; actor: L
     log.error({ err, listId }, 'Failed to read who could see a list before deleting it')
   }
 
-  await deleteListWithImageRelease(
-    listId,
-    client => client.taskList.delete({ where: { id: listId } }),
-  )
+  await deleteListWithImageRelease(listId)
 
   await recordDeletion('list', listId, audience)
   await invalidateListAudience(audience, [])
@@ -411,18 +421,19 @@ async function invalidateListAudience(audience: string[], projectIds: Array<stri
  * integration BEFORE the cascade removes the link rows.
  */
 async function recordGoogleOptOutsForDeletedList(listId: string) {
-  const googleLinks = await prisma.externalListLink.findMany({
-    where: { astridListId: listId, provider: 'GOOGLE_TASKS' },
-  })
+  const { ExternalListLink, Integration } = (await getPrisma8()).orm.public
+  const googleLinks = await ExternalListLink
+    .where({ astridListId: listId, provider: 'GOOGLE_TASKS' })
+    .select('integrationId', 'remoteContainerId')
+    .all()
   for (const link of googleLinks) {
-    const integration = await prisma.integration.findUnique({ where: { id: link.integrationId } })
+    const integration = await Integration.where({ id: link.integrationId }).select('id', 'revokedAt', 'metadata').first()
     if (!integration || integration.revokedAt) continue
     const meta = (integration.metadata as Record<string, string> | null) || {}
     const excluded = new Set(String(meta.excludedTasklists || '').split(',').filter(Boolean))
     excluded.add(link.remoteContainerId)
-    await prisma.integration.update({
-      where: { id: integration.id },
-      data: { metadata: { ...meta, excludedTasklists: Array.from(excluded).slice(-500).join(',') } },
+    await Integration.where({ id: integration.id }).updateAndCount({
+      metadata: toJsonColumn({ ...meta, excludedTasklists: Array.from(excluded).slice(-500).join(',') }),
     })
   }
 }

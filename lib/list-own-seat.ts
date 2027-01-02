@@ -8,10 +8,11 @@
  *
  * services/list-member.service.ts asks this before it writes a seat, so every route is covered.
  */
-import { AGENT_SEAT_SELECT, SEAT_LIST_SELECT } from '@/lib/custom-agents/agent-list-seats'
+import { AGENT_SEAT_COLUMNS } from '@/lib/custom-agents/agent-list-seats'
 import { isPersonalAgent, personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
 import { canUserManageList, getUserRoleInProject, managesListOnlyThroughProject } from '@/lib/list-permissions'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { seatList } from '@/lib/prisma8-shapes'
 
 /** The refusal as a response body, sent with a 403. */
 export const OWN_SEAT_VIA_PROJECT_BODY = {
@@ -48,13 +49,14 @@ export async function assertNotOwnSeatViaProject(args: {
   role: string
 }): Promise<void> {
   const { listId, actorId, memberId, role } = args
+  const db = await getPrisma8()
   const agent = role === 'admin'
-    ? await prisma.user.findUnique({ where: { id: memberId }, select: AGENT_SEAT_SELECT })
+    ? await db.orm.public.User.where({ id: memberId }).select(...AGENT_SEAT_COLUMNS).first()
     : null
   const isAgent = isPersonalAgent(agent)
   if (memberId !== actorId && !isAgent) return
 
-  const list = await prisma.taskList.findUnique({ where: { id: listId }, select: SEAT_LIST_SELECT })
+  const list = await db.orm.public.TaskList.with(seatList(db.orm.public)).where({ id: listId }).first()
   if (!list) return
   const ownerId = personalAgentOwnerId(agent)
   if ((memberId === actorId || ownerId === actorId) && managesListOnlyThroughProject({ id: actorId }, list)) {

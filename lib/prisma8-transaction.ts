@@ -25,7 +25,11 @@ export class TransactionWaitError extends Error {
   }
 }
 
-export async function prisma8Transaction<R>(run: (tx: Prisma8Transaction) => Promise<R>): Promise<R> {
+/** `timeout` is for a transaction that may need longer than the usual 10 seconds to finish. */
+export async function prisma8Transaction<R>(
+  run: (tx: Prisma8Transaction) => Promise<R>,
+  options?: { timeout: number },
+): Promise<R> {
   const db = await getPrisma8()
   return new Promise<R>((resolve, reject) => {
     let gaveUp = false
@@ -38,6 +42,6 @@ export async function prisma8Transaction<R>(run: (tx: Prisma8Transaction) => Pro
       if (gaveUp) throw new TransactionWaitError()
       clearTimeout(waiting)
       return run(tx)
-    }).then(resolve, reject).finally(() => clearTimeout(waiting))
+    }, options).then(resolve, reject).finally(() => clearTimeout(waiting))
   })
 }

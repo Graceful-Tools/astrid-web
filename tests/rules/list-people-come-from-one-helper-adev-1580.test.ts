@@ -20,8 +20,8 @@ const ROOT = process.cwd()
 
 /** A Prisma filter on somebody's seat. */
 const SEAT_FILTER = /listMembers:\s*\{\s*(some|none)\b/
-/** Walking the seats of a loaded list. */
-const SEAT_WALK = /listMembers\b(\s*\?\?\s*\[\]\s*\))?\??\s*\.(forEach|map|flatMap|some|find|filter)\(|of \(?[\w.]+\.listMembers\b/
+/** Walking the seats of a loaded list, or a Prisma 8 filter on them. */
+const SEAT_WALK = /listMembers\b(\s*\?\?\s*\[\]\s*\))?\??\s*\.(forEach|map|flatMap|some|none|find|filter)\(|of \(?[\w.]+\.listMembers\b/
 /** Hiding from the compiler that a list was loaded without its project. */
 const CAST_AWAY = /\b(getListMemberIds|audienceForTask|audienceForList|commentAudience|listPeopleIds|taskPeopleIds)\([^)\n]*\bas (never|any)\b/
 
@@ -29,6 +29,7 @@ const readsSeats = (source: string) => [SEAT_FILTER, SEAT_WALK, CAST_AWAY].some(
 
 const ABOUT_THE_SEATS: Record<string, string> = {
   'lib/list-people.ts': 'the helper',
+  'lib/prisma8-access.ts': 'the same conditions for a Prisma 8 query, project included',
   'lib/list-permissions.ts': 'the permission rule and its queries, project included',
   'lib/core-rules/list-permissions-decider.ts': 'hands the seats and the project to astrid-core',
   'lib/list-project-moves.ts': "moving a list asks for the list's OWN admin (rule R6)",

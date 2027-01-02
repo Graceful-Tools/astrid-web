@@ -16,7 +16,12 @@ export const AGENT_SEAT_SELECT = {
   id: true, name: true, email: true, isAIAgent: true, aiAgentType: true, aiAgentConfig: true, agentOwnerId: true,
 } as const
 
-/** The list as the permission rule and the removal announcement read it. */
+/** `AGENT_SEAT_SELECT` for a Prisma 8 query, which takes names. */
+export const AGENT_SEAT_COLUMNS = [
+  'id', 'name', 'email', 'isAIAgent', 'aiAgentType', 'aiAgentConfig', 'agentOwnerId',
+] as const satisfies ReadonlyArray<keyof typeof AGENT_SEAT_SELECT>
+
+/** The list as the permission rule and the removal announcement read it. For Prisma 8, `seatList` in lib/prisma8-shapes.ts. */
 export const SEAT_LIST_SELECT = {
   id: true, name: true, color: true, ownerId: true, isVirtual: true, listType: true,
   privacy: true, publicListType: true, projectId: true,
