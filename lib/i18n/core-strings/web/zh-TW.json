@@ -88,6 +88,7 @@
   "chat_computer_server_note": "幾秒內回覆。使用你的 API 金鑰。",
   "chat_computer_step_run": "建立憑證，然後在那台電腦上執行此指令，並在提示時貼上。",
   "chat_computer_step_test": "檢查你的電腦是否已連線。",
+  "chat_computer_still_answers": "你的電腦仍在使用 {agent} 回覆。要變更，請在那台電腦上執行下面的指令。",
   "chat_computer_waiting": "正在等待你的電腦…",
   "chat_computer_which_agent": "使用哪個代理",
   "chat_hide_messages": "隱藏訊息",

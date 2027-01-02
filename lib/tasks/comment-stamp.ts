@@ -7,8 +7,8 @@
  * deleted one moves the count. It is opaque to a caller, which only compares it.
  */
 
-import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
+import { getPrisma8 } from '@/lib/prisma8'
 
 const log = createLogger('tasks.comment-stamp')
 
@@ -20,14 +20,13 @@ export function commentStamp(count: number, newest: Date | null | undefined): st
 export async function loadCommentStamps(taskIds: readonly string[]): Promise<Map<string, string> | null> {
   if (taskIds.length === 0) return new Map()
   try {
-    const rows = await prisma.comment.groupBy({
-      by: ['taskId'],
-      where: { taskId: { in: [...taskIds] } },
-      _count: { _all: true },
-      _max: { updatedAt: true },
-    })
+    const db = await getPrisma8()
+    const rows = await db.orm.public.Comment
+      .where(comment => comment.taskId.in([...taskIds]))
+      .groupBy('taskId')
+      .aggregate(aggregate => ({ count: aggregate.count(), newest: aggregate.max('updatedAt') }))
     const stamps = new Map(taskIds.map(id => [id, commentStamp(0, null)]))
-    for (const row of rows) stamps.set(row.taskId, commentStamp(row._count._all, row._max.updatedAt))
+    for (const row of rows) stamps.set(row.taskId, commentStamp(row.count, row.newest))
     return stamps
   } catch (err) {
     log.error({ err }, 'Failed to read comment stamps')

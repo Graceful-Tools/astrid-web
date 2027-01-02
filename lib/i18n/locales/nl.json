@@ -3021,6 +3021,7 @@
       "serverNote": "Antwoordt binnen enkele seconden. Gebruikt je API-sleutel.",
       "whichAgent": "Welke agent",
       "agentNote": "Antwoorden duren langer en komen alleen als je computer aanstaat. Gebruikt je eigen {agent}-abonnement.",
+      "stillAnswers": "Je computer antwoordt nog met {agent}. Voer daar de opdracht hieronder uit om dat te wijzigen.",
       "installAgent": "Installeer {agent} op je computer en log in met je eigen abonnement.",
       "installCopilot": "Installeer de opdrachtregel van GitHub (gh) op je computer. Voer daarna gh auth login uit en log in met het account dat Copilot heeft.",
       "stepRun": "Maak inloggegevens aan, voer dan deze opdracht uit op die computer en plak ze wanneer erom wordt gevraagd.",

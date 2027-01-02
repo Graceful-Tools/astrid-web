@@ -10,6 +10,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mockPrisma } from '../setup'
+import { prisma8 } from '../helpers/fake-prisma8'
 import { GET, POST } from '@/app/api/v1/tasks/[id]/comments/route'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { getListMemberIds } from '@/lib/list-member-utils'
@@ -23,7 +24,6 @@ import {
   seedTask,
   signIn,
   signOut,
-  taskOnList,
 } from '../utils/route-harness'
 
 vi.mock('@/lib/api-auth-middleware', async () =>
@@ -39,9 +39,10 @@ const getComments = (id = 'task-1') => callRoute(GET as never, { path: commentsP
 const postComment = (body: unknown, id = 'task-1') =>
   callRoute(POST as never, { path: commentsPath(id), id, method: 'POST', body })
 
-const authorSelect = { id: true, name: true, email: true, image: true, isAIAgent: true }
-const secureFilesSelect = {
-  select: { id: true, originalName: true, mimeType: true, fileSize: true, createdAt: true },
+/** What every comment answers with: no more of its author than this. */
+const commentRelations = {
+  author: { where: [], select: ['id', 'name', 'email', 'image', 'isAIAgent'] },
+  secureFiles: { where: [], select: ['id', 'originalName', 'mimeType', 'fileSize', 'createdAt'] },
 }
 
 const createComment = () => ({
@@ -63,6 +64,7 @@ beforeEach(() => {
   // `task-1` is identifier-shaped (TASK-1), so a miss also asks whether TASK is a
   // renamed key (AWTD-1024); the global Prisma mock has no such model.
   ensurePrismaModels({ projectKeyAlias: ['findUnique'] })
+  prisma8.answer('User.first', { id: 'user-1', name: 'Jon', email: 'jon@example.com', isAIAgent: false })
 })
 
 describe('public access', () => {
@@ -71,18 +73,18 @@ describe('public access', () => {
   it('allows viewing comments on public lists without membership', async () => {
     signIn({ userId: 'viewer-id', scopes: ['comments:read'] })
     seedTask({ id: 'task-public', lists: [publicList] })
-    prisma.comment.findMany.mockResolvedValue([createComment()])
+    prisma8.answer('Comment.all',[createComment()])
 
     const { status, body } = await getComments('task-public')
 
     expect(status).toBe(200)
     expect(body.comments).toHaveLength(1)
-    expect(prisma.comment.findMany).toHaveBeenCalledWith({
-      where: { taskId: 'task-public' },
-      include: { author: { select: authorSelect }, secureFiles: secureFilesSelect },
-      orderBy: { createdAt: 'desc' },
-      take: 2500,
-    })
+    expect(prisma8.calls('Comment.all')).toMatchObject([{
+      where: [{ taskId: 'task-public' }],
+      include: commentRelations,
+      orderBy: [{ createdAt: { desc: true } }],
+      limit: 2500,
+    }])
   })
 
   it('allows collaborative public list viewers to add comments', async () => {
@@ -91,36 +93,34 @@ describe('public access', () => {
       id: 'task-collab',
       lists: [listRow({ id: 'list-collab', privacy: 'PUBLIC', publicListType: 'collaborative' })],
     })
-    prisma.comment.create.mockResolvedValue({
+    prisma8.answer('Comment.create', {
       ...createComment(),
       id: 'comment-new',
       content: 'Excited to help!',
       authorId: 'viewer-id',
       author: { id: 'viewer-id', name: 'Viewer', email: 'viewer@example.com', image: null },
     })
-    prisma.secureFile.update.mockResolvedValue(undefined)
 
     const { status, body } = await postComment({ content: 'Excited to help!' }, 'task-collab')
 
     expect(status).toBe(201)
     expect(body.comment.content).toBe('Excited to help!')
-    expect(prisma.comment.create).toHaveBeenCalledWith({
-      data: {
-        content: 'Excited to help!',
-        type: 'TEXT',
-        authorId: 'viewer-id',
-        taskId: 'task-collab',
-        parentCommentId: null,
-        clientRequestId: null,
-      },
-      include: { author: { select: authorSelect }, secureFiles: secureFilesSelect },
-    })
+    const [created] = prisma8.calls('Comment.create')
+    expect(created.args).toEqual([{
+      content: 'Excited to help!',
+      type: 'TEXT',
+      authorId: 'viewer-id',
+      taskId: 'task-collab',
+      parentCommentId: null,
+      clientRequestId: null,
+    }])
+    expect(created.include).toEqual(commentRelations)
     expect(vi.mocked(broadcastToUsers)).toHaveBeenCalled()
   })
 
   it('returns existing comment when clientRequestId matches a prior submit (offline retry)', async () => {
     signIn({ userId: 'author-id', scopes: ['comments:write'] })
-    prisma.comment.findUnique.mockResolvedValue({
+    prisma8.answer('Comment.first', {
       ...createComment(),
       id: 'comment-existing',
       content: 'bam',
@@ -143,7 +143,7 @@ describe('public access', () => {
     expect(status).toBe(200)
     expect(body.meta.idempotent).toBe(true)
     expect(body.comment.id).toBe('comment-existing')
-    expect(prisma.comment.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('Comment.create')).toEqual([])
   })
 
   it('rejects copy-only public list comments from non-members', async () => {
@@ -154,7 +154,7 @@ describe('public access', () => {
 
     expect(status).toBe(404)
     expect(body.error).toBe('Task not found or access denied')
-    expect(prisma.comment.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('Comment.create')).toEqual([])
   })
 })
 
@@ -163,13 +163,11 @@ describe('authentication', () => {
     signOut()
     const { status } = await getComments()
     expect(status).toBe(401)
-    expect(prisma.comment.findMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('Comment.all')).toEqual([])
   })
 })
 
 describe('GET standard access', () => {
-  const foreignTask = taskOnList({ creatorId: 'someone-else', list: { ownerId: 'someone-else' } })
-
   beforeEach(() => {
     signIn({ userId: 'user-1', scopes: ['comments:read', 'comments:write'] })
   })
@@ -180,13 +178,13 @@ describe('GET standard access', () => {
   })
 
   it('returns 404 when caller is not on the task and it is not public', async () => {
-    prisma.task.findUnique.mockResolvedValue(foreignTask)
+    seedTask({ creatorId: 'someone-else', list: { ownerId: 'someone-else' } })
     expect((await getComments()).status).toBe(404)
   })
 
   it('returns comments when caller is the task creator', async () => {
     seedTask({ creatorId: 'user-1', list: { ownerId: 'user-1' } })
-    prisma.comment.findMany.mockResolvedValue([
+    prisma8.answer('Comment.all',[
       { id: 'c-1', content: 'hi', author: { id: 'user-1' }, secureFiles: [] },
     ])
 
@@ -229,16 +227,13 @@ describe('POST standard access', () => {
 
   it('creates a comment when caller is the task creator', async () => {
     seedTask({ creatorId: 'user-1', list: { ownerId: 'user-1' } })
-    prisma.comment.create.mockResolvedValue({
+    prisma8.answer('Comment.create', {
       id: 'c-1',
       content: 'hello',
       authorId: 'user-1',
       createdAt: new Date(),
       author: { id: 'user-1', isAIAgent: false },
       secureFiles: [],
-    })
-    prisma.user.findUnique.mockResolvedValue({
-      id: 'user-1', name: 'Jon', email: 'jon@example.com', isAIAgent: false,
     })
 
     const { status, body } = await postComment({ content: 'hello' })
@@ -277,14 +272,12 @@ describe('POST agent-bound authentication', () => {
 
   it('AWTD-1383 accepts the bound MCP agent when its identity is explicitly supplied', async () => {
     signInAsBoundAgent()
-    prisma.comment.create.mockResolvedValue(agentComment(copilot.id, copilot))
+    prisma8.answer('Comment.create', agentComment(copilot.id, copilot))
 
     const { status } = await postComment({ content: 'as agent', aiAgentId: copilot.id })
 
     expect(status).toBe(201)
-    expect(prisma.comment.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ authorId: copilot.id }) })
-    )
+    expect(prisma8.calls('Comment.create')).toMatchObject([{ args: [{ authorId: copilot.id }] }])
   })
 
   it('AWTD-1383 refuses a different identity on an agent-bound MCP token', async () => {
@@ -294,23 +287,20 @@ describe('POST agent-bound authentication', () => {
 
     expect(status).toBe(400)
     expect(body).toMatchObject({ error: 'aiAgentId does not match the agent-bound credential' })
-    expect(prisma.comment.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('Comment.create')).toEqual([])
   })
 
   it('regression for d9e4aae0 derives the author from the authenticated MCP token', async () => {
     signInAsBoundAgent()
-    prisma.comment.create.mockResolvedValue(
-      agentComment('copilot-agent', { id: 'copilot-agent', isAIAgent: true })
-    )
+    prisma8.answer('Comment.create', agentComment('copilot-agent', { id: 'copilot-agent', isAIAgent: true }))
 
     const { status } = await postComment({ content: 'as agent' })
 
     expect(status).toBe(201)
-    expect(prisma.comment.create.mock.calls[0][0].data.authorId).toBe('copilot-agent')
-    expect(prisma.user.findUnique).toHaveBeenCalledWith({
-      where: { id: 'copilot-agent' },
-      select: { id: true, name: true, email: true, isAIAgent: true },
-    })
+    expect(prisma8.calls('Comment.create')).toMatchObject([{ args: [{ authorId: 'copilot-agent' }] }])
+    expect(prisma8.calls('User.first')).toMatchObject([
+      { where: [{ id: 'copilot-agent' }], select: ['id', 'name', 'email', 'isAIAgent'] },
+    ])
   })
 
   it('regression for d9e4aae0 rejects caller-selected agent impersonation', async () => {
@@ -320,7 +310,8 @@ describe('POST agent-bound authentication', () => {
 
     expect(status).toBe(400)
     expect(prisma.user.findUnique).not.toHaveBeenCalled()
-    expect(prisma.comment.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('User.first')).toEqual([])
+    expect(prisma8.calls('Comment.create')).toEqual([])
   })
 
   describe('OAuth aiAgentId compatibility', () => {
@@ -348,14 +339,12 @@ describe('POST agent-bound authentication', () => {
             : { id: 'user-1', name: 'Jon', email: 'jon@example.com', isAIAgent: false }
         )
       )
-      prisma.comment.create.mockResolvedValue(
-        agentComment('system-agent', { id: 'system-agent', isAIAgent: false })
-      )
+      prisma8.answer('Comment.create', agentComment('system-agent', { id: 'system-agent', isAIAgent: false }))
 
       const { status } = await postComment({ content: 'as agent', aiAgentId: 'system-agent' })
 
       expect(status).toBe(201)
-      expect(prisma.comment.create.mock.calls[0][0].data.authorId).toBe('system-agent')
+      expect(prisma8.calls('Comment.create')).toMatchObject([{ args: [{ authorId: 'system-agent' }] }])
     })
   })
 })
@@ -388,21 +377,19 @@ describe('GET list cap (task 91a7e180 500)', () => {
   })
 
   it('bounds the query to the newest TASK_COMMENTS_LIST_LIMIT comments', async () => {
-    prisma.comment.findMany.mockResolvedValue(newestFirst)
+    prisma8.answer('Comment.all',newestFirst)
 
     await getComments()
 
-    expect(prisma.comment.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { taskId: 'task-1' },
-        orderBy: { createdAt: 'desc' },
-        take: TASK_COMMENTS_LIST_LIMIT,
-      })
-    )
+    expect(prisma8.calls('Comment.all')).toMatchObject([{
+      where: [{ taskId: 'task-1' }],
+      orderBy: [{ createdAt: { desc: true } }],
+      limit: TASK_COMMENTS_LIST_LIMIT,
+    }])
   })
 
   it('returns them oldest-first, exactly as before the cap', async () => {
-    prisma.comment.findMany.mockResolvedValue(newestFirst)
+    prisma8.answer('Comment.all',newestFirst)
 
     const { status, body } = await getComments()
 
@@ -411,13 +398,13 @@ describe('GET list cap (task 91a7e180 500)', () => {
   })
 
   it('reports a complete listing when the page is not full, without a count query', async () => {
-    prisma.comment.findMany.mockResolvedValue(newestFirst)
+    prisma8.answer('Comment.all',newestFirst)
 
     const { body } = await getComments()
 
     expect(body.meta.total).toBe(2)
     expect(body.meta.truncated).toBe(false)
-    expect(prisma.comment.count).not.toHaveBeenCalled()
+    expect(prisma8.calls('Comment.aggregate')).toEqual([])
   })
 
   it('reports the true total and truncated=true when the page is full', async () => {
@@ -427,15 +414,15 @@ describe('GET list cap (task 91a7e180 500)', () => {
       id: `c-${i}`,
       createdAt: new Date(2026, 0, 1, 0, 0, TASK_COMMENTS_LIST_LIMIT - i),
     }))
-    prisma.comment.findMany.mockResolvedValue(fullPage)
-    prisma.comment.count.mockResolvedValue(136_325)
+    prisma8.answer('Comment.all',fullPage)
+    prisma8.answer('Comment.aggregate', { all: 136_325 })
 
     const { body } = await getComments()
 
     expect(body.comments).toHaveLength(TASK_COMMENTS_LIST_LIMIT)
     expect(body.meta.total).toBe(136_325)
     expect(body.meta.truncated).toBe(true)
-    expect(prisma.comment.count).toHaveBeenCalledWith({ where: { taskId: 'task-1' } })
+    expect(prisma8.calls('Comment.aggregate')).toMatchObject([{ where: [{ taskId: 'task-1' }] }])
   })
 
   it('keeps the cap under the platform response limit at the observed comment size', () => {

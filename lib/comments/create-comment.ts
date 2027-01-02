@@ -1,66 +1,47 @@
-import { Prisma } from '@prisma/client'
-import { prisma } from '@/lib/prisma'
 import {
   findCommentByClientRequestId,
   isDuplicateClientRequestId,
   parseClientRequestId,
 } from '@/lib/comment-idempotency'
+import { getPrisma8 } from '@/lib/prisma8'
+import { commentWithAuthor, type CommentWithAuthor } from '@/lib/prisma8-shapes'
 
-type CommentPayload<TInclude extends Prisma.CommentInclude> =
-  Prisma.CommentGetPayload<{ include: TInclude }>
-
-export type CreateCommentResult<TInclude extends Prisma.CommentInclude> =
-  | { kind: 'created'; comment: CommentPayload<TInclude> }
-  | { kind: 'existing'; comment: CommentPayload<TInclude> }
+export type CreateCommentResult =
+  | { kind: 'created'; comment: CommentWithAuthor }
+  | { kind: 'existing'; comment: CommentWithAuthor }
   | { kind: 'invalid'; error: string }
   | { kind: 'conflict'; error: string }
 
-export async function createCommentIdempotently<TInclude extends Prisma.CommentInclude>(
-  args: {
-    taskId: string
-    authorId: string
-    clientRequestId: unknown
-    data: Omit<
-      Prisma.CommentUncheckedCreateInput,
-      'taskId' | 'authorId' | 'clientRequestId'
-    >
-    include: TInclude
-  },
-): Promise<CreateCommentResult<TInclude>> {
+export async function createCommentIdempotently(args: {
+  taskId: string
+  authorId: string
+  clientRequestId: unknown
+  data: {
+    content: string
+    type: CommentWithAuthor['type']
+    parentCommentId?: string | null
+    createdAt?: Date
+  }
+}): Promise<CreateCommentResult> {
   const parsed = parseClientRequestId(args.clientRequestId)
   if (!parsed.ok) return { kind: 'invalid', error: parsed.error }
 
+  const { taskId, authorId } = args
   const clientRequestId = parsed.clientRequestId
   if (clientRequestId) {
-    const existing = await findCommentByClientRequestId({
-      clientRequestId,
-      taskId: args.taskId,
-      authorId: args.authorId,
-      include: args.include,
-    })
+    const existing = await findCommentByClientRequestId({ clientRequestId, taskId, authorId })
     if (existing) return { kind: 'existing', comment: existing }
   }
 
+  const db = await getPrisma8()
   try {
-    const comment = await prisma.comment.create({
-      data: {
-        ...args.data,
-        taskId: args.taskId,
-        authorId: args.authorId,
-        clientRequestId,
-      },
-      include: args.include,
-    })
+    const comment = await commentWithAuthor(db.orm.public)
+      .create({ ...args.data, taskId, authorId, clientRequestId })
     return { kind: 'created', comment }
   } catch (error) {
     if (!clientRequestId || !isDuplicateClientRequestId(error)) throw error
 
-    const existing = await findCommentByClientRequestId({
-      clientRequestId,
-      taskId: args.taskId,
-      authorId: args.authorId,
-      include: args.include,
-    })
+    const existing = await findCommentByClientRequestId({ clientRequestId, taskId, authorId })
     if (existing) return { kind: 'existing', comment: existing }
     return {
       kind: 'conflict',
@@ -75,30 +56,22 @@ export interface LinkableCommentFile {
   chatMessage: { channelId: string } | null
 }
 
-export async function associateFileWithComment<TInclude extends Prisma.CommentInclude>(
-  args: {
-    fileId: string
-    commentId: string
-    include: TInclude
-    canLink: (file: LinkableCommentFile) => boolean | Promise<boolean>
-  },
-): Promise<CommentPayload<TInclude> | null> {
-  const file = await prisma.secureFile.findUnique({
-    where: { id: args.fileId },
-    select: {
-      id: true,
-      uploadedBy: true,
-      chatMessage: { select: { channelId: true } },
-    },
-  })
+export async function associateFileWithComment(args: {
+  fileId: string
+  commentId: string
+  canLink: (file: LinkableCommentFile) => boolean | Promise<boolean>
+}): Promise<CommentWithAuthor | null> {
+  const db = await getPrisma8()
+  const file = await db.orm.public.SecureFile
+    .where({ id: args.fileId })
+    .select('id', 'uploadedBy')
+    .include('chatMessage', message => message.select('channelId'))
+    .first()
   if (!file || !(await args.canLink(file))) return null
 
-  await prisma.secureFile.update({
-    where: { id: args.fileId },
-    data: { commentId: args.commentId },
-  })
-  return prisma.comment.findUnique({
-    where: { id: args.commentId },
-    include: args.include,
-  })
+  const linked = await db.orm.public.SecureFile
+    .where({ id: args.fileId })
+    .updateFirst({ commentId: args.commentId })
+  if (!linked) return null
+  return commentWithAuthor(db.orm.public).where({ id: args.commentId }).first()
 }
