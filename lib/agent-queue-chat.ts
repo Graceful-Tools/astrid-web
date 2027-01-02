@@ -3,7 +3,6 @@
  * Split out of lib/agent-queue.ts, which is on the oversized-files ratchet.
  */
 
-import { or } from '@prisma/orm-postgres/orm-client'
 import { getPrisma8 } from '@/lib/prisma8'
 import type { AgentAttentionMessage } from '@/lib/agent-queue'
 import { AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
@@ -73,6 +72,7 @@ export async function unansweredChatMessages({
     .select('createdAt')
     .first()
 
+  const { or } = await import('@prisma/orm-postgres/orm-client')
   const messages = await db.orm.public.ChatMessage
     .where({ channelId: channel.id })
     .where(message => message.authorId.neq(agentId))

@@ -176,13 +176,15 @@ astrid-agent chat --install                                  # Mac, Windows: sta
 astrid-agent chat --install --model sonnet                   # the same, with another model
 astrid-agent chat --install --harness copilot                # the same, with GitHub Copilot
 astrid-agent chat --install --harness codex                  # the same, with Codex
+astrid-agent chat --install --claude-token                   # the same, with a Claude token that lasts a year
 astrid-agent chat --status | --uninstall
 astrid-agent chat [--harness claude|copilot|codex] [--model <name>] [--folder <path> [--allow-commands]]   # run in this window
 ```
 
 Answers your Astrid Messages with the Claude Code, GitHub Copilot or Codex on this computer, when
 "I run it" is chosen for Messages. You sign in to that agent yourself; this command never
-sees, asks for or stores that sign-in. Needs Node 20.3 or later.
+sees, asks for or stores that sign-in, unless you choose to give it a Claude token with
+`--claude-token` (below). Needs Node 20.3 or later.
 
 - **The key.** The first time, it asks for an Astrid client ID and secret and keeps
   them in a file only you can read. The variables above work too.
@@ -252,12 +254,24 @@ sees, asks for or stores that sign-in. Needs Node 20.3 or later.
   - If your plan does not include the model, the reply says so and how to change it. Claude Code
     does not switch to another one by itself. If your organization's rules replace the model,
     the reply names the one that answered.
+- **Claude Code's sign-in.** Its own login, unless you choose otherwise. When that login ends, the
+  reply asks you to sign in again. For a computer that answers on its own, you can use a token that
+  lasts a year instead (1.7.0 or later):
+  1. Run `claude setup-token` and copy the token it prints. It needs a Claude subscription.
+  2. Run `astrid-agent chat --install --claude-token` and paste it. It is hidden while you paste.
+     If you set it up with `--folder`, add that again too.
+  - It is kept beside the Astrid key, in a file only you can read, and given to Claude Code as
+    `CLAUDE_CODE_OAUTH_TOKEN`. It is never an argument, and is taken out of the log and the replies.
+  - Later `--install` runs keep it. When it expires or is refused, the reply says how to replace it.
+  - `--install --no-claude-token` deletes it from this computer and goes back to Claude Code's own
+    login. `--uninstall` deletes it too. Neither cancels the token itself.
+  - `--status` says when a saved token is in use.
 - **What it is told.** Your name in Astrid, today's date and this computer's time zone, so
   "what is due today?" needs no explaining.
 - **What Claude Code may do.** By default it can use Astrid's tools and nothing else:
   no files, no commands, and none of your own hooks, settings or other MCP servers.
   `--folder` lets it read and change files in one folder. `--allow-commands` also lets
-  it run commands, which can reach **beyond** that folder, including the saved key.
+  it run commands, which can reach **beyond** that folder, including the saved key and Claude token.
   Text other people wrote in your lists can influence it, so allow commands only if
   you trust everyone in them. Anything else is denied, and the reply says so.
 - **Starting at sign-in** works on a Mac and on Windows, where it needs no administrator

@@ -31,8 +31,9 @@ import { PROJECT_LIST_SELECT, PROJECT_PEOPLE_SELECT } from '@/lib/project-lists'
 import { collectProjectMemberUserIds } from '@/lib/projects-service'
 import { invalidatePublicListsCache } from '@/lib/public-lists-cache'
 import { RedisCache } from '@/lib/redis'
-import { normalizeAgentEnabledConfig } from '@/lib/resolve-default-agent'
+import { getEnabledAgentTypes, normalizeAgentEnabledConfig } from '@/lib/resolve-default-agent'
 import { broadcastToUsers } from '@/lib/sse-utils'
+import { giveAssignedToMeFilter } from '@/services/assigned-to-me-filter.service'
 import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
 import { detachDepartedAgents, NO_DETACHED_AGENTS } from '@/services/departed-member-agents.service'
 import { unassignTasksOnListGoingPublic } from '@/services/list-public-unassign'
@@ -52,6 +53,7 @@ export interface ListBeforeUpdate {
   defaultAssigneeId?: string | null
   projectId?: string | null
   imageUrl?: string | null
+  aiAgentsEnabled?: unknown
   listMembers: Array<{ userId: string; role: string }>
   /** Loaded with LIST_PROJECT_PEOPLE: its people are on the list too (ADEV-1580). */
   project: ProjectWithPeople | null
@@ -204,6 +206,9 @@ export async function afterListCreated(args: { listId: string; actor: ListActor 
   // Unread means unknown: clear the public pages rather than leave a new list off them.
   await invalidatePublicListsCache(null, list ? list.privacy : 'PUBLIC')
 
+  // Made with an agent already on it, which turns that agent on.
+  if (list?.listMembers?.some(member => member.user?.isAIAgent)) await giveAssignedToMeFilter(actor.id)
+
   const recipients = audience.filter(id => id !== actor.id)
   if (!list || recipients.length === 0) return
   try {
@@ -266,6 +271,11 @@ export async function updateListWithSideEffects(args: {
   await announceDetachedAgents(detachedAgents, actor)
   // Whoever reached the list through one of the two projects gained or lost it (ADEV-1581).
   if (moved) await announceProjectAccessChange({ ...moved, actor })
+  // Clients save whole lists, so only an agent that was not on before counts as turned on.
+  const agentsBefore = getEnabledAgentTypes(before.aiAgentsEnabled)
+  if (getEnabledAgentTypes(data.aiAgentsEnabled).some(type => !agentsBefore.includes(type))) {
+    await giveAssignedToMeFilter(actor.id)
+  }
 
   return list
 }

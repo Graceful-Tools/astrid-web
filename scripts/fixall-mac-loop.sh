@@ -12,8 +12,9 @@
 #   4. answering cloud runs' questions about production facts.
 #
 # Same lock as every other session (scripts/fixall-session.ts), `claude -p` on the CLI
-# subscription, and caffeinate asserted against the run's own pid (see fixall-loop.sh for why
-# `-w` and not a wrapper). launchd reaches it through scripts/run-fixall-mac-loop.mjs.
+# subscription (the year-long sign-in astrid-ios `npm run fixall:sign-in` saved, when there is one,
+# else the Mac's own: scripts/lib/claude-sign-in.sh), and caffeinate asserted against the run's
+# own pid (see fixall-loop.sh for why `-w` and not a wrapper). launchd reaches it through scripts/run-fixall-mac-loop.mjs.
 #
 # Environment: FIXALL_MODEL (opus), FIXALL_MAX_MINUTES (75), FIXALL_MAX_USD (10; empty = none),
 # FIXALL_CAFFEINATE (caffeinate; empty = do not assert), CLAUDE_BIN (~/.local/bin/claude).
@@ -117,7 +118,9 @@ BUDGET_ARGS=()
 [ -n "$MAX_USD" ] && BUDGET_ARGS=(--max-budget-usd "$MAX_USD")
 
 echo "→ narrow /fixall ($MODEL, watchdog ${MAX_MINUTES}m${MAX_USD:+, cap \$$MAX_USD})"
-"$CLAUDE" -p "$PROMPT" \
+# ADEV-1766: the saved year-long sign-in, for this one process only.
+. "$REPO/scripts/lib/claude-sign-in.sh"
+exec_with_claude_sign_in "$CLAUDE" -p "$PROMPT" \
   --model "$MODEL" \
   --permission-mode "${FIXALL_PERMISSION_MODE:-acceptEdits}" \
   "${BUDGET_ARGS[@]}" &

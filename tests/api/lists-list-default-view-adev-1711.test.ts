@@ -12,9 +12,8 @@ import { NextRequest } from 'next/server'
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     taskList: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
-    userListViewPreference: {
-      findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn(),
-    },
+    // For the live event, whose loader is still on Prisma 7.
+    userListViewPreference: { findMany: vi.fn() },
     user: { findMany: vi.fn(async () => []), findUnique: vi.fn() },
     task: { groupBy: vi.fn(async () => []), findMany: vi.fn(async () => []) },
     $transaction: vi.fn(),
@@ -56,6 +55,7 @@ import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { listDefaultViewOf } from '@/lib/list-default-view'
 import { loadV1ListsForViewers } from '@/lib/lists/v1-list-shape'
 import { prisma } from '@/lib/prisma'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const db = vi.mocked(prisma, true)
 
@@ -87,7 +87,8 @@ function given(view: Record<string, string | null>, own: typeof OWN | null = nul
   db.taskList.findUnique.mockImplementation((async () => row(view)) as never)
   db.taskList.update.mockImplementation((async () => row(view)) as never)
   db.userListViewPreference.findMany.mockResolvedValue((own ? [own] : []) as never)
-  db.userListViewPreference.findUnique.mockResolvedValue(own as never)
+  prisma8.answer('UserListViewPreference.all', own ? [own] : [])
+  prisma8.answer('UserListViewPreference.first', own)
 }
 
 const params = { params: Promise.resolve({ id: 'l1' }) }
@@ -140,7 +141,7 @@ describe('ADEV-1711: PUT /api/v1/lists/:id', () => {
 
     expect(list.listDefaultView).toEqual(DEFAULT)
     expect(db.taskList.update.mock.calls[0][0].data).toEqual({ name: 'Food' })
-    expect(db.userListViewPreference.deleteMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('UserListViewPreference.deleteAndCount')).toEqual([])
   })
 })
 

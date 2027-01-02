@@ -23,6 +23,7 @@ import { exchangeGithubCode, githubRequest, storeGithubIntegration } from '@/lib
 import { exchangeGoogleCode, storeGoogleIntegration } from '@/lib/sync/google'
 import { exchangeCopilotCode, githubLoginFor, storeCopilotCredential } from '@/lib/copilot/oauth'
 import type { OAuthStateProvider } from '@/lib/sync/oauth-state'
+import { giveAssignedToMeFilter } from '@/services/assigned-to-me-filter.service'
 
 const log = createLogger('integrations.link')
 
@@ -111,6 +112,7 @@ async function linkCopilot(userId: string, code: string, redirectUri?: string): 
 
   const login = await githubLoginFor(token.accessToken)
   await storeCopilotCredential(userId, token, login)
+  await giveAssignedToMeFilter(userId)
   log.info({ userId, login }, 'GitHub Copilot connected')
   return { ok: true, account: login ?? null }
 }

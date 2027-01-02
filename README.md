@@ -581,3 +581,13 @@ The system provides three default virtual lists for new users:
 - Show tasks: incomplete only
 - Due date filter: all
 - Favorite: 3
+
+People who use agents get a fourth, once, the first time they turn on an agent:
+
+**Assigned to Me:**
+- Default Assignee: current user
+- Default Due Date: no default
+- Assignee filter: current user
+- Assigned by filter: not me
+- Show tasks: default completion
+- Due date filter: all

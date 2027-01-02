@@ -10,6 +10,7 @@ import {
   type DeviceCodeRefusal,
 } from '@/lib/oauth/device-authorization'
 import { getUnifiedSession } from '@/lib/session-utils'
+import { giveAssignedToMeFilter } from '@/services/assigned-to-me-filter.service'
 
 export type DeviceSignInState =
   | { view: 'enter'; error?: 'invalidCode' | 'tooManyAttempts' }
@@ -44,6 +45,7 @@ export async function submitDeviceSignIn(
     const answer = decision === 'approve' || decision === 'approve_agent' ? decision : 'deny'
     const decided = await decideDeviceSignIn(user.id, userCode, answer)
     if (!decided.ok) return refused(decided.reason)
+    if (answer === 'approve_agent') await giveAssignedToMeFilter(user.id)
     return { view: answer === 'deny' ? 'denied' : 'approved', clientName: decided.clientName }
   }
 

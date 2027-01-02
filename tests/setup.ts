@@ -493,10 +493,7 @@ vi.mock('@/lib/prisma', () => ({
 // Prisma 8 too, or a test that fakes only the client above would reach a real database once the
 // code under it moves (ADEV-1722). A query nobody answered fails, naming itself.
 vi.mock('@/lib/prisma8', async () => (await import('@/tests/helpers/fake-prisma8')).fakePrisma8Module())
-vi.mock('@prisma/orm-postgres/orm-client', async importOriginal => ({
-  ...(await importOriginal<typeof import('@prisma/orm-postgres/orm-client')>()),
-  ...(await import('@/tests/helpers/fake-prisma8')).fakeConditions,
-}))
+vi.mock('@prisma/orm-postgres/orm-client', async () => (await import('@/tests/helpers/fake-prisma8')).fakeOrmClientModule())
 
 // Mock i18n translations
 vi.mock('@/lib/i18n/client', () => ({
