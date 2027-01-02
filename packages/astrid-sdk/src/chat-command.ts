@@ -43,6 +43,8 @@ export interface ChatCommandArgs {
   harness?: string
   model?: string
   origin?: string
+  /** `ask` for a token from `claude setup-token` and keep it, or `forget` the one kept. */
+  claudeToken?: 'ask' | 'forget'
   action?: 'install' | 'status' | 'uninstall'
 }
 
@@ -64,6 +66,9 @@ async function askForKey(ask: Ask): Promise<Env> {
     ASTRID_CLIENT_SECRET: (await ask('Client secret (hidden while you paste): ', { secret: true })).trim(),
   }
 }
+
+/** One unbroken word. An API key is refused, because Claude Code does not accept one as this token. */
+const isClaudeToken = (text: string) => /^[\x21-\x7e]{20,}$/.test(text) && !text.startsWith('sk-ant-api')
 
 /** What the person allowed, or a sentence saying what is wrong with it. */
 function permissionsFrom({ folder, commands }: ChatCommandArgs): ChatPermissions | string {
@@ -109,9 +114,10 @@ export async function chatCommand(args: ChatCommandArgs, io: ChatCommandIO, conn
     const status = service.status()
     // One set up before models were saved is still an older version, which leaves it to Claude Code.
     const model = `Agent: ${store.savedHarness()}. Model: ${store.savedModel() ?? "the agent's own default. Run --install again to choose one"}.`
+    const signIn = store.savedHarness() === 'claude' && store.claudeToken() ? ' Claude sign-in: the token saved with --claude-token.' : ''
     io.stdout({
-      running: `Running. It starts by itself when you sign in. ${model} Log: ${service.log}`,
-      stopped: `Set up, but not running. ${model} Log: ${service.log}`,
+      running: `Running. It starts by itself when you sign in. ${model}${signIn} Log: ${service.log}`,
+      stopped: `Set up, but not running. ${model}${signIn} Log: ${service.log}`,
       'not-installed': 'Not set up. Run astrid-agent chat --install.',
     }[status])
     return status === 'running' ? 0 : 3
@@ -119,6 +125,7 @@ export async function chatCommand(args: ChatCommandArgs, io: ChatCommandIO, conn
   if (args.action === 'uninstall') {
     const stopped = service?.uninstall() ?? true
     store.forgetKey()
+    store.forgetClaudeToken()
     store.forgetChoice()
     dropSignInLink(store, 'any')
     if (!stopped) return fail('It no longer starts when you sign in, and the saved Astrid key is gone, but it may still be running. Sign out of this computer to stop it.')
@@ -133,6 +140,9 @@ export async function chatCommand(args: ChatCommandArgs, io: ChatCommandIO, conn
   const savedHarness = store.savedHarness()
   const harnessName = args.harness ?? savedHarness
   if (!isChatHarness(harnessName)) return fail(notOffered(harnessName))
+  if (args.claudeToken && args.action !== 'install') return fail('--claude-token and --no-claude-token need --install')
+  if (args.claudeToken === 'ask' && harnessName !== 'claude') return fail('--claude-token works only with --harness claude')
+  if (args.claudeToken === 'ask' && !io.ask) return fail('--claude-token asks for the token, so run it in a terminal')
   const harness = harnessNamed(harnessName, store, io)
   if (permissions.folder && !harness.allowsFolder) return fail(`--folder does not work with ${harness.program} yet: it answers with Astrid's tools only`)
   // A saved model belongs to the saved agent; another one starts from its own default.
@@ -170,7 +180,14 @@ export async function chatCommand(args: ChatCommandArgs, io: ChatCommandIO, conn
       key = null
     }
   }
+  let claudeToken: string | undefined
+  if (args.claudeToken === 'ask' && io.ask) {
+    claudeToken = (await io.ask('Token from `claude setup-token` (hidden while you paste): ', { secret: true })).trim()
+    if (!isClaudeToken(claudeToken)) return fail('That is not a token from `claude setup-token`, so nothing was changed. Paste it as one line, without spaces')
+  }
   if (typed || args.action === 'install') store.saveKey(withOrigin(key))
+  if (claudeToken) store.saveClaudeToken(claudeToken)
+  if (args.claudeToken === 'forget') store.forgetClaudeToken()
 
   if (args.action === 'install') {
     // The helper reads them at every start, so they do not need to be in the sign-in setup.
