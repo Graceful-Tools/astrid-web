@@ -218,7 +218,7 @@ export async function addProjectMember(args: {
   const add: ProjectPeopleChange = { action: 'add', role, isAgent: false }
   // First, so a stranger learns nothing and spends nothing.
   const project = await loadProject(await models(), projectId)
-  if (!project ||!getUserRoleInProject({ id: actor.id }, project)) throw new ProjectPeopleRefusal('PROJECT_NOT_FOUND', 404)
+  if (!project || !getUserRoleInProject({ id: actor.id }, project)) throw new ProjectPeopleRefusal('PROJECT_NOT_FOUND', 404)
 
   const byId = typeof args.userId === 'string' && args.userId ? args.userId : null
   const email = asAddress(args.email)
