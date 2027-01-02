@@ -4,6 +4,7 @@ import { BRAND } from '@/lib/brand/config'
 import { PrivacyPolicyContent } from "@/components/legal/PrivacyPolicyContent"
 import { LegalFooter } from "@/components/legal/LegalFooter"
 import { SettingsLegalLinks } from "@/components/legal/SettingsLegalLinks"
+import { SettingsColumn } from "./SettingsColumn"
 
 interface PrivacyPageProps {
   onNavigate: (page: string) => void
@@ -24,13 +25,13 @@ export default function PrivacyPage({ onNavigate }: PrivacyPageProps) {
 
   return (
     <div className="p-2 sm:p-4">
-      <div className="max-w-sm sm:max-w-2xl mx-auto space-y-4 sm:space-y-6">
+      <SettingsColumn>
         <PrivacyPolicyContent />
 
         <LegalFooter surface="settings">
           <SettingsLegalLinks pages={["terms"]} onNavigate={onNavigate} />
         </LegalFooter>
-      </div>
+      </SettingsColumn>
     </div>
   )
 }

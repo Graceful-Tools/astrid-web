@@ -14,7 +14,11 @@
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { IMPORT_FORMATS, isImportFormat } from '@/lib/importers'
+import { AnalyticsEventType, trackEventFromRequest } from '@/lib/analytics-events'
 import { commitImport, previewImport } from '@/services/task-import'
+
+/** Rows are created one at a time and a file may hold 2000. vercel.json names this route too. */
+export const maxDuration = 300
 
 export const POST = withAuth(
   { scopes: ['tasks:write', 'lists:write'], tag: 'v1.import.tasks' },
@@ -31,6 +35,14 @@ export const POST = withAuth(
     if (body.dryRun === false) {
       const outcome = await commitImport(auth.userId, body.format, body.content)
       if (!outcome.ok) return NextResponse.json({ error: outcome.error }, { status: outcome.status })
+      const { total, created, failed } = outcome.result
+      // Whether people finish an import decides if the screen stays (ADEV-1733). Counts only.
+      await trackEventFromRequest(req, auth.userId, AnalyticsEventType.TASKS_IMPORTED, {
+        format: body.format,
+        total,
+        created,
+        failed: failed.length,
+      })
       return NextResponse.json({ dryRun: false, ...outcome.result })
     }
 

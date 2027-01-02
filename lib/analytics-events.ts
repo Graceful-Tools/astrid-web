@@ -21,6 +21,8 @@ export const AnalyticsEventType = {
   LIST_EDITED: 'list_edited',
   LIST_DELETED: 'list_deleted',
   SETTINGS_UPDATED: 'settings_updated',
+  /** A person finished an import (ADEV-1733). One per file, whatever it held. */
+  TASKS_IMPORTED: 'tasks_imported',
 } as const
 
 export type AnalyticsEventTypeValue =
@@ -503,6 +505,7 @@ export const ANALYTICS_EVENT_ORDER: AnalyticsEventTypeValue[] = [
   AnalyticsEventType.LIST_EDITED,
   AnalyticsEventType.LIST_DELETED,
   AnalyticsEventType.SETTINGS_UPDATED,
+  AnalyticsEventType.TASKS_IMPORTED,
 ]
 
 export interface EventCountsByPlatformRow {

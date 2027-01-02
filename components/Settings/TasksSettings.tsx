@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { CheckSquare, Mail, Clock, AlertCircle } from "lucide-react"
 import { useTranslations } from "@/lib/i18n/client"
 import { RichMessage } from "@/components/shared/RichMessage"
+import { SettingsColumn } from "./SettingsColumn"
 
 interface TasksSettingsProps {
   onNavigate: (page: string) => void
@@ -72,7 +73,7 @@ export default function TasksSettings({ onNavigate }: TasksSettingsProps) {
 
   return (
     <div className="p-2 sm:p-4">
-      <div className="max-w-sm sm:max-w-2xl mx-auto space-y-4 sm:space-y-6">
+      <SettingsColumn>
         <div className="flex items-center space-x-3">
           <CheckSquare className="w-8 h-8 text-brand" />
           <div>
@@ -175,7 +176,7 @@ export default function TasksSettings({ onNavigate }: TasksSettingsProps) {
             {isSaving ? t("settingsPages.profileInfo.saving") : t("settingsPages.tasksPage.saveSettings")}
           </Button>
         </div>
-      </div>
+      </SettingsColumn>
     </div>
   )
 }

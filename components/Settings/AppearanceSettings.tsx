@@ -25,6 +25,7 @@ import {
   Bell
 } from "lucide-react"
 import { ROW_TITLE_LINES, parseRowTitleLines } from "@/lib/design/row-title"
+import { SettingsColumn } from "./SettingsColumn"
 
 interface AppearanceSettingsProps {
   onNavigate: (page: string) => void
@@ -78,7 +79,7 @@ export default function AppearanceSettings({ onNavigate }: AppearanceSettingsPro
   return (
     <>
       <div className="p-2 sm:p-4">
-        <div className="max-w-sm sm:max-w-2xl mx-auto space-y-4 sm:space-y-6">
+        <SettingsColumn>
           {/* Settings Page Header */}
           <div className="flex items-center space-x-3">
             <Palette className="w-8 h-8 text-category-pink" />
@@ -446,7 +447,7 @@ export default function AppearanceSettings({ onNavigate }: AppearanceSettingsPro
               </div>
             </CardContent>
           </Card>
-        </div>
+        </SettingsColumn>
       </div>
 
       {/* Keyboard Shortcuts Modal */}

@@ -25,6 +25,11 @@ export function parseDueDate(raw: string | undefined): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString()
 }
 
+/** Is this a day rather than a moment? All-day dates are stored at UTC midnight (lib/date-comparison.ts). */
+export function isWholeDay(iso: string | null): boolean {
+  return iso !== null && iso.endsWith('T00:00:00.000Z')
+}
+
 const TRUE_WORDS = new Set(['true', 'yes', 'y', '1', 'done', 'completed', 'complete', 'x'])
 
 export function parseBoolean(raw: string | undefined): boolean {

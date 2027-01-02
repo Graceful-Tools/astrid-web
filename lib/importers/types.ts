@@ -28,3 +28,26 @@ export interface ParseResult {
   rows: ImportRow[]
   warnings: string[]
 }
+
+/** How many of the new tasks a preview names, so a person can see the file was read right. */
+export const IMPORT_SAMPLE_SIZE = 5
+
+/** What `POST /api/v1/import/tasks` answers, and the Import screen draws (ADEV-1733). */
+export interface ImportPlan {
+  format: ImportFormat
+  total: number
+  /** Rows whose idempotency key already belongs to a task: a re-run writes nothing for them. */
+  alreadyImported: number
+  toCreate: number
+  /** The first few tasks that would be created, in file order. */
+  sampleTitles: string[]
+  listsToCreate: string[]
+  listsExisting: string[]
+  unmatchedAssignees: string[]
+  warnings: string[]
+}
+
+export interface ImportCommitResult extends ImportPlan {
+  created: number
+  failed: Array<{ line: number; error: string }>
+}
