@@ -491,7 +491,9 @@ Import tasks from a Linear CSV export or a plain CSV (ADEV-715). Scopes: `tasks:
 
 Body: `{ "format": "linear" | "csv", "content": "<file text>", "dryRun"?: boolean }`. Up to 2000 rows (413 above).
 
-`dryRun` defaults to **true** and writes nothing. The response carries `total`, `toCreate`, `alreadyImported`, `listsToCreate`, `listsExisting`, `unmatchedAssignees` and `warnings`. Send `dryRun: false` to write; the response adds `created` and `failed[]`. Re-running a file creates no duplicates: each row has a deterministic `clientRequestId`.
+`dryRun` defaults to **true** and writes nothing. The response carries `total`, `toCreate`, `sampleTitles` (the first five of those tasks), `alreadyImported`, `listsToCreate`, `listsExisting`, `unmatchedAssignees` and `warnings`. Send `dryRun: false` to write; the response adds `created` and `failed[]`. Re-running a file creates no duplicates: each row has a deterministic `clientRequestId`. `toCreate`, `listsToCreate` and `unmatchedAssignees` count only rows that become new tasks; a row that repeats an earlier one is named in `warnings`. A due date with no time makes an all-day task.
+
+On the web this is Settings > Import tasks (`/settings/import`, ADEV-1733).
 
 A Linear project and each label become a list. Priority: Urgent 3, High 2, Medium 1, Low/none 0. An assignee is kept only if they are the caller or already a member of a target list.
 

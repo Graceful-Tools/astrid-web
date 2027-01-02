@@ -9,6 +9,7 @@ const AppearanceSettings = lazy(() => loadWhenOnline(() => import("./AppearanceS
 const RemindersSettings = lazy(() => loadWhenOnline(() => import("./RemindersSettings")))
 const AgentsAndConnectionsSettings = lazy(() => loadWhenOnline(() => import("./AgentsAndConnectionsSettings")))
 const ContactsSettings = lazy(() => loadWhenOnline(() => import("./ContactsSettings")))
+const ImportSettings = lazy(() => loadWhenOnline(() => import("./ImportSettings")))
 const ProjectsSettings = lazy(() => loadWhenOnline(() => import("./ProjectsSettings")))
 const DebugSettings = lazy(() => loadWhenOnline(() => import("./DebugSettings")))
 const TasksSettings = lazy(() => loadWhenOnline(() => import("./TasksSettings")))
@@ -28,6 +29,7 @@ export const SETTINGS_PAGE_TITLES: Record<string, string> = {
   'connections': 'Agents & Connections',
   'api-access': 'Agents & Connections',
   'contacts': 'Contacts',
+  'import': 'Import tasks',
   'projects': 'Projects',
   'debug': 'Debug',
   'tasks': 'Task Settings',
@@ -54,6 +56,7 @@ export function renderSettingsPage(page: string, props: SettingsPageProps): Reac
     case "connections":
     case "api-access": return <AgentsAndConnectionsSettings {...props} />
     case "contacts": return <ContactsSettings {...props} />
+    case "import": return <ImportSettings {...props} />
     case "projects": return <ProjectsSettings {...props} />
     case "debug": return <DebugSettings {...props} />
     case "tasks": return <TasksSettings {...props} />

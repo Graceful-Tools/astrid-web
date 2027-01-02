@@ -136,6 +136,7 @@ const EVENT_LABELS: Record<string, string> = {
   list_edited: 'Lists Edited',
   list_deleted: 'Lists Deleted',
   settings_updated: 'Settings Updated',
+  tasks_imported: 'Imports Finished',
 }
 
 const labelFor = (map: Record<string, string>, key: string) =>

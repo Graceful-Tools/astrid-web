@@ -50,6 +50,7 @@ export const AUTHENTICATED_UI_SPECS = [
   'shortcodes',
   'task-completion-deleted-list',
   'user-profile',
+  'import-tasks',
   'mobile-tradeoff-grid-no-overflow',
   'long-unbroken-strings-wrap',
   'oauth-connect',

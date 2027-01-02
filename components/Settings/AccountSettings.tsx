@@ -48,6 +48,7 @@ import { DataExportSection } from "./DataExportSection"
 import { AccountDeletionSection } from "./AccountDeletionSection"
 import { PasskeyManagementSection } from "./PasskeyManagementSection"
 import { ProfileSection } from "./ProfileSection"
+import { SettingsColumn } from "./SettingsColumn"
 import { ACCOUNT_DELETION_CONFIRMATION_PHRASE } from "@/lib/account-deletion"
 
 export interface AccountData {
@@ -291,7 +292,7 @@ export default function AccountSettings({ onNavigate }: AccountSettingsProps) {
     <>
       {/* Settings Content */}
       <div className="p-2 sm:p-4">
-        <div className="max-w-sm sm:max-w-2xl mx-auto space-y-4 sm:space-y-6">
+        <SettingsColumn>
           {/* Settings Page Header */}
           <div className="flex flex-wrap items-center gap-3">
             <Shield className="w-8 h-8 text-brand" />
@@ -319,7 +320,7 @@ export default function AccountSettings({ onNavigate }: AccountSettingsProps) {
           <DataExportSection exporting={exporting} onExport={handleExport} />
 
           <AccountDeletionSection deleting={deleting} onConfirmDelete={handleDeleteAccount} />
-        </div>
+        </SettingsColumn>
       </div>
     </>
   )

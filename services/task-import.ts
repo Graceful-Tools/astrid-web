@@ -1,7 +1,16 @@
 import { prisma } from '@/lib/prisma'
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { importRequestId } from '@/lib/importers/dedup'
-import { MAX_IMPORT_ROWS, parseImport, type ImportFormat, type ImportRow } from '@/lib/importers'
+import {
+  IMPORT_SAMPLE_SIZE,
+  MAX_IMPORT_ROWS,
+  parseImport,
+  type ImportCommitResult,
+  type ImportFormat,
+  type ImportPlan,
+  type ImportRow,
+} from '@/lib/importers'
+import { isWholeDay } from '@/lib/importers/parse-fields'
 import { afterListCreated } from '@/services/list-update.service'
 import { createTaskWithSideEffects } from '@/services/task.service'
 
@@ -15,30 +24,12 @@ import { createTaskWithSideEffects } from '@/services/task.service'
  * the task is imported unassigned.
  */
 
-export interface ImportPlan {
-  format: ImportFormat
-  total: number
-  /** Rows whose idempotency key already belongs to a task: a re-run writes nothing for them. */
-  alreadyImported: number
-  toCreate: number
-  listsToCreate: string[]
-  listsExisting: string[]
-  unmatchedAssignees: string[]
-  warnings: string[]
-}
-
-export interface ImportCommitResult extends ImportPlan {
-  created: number
-  failed: Array<{ line: number; error: string }>
-}
-
 export type ImportOutcome =
   | { ok: true; plan: ImportPlan }
   | { ok: false; status: 400 | 413; error: string }
 
 interface Prepared {
   rows: ImportRow[]
-  warnings: string[]
   requestIds: string[]
   existingLists: Map<string, { id: string; name: string; people: Array<{ id: string; email: string | null; name: string | null }> }>
   plan: ImportPlan
@@ -101,9 +92,22 @@ async function prepare(userId: string, format: ImportFormat, content: string): P
     ).map(t => t.clientRequestId),
   )
 
+  // The rows that become new tasks. Everything the plan promises is counted from these, so a
+  // re-run does not announce (or create) a list for tasks that are already here (ADEV-1733).
+  const warnings = [...parsed.warnings]
+  const fresh: ImportRow[] = []
+  const taken = new Set(already)
+  parsed.rows.forEach((row, i) => {
+    if (!taken.has(requestIds[i])) fresh.push(row)
+    else if (!already.has(requestIds[i])) {
+      warnings.push(`Row ${row.line}: the same as an earlier row, so it is imported once.`)
+    }
+    taken.add(requestIds[i])
+  })
+
   const unmatched = new Set<string>()
   const assigneeFor = new Map<number, string>()
-  for (const row of parsed.rows) {
+  for (const row of fresh) {
     if (!row.assignee) continue
     const people = [
       ...(self ? [self] : []),
@@ -115,14 +119,15 @@ async function prepare(userId: string, format: ImportFormat, content: string): P
     else unmatched.add(row.assignee)
   }
 
-  const listsToCreate = wanted
-    .filter(n => !existingLists.has(n))
-    .map(n => parsed.rows.flatMap(r => r.lists).find(l => key(l) === n) as string)
+  const newLists = new Map<string, string>()
+  for (const name of fresh.flatMap(r => r.lists)) {
+    if (!existingLists.has(key(name)) && !newLists.has(key(name))) newLists.set(key(name), name)
+  }
+  const listsToCreate = [...newLists.values()]
   const alreadyImported = requestIds.filter(id => already.has(id)).length
 
   return {
     rows: parsed.rows,
-    warnings: parsed.warnings,
     requestIds,
     existingLists,
     assigneeFor,
@@ -130,11 +135,12 @@ async function prepare(userId: string, format: ImportFormat, content: string): P
       format,
       total: parsed.rows.length,
       alreadyImported,
-      toCreate: parsed.rows.length - alreadyImported,
+      toCreate: fresh.length,
+      sampleTitles: fresh.slice(0, IMPORT_SAMPLE_SIZE).map(r => r.title),
       listsToCreate,
       listsExisting: [...existingLists.values()].map(l => l.name),
       unmatchedAssignees: [...unmatched],
-      warnings: parsed.warnings,
+      warnings,
     },
   }
 }
@@ -174,7 +180,9 @@ export async function commitImport(
         listIds: row.lists.map(name => listIds.get(key(name))).filter((id): id is string => !!id),
         assigneeId: prepared.assigneeFor.get(row.line) ?? null,
         dueDateTime: row.dueDate,
-        isAllDay: false,
+        // A date written without a time is that day, not midnight in London: with a time it
+        // showed as the evening before west of it (ADEV-1733).
+        isAllDay: isWholeDay(row.dueDate),
         completed: row.completed,
         clientRequestId: prepared.requestIds[i],
       },
