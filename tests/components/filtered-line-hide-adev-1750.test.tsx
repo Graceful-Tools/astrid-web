@@ -185,8 +185,8 @@ describe('a refresh shows a hidden line for a moment (ADEV-1750)', () => {
     vi.spyOn(performance, 'now').mockReturnValue(1000)
     performance.getEntriesByType = vi.fn(() => [{ type }]) as never
     const fresh = await import('@/hooks/use-filtered-line-hidden')
-    const filters = ['filterPriority=2']
-    const Probe = () => <p>{String(fresh.useFilteredLineHidden({ viewKey: 'project:p1', filters, loaded: true, drawable: true }).hidden)}</p>
+    const ask = (kept: readonly string[]) => ({ hidden: true, remember: [...kept] })
+    const Probe = () => <p>{String(fresh.useFilteredLineHidden({ viewKey: 'project:p1', ask, loaded: true, drawable: true }).hidden)}</p>
     render(<Probe />)
     expect(screen.getByText(String(!shown))).toBeInTheDocument()
     vi.restoreAllMocks()

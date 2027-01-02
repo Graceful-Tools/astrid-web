@@ -925,9 +925,6 @@
     "releaseToRefresh": "松开刷新",
     "clearAll": "全部清除"
   },
-  "filtered": {
-    "hide_sentence": "隐藏筛选栏"
-  },
   "search": {
     "placeholder": "搜索任务和用户",
     "noResults": "未找到结果",
