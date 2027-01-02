@@ -82,3 +82,62 @@ export function prBranchArgs(number: string, repo?: string): string[] {
 export function failedLogArgs(runId: string, repo?: string): string[] {
   return ['run', 'view', runId, '--log-failed', ...onRepo(repo)]
 }
+
+/*
+ * ADEV-1712: GitHub cancels a job that runs past its `timeout-minutes`. The PR reads red, but the
+ * run's conclusion is `cancelled` and it has no failed step, so there was no log to print.
+ */
+
+export interface CiJob {
+  databaseId: number
+  name: string
+  conclusion: string | null
+  startedAt: string | null
+  completedAt: string | null
+  steps?: { name: string; conclusion: string | null }[]
+}
+
+const STOPPED = ['cancelled', 'timed_out']
+
+/** `gh run view` arguments for a run's jobs and steps. */
+export function runJobsArgs(runId: string, repo?: string): string[] {
+  return ['run', 'view', runId, '--json', 'jobs', ...onRepo(repo)]
+}
+
+/** `gh api` arguments (a GET) for a job's annotations, where GitHub says why it stopped the job. */
+export function annotationArgs(jobId: number, repo = '{owner}/{repo}'): string[] {
+  return ['api', `repos/${repo}/check-runs/${jobId}/annotations`]
+}
+
+/**
+ * The newest red run, from runs listed newest first. A cancelled run counts unless a newer run of
+ * the same workflow is listed: a push that replaces a run cancels it, and that is not a failure.
+ */
+export function pickRedRun<T extends { workflowName: string; conclusion: string | null }>(runs: readonly T[]): T | undefined {
+  return runs.find((run, i) =>
+    run.conclusion === 'failure' ||
+    (STOPPED.includes(run.conclusion ?? '') && !runs.slice(0, i).some(newer => newer.workflowName === run.workflowName)))
+}
+
+function ranFor(job: CiJob): string {
+  const ms = Date.parse(job.completedAt ?? '') - Date.parse(job.startedAt ?? '')
+  if (!(ms > 0)) return ''
+  const seconds = Math.round(ms / 1000)
+  return ` after ${Math.floor(seconds / 60)}m${seconds % 60}s`
+}
+
+/** One line per job GitHub stopped. `reasons` reads a job's error annotations and may throw. */
+export function describeStoppedJobs(jobs: readonly CiJob[], reasons: (jobId: number) => string[]): string[] {
+  return jobs.filter(job => STOPPED.includes(job.conclusion ?? '')).map(job => {
+    const step = job.steps?.find(s => STOPPED.includes(s.conclusion ?? ''))
+    let messages: string[] = []
+    try {
+      messages = reasons(job.databaseId)
+    } catch {
+      // The job is still worth naming when the token cannot read annotations.
+    }
+    // "The operation was canceled." is the step's echo of the cancel, never the reason.
+    const reason = messages.find(m => !/^The operation was cancell?ed/.test(m)) ?? 'GitHub gave no readable reason; compare the time with the job\'s timeout-minutes'
+    return `CI: ${job.name} was cancelled${ranFor(job)}${step ? `, during "${step.name}"` : ''}: ${reason}`
+  })
+}
