@@ -6,14 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    project: { findUnique: vi.fn(), update: vi.fn() },
     comment: { findMany: vi.fn().mockResolvedValue([]) },
-    $transaction: vi.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
-    goalLink: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }), findMany: vi.fn().mockResolvedValue([]) },
   },
 }))
 
-import { prisma } from '@/lib/prisma'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { goalProgress, parseGoalsAndGuardrails, withMeasurement } from '@/lib/goals-guardrails'
 import { recordGoalMeasurement, setProjectGoals } from '@/services/project-goals.service'
 
@@ -25,10 +22,14 @@ function project(goals: unknown[]) {
     goalsAndGuardrails: { goals, guardrails: [] },
   }
 }
-const stored = () => (vi.mocked(prisma.project.update).mock.calls[0][0].data as { goalsAndGuardrails: { goals: any[] } }).goalsAndGuardrails.goals[0]
+const given = (row: unknown) => prisma8.answer('Project.first', row)
+const stored = () => (prisma8.calls('Project.updateFirst')[0].args[0] as { goalsAndGuardrails: { goals: any[] } }).goalsAndGuardrails.goals[0]
 
 beforeEach(() => {
-  vi.clearAllMocks()
+  prisma8.reset()
+  prisma8.answer('Project.updateFirst', { id: 'p1' })
+  prisma8.answer('GoalLink.deleteAndCount', 0)
+  prisma8.answer('GoalLink.all', [])
 })
 
 describe('goal metric parsing (ADEV-270)', () => {
@@ -57,7 +58,7 @@ describe('goals PUT preserves the stored metric on omit (ADEV-270)', () => {
     project([{ id: 'g1', statement: 'Fast', metric: { ...METRIC, current: 180, measuredAt: '2026-11-25T10:00:00.000Z' } }])
 
   it('keeps the metric when the PUT leaves it out', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(withStoredMetric() as never)
+    given(withStoredMetric())
     const res = await setProjectGoals('p1', 'owner', { goals: [{ id: 'g1', statement: 'Fast, edited' }], guardrails: [] })
     expect(res.ok).toBe(true)
     expect(stored().statement).toBe('Fast, edited')
@@ -65,13 +66,13 @@ describe('goals PUT preserves the stored metric on omit (ADEV-270)', () => {
   })
 
   it('clears the metric on an explicit null', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(withStoredMetric() as never)
+    given(withStoredMetric())
     await setProjectGoals('p1', 'owner', { goals: [{ id: 'g1', statement: 'Fast', metric: null }], guardrails: [] })
     expect(stored()).not.toHaveProperty('metric')
   })
 
   it('does not let a client overwrite the server-written reading', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(withStoredMetric() as never)
+    given(withStoredMetric())
     await setProjectGoals('p1', 'owner', { goals: [{ id: 'g1', statement: 'Fast', metric: { ...METRIC, target: 150, current: 1 } }], guardrails: [] })
     expect(stored().metric.target).toBe(150)
     expect(stored().metric.current).toBe(180)
@@ -82,7 +83,7 @@ describe('numeric measure PUT (ADEV-270)', () => {
   const goalsWithMetric = () => project([{ id: 'g1', statement: 'Fast', metric: METRIC }])
 
   it('records num and source, and moves metric.current', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(goalsWithMetric() as never)
+    given(goalsWithMetric())
     const res = await recordGoalMeasurement('p1', 'owner', 'g1', { value: 180, externalId: 'run-1', at: '2026-11-25T10:00:00Z' }, 'owner', 'human')
     expect(res.ok).toBe(true)
     expect(stored().current).toBe('180 ms')
@@ -93,14 +94,14 @@ describe('numeric measure PUT (ADEV-270)', () => {
 
   it('treats a repeated externalId as a no-op', async () => {
     const first = withMeasurement({ id: 'g1', statement: 'Fast', metric: METRIC }, '180 ms', 'owner', new Date(), undefined, { num: 180, source: 'push', externalId: 'run-1' })
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(project([first]) as never)
+    given(project([first]))
     const res = await recordGoalMeasurement('p1', 'owner', 'g1', { value: 170, externalId: 'run-1' }, 'owner', 'human')
     expect(res.ok).toBe(true)
-    expect(prisma.project.update).not.toHaveBeenCalled()
+    expect(prisma8.calls('Project.updateFirst')).toEqual([])
   })
 
   it('still accepts the old { current } form and rejects a non-number value', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(goalsWithMetric() as never)
+    given(goalsWithMetric())
     expect((await recordGoalMeasurement('p1', 'owner', 'g1', { current: '190 ms' }, 'owner', 'agent')).ok).toBe(true)
     expect(stored().history[0].source).toBe('agent')
     const bad = await recordGoalMeasurement('p1', 'owner', 'g1', { value: 'fast' }, 'owner', 'human')
@@ -112,7 +113,7 @@ describe('state measure PUT (ADEV-445)', () => {
   const goalsWithMetric = () => project([{ id: 'g1', statement: 'Healthy', metric: { ...METRIC, current: 180, measuredAt: '2026-11-25T10:00:00.000Z' } }])
 
   it('records a state in place of the number, signed as a push', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(goalsWithMetric() as never)
+    given(goalsWithMetric())
     const res = await recordGoalMeasurement('p1', 'owner', 'g1', { state: 'breached', at: '2026-11-29T10:00:00Z', externalId: 's-1' }, 'owner', 'human')
     expect(res.ok).toBe(true)
     expect(stored().current).toBe('breached')
@@ -122,11 +123,11 @@ describe('state measure PUT (ADEV-445)', () => {
   })
 
   it('refuses an unknown state, both forms at once, and a goal with no metric', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(goalsWithMetric() as never)
+    given(goalsWithMetric())
     expect(await recordGoalMeasurement('p1', 'owner', 'g1', { state: 'degraded' }, 'owner', 'human')).toMatchObject({ ok: false, status: 400 })
     expect(await recordGoalMeasurement('p1', 'owner', 'g1', { state: 'ok', value: 3 }, 'owner', 'human')).toMatchObject({ ok: false, status: 400 })
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(project([{ id: 'g1', statement: 'Prose' }]) as never)
+    given(project([{ id: 'g1', statement: 'Prose' }]))
     expect(await recordGoalMeasurement('p1', 'owner', 'g1', { state: 'ok' }, 'owner', 'human')).toMatchObject({ ok: false, status: 400 })
-    expect(prisma.project.update).not.toHaveBeenCalled()
+    expect(prisma8.calls('Project.updateFirst')).toEqual([])
   })
 })

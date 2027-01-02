@@ -7,8 +7,8 @@
  * this asks nothing about the reader. Only each column's role, name and order go out: a column's
  * description, and everything else about the project, stay with its members.
  */
-import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
+import { getPrisma8 } from '@/lib/prisma8'
 import { parseCustomStates } from '@/lib/task-status'
 
 const log = createLogger('lists.board-states')
@@ -31,10 +31,8 @@ export async function hydrateBoardStates(list: {
 }): Promise<void> {
   if (!list.projectId) return
   try {
-    const project = await prisma.project.findUnique({
-      where: { id: list.projectId },
-      select: { customStates: true },
-    })
+    const db = await getPrisma8()
+    const project = await db.orm.public.Project.where({ id: list.projectId }).select('customStates').first()
     list.boardStates = boardStatesFrom(project?.customStates)
   } catch (err) {
     // The list is still worth answering without its column names.
