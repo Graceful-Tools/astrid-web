@@ -7,10 +7,11 @@ import { NextRequest } from 'next/server'
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    notification: { findMany: vi.fn(), count: vi.fn() },
+    notification: { findMany: vi.fn() },
     user: { findMany: vi.fn(), findUnique: vi.fn(async () => null) },
   },
 }))
+vi.mock('@/lib/unread-notifications', () => ({ countUnreadNotifications: async () => 0 }))
 vi.mock('@/lib/api-auth-middleware', async () => ({
   ...(await vi.importActual<typeof import('@/lib/api-auth-middleware')>('@/lib/api-auth-middleware')),
   authenticateAPI: vi.fn(),
@@ -48,7 +49,6 @@ describe('GET /api/v1/notifications says who (ADEV-1433)', () => {
       userId: 'u1', source: 'session', scopes: ['*'], isAIAgent: false,
       user: { id: 'u1', email: 'u1@example.com', name: 'U One', isAIAgent: false },
     } as never)
-    vi.mocked(prisma.notification.count).mockResolvedValue(0)
     findUsers.mockResolvedValue([
       { id: 'jon', name: 'Jon Paris', email: 'jon@example.com', isAIAgent: false },
       { id: 'claude', name: 'Claude Agent', email: 'claude@example.com', isAIAgent: true },

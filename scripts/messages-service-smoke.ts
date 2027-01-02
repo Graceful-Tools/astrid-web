@@ -10,6 +10,7 @@
 
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createScriptPrisma } from './lib/script-prisma'
+import { startNextServer, stopServer } from './lib/next-server'
 import { messagesServiceSmoke, waitUntilHealthy, type StackControl } from './lib/messages-service-smoke'
 
 function requireEnvironment(name: 'TEST_DATABASE_URL' | 'NEXTAUTH_SECRET'): string {
@@ -32,18 +33,10 @@ const base = `http://localhost:${port}`
 const prisma = createScriptPrisma()
 let server: ChildProcess | null = null
 
-async function end(child: ChildProcess | null): Promise<void> {
-  if (!child || child.exitCode !== null) return
-  await new Promise(resolve => {
-    child.once('exit', resolve)
-    child.kill('SIGTERM')
-  })
-}
-
 async function stop(): Promise<void> {
   const running = server
   server = null
-  await end(running)
+  await stopServer(running)
 }
 
 const stack: StackControl = {
@@ -52,7 +45,7 @@ const stack: StackControl = {
   },
   async restart(settings) {
     await stop()
-    server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', port], {
+    server = startNextServer(port, {
       stdio: ['ignore', 'ignore', 'inherit'],
       env: {
         ...process.env,
@@ -72,7 +65,7 @@ const stack: StackControl = {
       stdio: 'inherit',
       env: { NODE_ENV: 'production', APP_URL: base, ...settings },
     })
-    return { stop: () => end(example) }
+    return { stop: () => stopServer(example) }
   },
 }
 

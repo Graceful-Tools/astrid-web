@@ -30,6 +30,8 @@ COPY package.json package-lock.json .npmrc ./
 # prisma.config.ts holds the migrate connection since Prisma 7 (AWTD-1408).
 COPY prisma ./prisma
 COPY prisma.config.ts ./
+# The install's last step also builds the Prisma 8 contract from the schema (ADEV-1720).
+COPY scripts/emit-prisma8-contract.mts ./scripts/
 RUN HUSKY=0 npm ci --no-audit --no-fund
 
 # ── Migrations: `docker compose run migrate`, before each new version starts ──
