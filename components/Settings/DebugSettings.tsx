@@ -12,6 +12,7 @@ import {
   Bug,
   RefreshCw,
 } from "lucide-react"
+import { SettingsColumn } from "./SettingsColumn"
 
 interface DebugSettingsProps {
   onNavigate: (page: string) => void
@@ -134,7 +135,7 @@ export default function DebugSettings({ onNavigate }: DebugSettingsProps) {
 
   return (
     <div className="p-2 sm:p-4">
-      <div className="max-w-sm sm:max-w-2xl mx-auto space-y-4 sm:space-y-6">
+      <SettingsColumn>
         {/* Settings Page Header */}
         <div className="flex items-center space-x-3">
           <Bug className="w-8 h-8 text-category-green" />
@@ -249,7 +250,7 @@ export default function DebugSettings({ onNavigate }: DebugSettingsProps) {
             </div>
           </CardContent>
         </Card>
-      </div>
+      </SettingsColumn>
     </div>
   )
 }

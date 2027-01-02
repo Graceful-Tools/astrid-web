@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { apiPost, refusalReason } from "@/lib/api"
 import type { ImportCommitResult, ImportFormat, ImportPlan } from "@/lib/importers/types"
 import { useTranslations } from "@/lib/i18n/client"
+import { SettingsColumn } from "./SettingsColumn"
 
 /** The host refuses a request body over 4.5 MB, and the file is quoted inside one. */
 const MAX_FILE_MB = 4
@@ -104,7 +105,7 @@ export default function ImportSettings(_props: ImportSettingsProps) {
 
   return (
     <div className="p-2 sm:p-4" data-testid="import-settings">
-      <div className="max-w-sm sm:max-w-2xl mx-auto space-y-4 sm:space-y-6">
+      <SettingsColumn>
         <div className="flex items-center space-x-3">
           <FileUp className="w-8 h-8 shrink-0 text-category-blue" aria-hidden="true" />
           <div>
@@ -253,7 +254,7 @@ export default function ImportSettings(_props: ImportSettingsProps) {
             </CardContent>
           </Card>
         )}
-      </div>
+      </SettingsColumn>
     </div>
   )
 }

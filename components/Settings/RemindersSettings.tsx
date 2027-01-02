@@ -7,6 +7,7 @@ import { UserDefaultDueTimeSettings } from "@/components/user-default-due-time-s
 import {
   Bell,
 } from "lucide-react"
+import { SettingsColumn } from "./SettingsColumn"
 
 interface RemindersSettingsProps {
   onNavigate: (page: string) => void
@@ -17,7 +18,7 @@ export default function RemindersSettings({ onNavigate }: RemindersSettingsProps
 
   return (
     <div className="p-2 sm:p-4">
-      <div className="max-w-sm sm:max-w-2xl mx-auto space-y-4 sm:space-y-6">
+      <SettingsColumn>
         {/* Settings Page Header */}
         <div className="flex items-center space-x-3">
           <Bell className="w-8 h-8 text-category-orange" />
@@ -35,7 +36,7 @@ export default function RemindersSettings({ onNavigate }: RemindersSettingsProps
 
         {/* User Default Due Time Settings */}
         <UserDefaultDueTimeSettings />
-      </div>
+      </SettingsColumn>
     </div>
   )
 }

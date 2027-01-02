@@ -12,6 +12,7 @@ import {
   AlertCircle,
   Loader2
 } from "lucide-react"
+import { SettingsColumn } from "./SettingsColumn"
 
 interface ContactsSettingsProps {
   onNavigate: (page: string) => void
@@ -111,7 +112,7 @@ export default function ContactsSettings({ onNavigate }: ContactsSettingsProps) 
 
   return (
     <div className="p-2 sm:p-4">
-      <div className="max-w-sm sm:max-w-2xl mx-auto space-y-4 sm:space-y-6">
+      <SettingsColumn>
         {/* Page Header */}
         <div className="flex items-center space-x-3">
           <div className="w-10 h-10 bg-linear-to-br from-category-teal to-category-blue rounded-lg flex items-center justify-center">
@@ -254,7 +255,7 @@ export default function ContactsSettings({ onNavigate }: ContactsSettingsProps) 
             </CardContent>
           </Card>
         )}
-      </div>
+      </SettingsColumn>
     </div>
   )
 }
