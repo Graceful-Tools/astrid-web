@@ -19,7 +19,7 @@ describe('reminders/status', () => {
     // ?userEmail= overrode the session "for debugging purposes", so any user
     // could read any other user's pending reminder queue.
     expect(source).not.toMatch(/searchParams\.get\(['"]userEmail['"]\)/)
-    expect(source).toContain('const targetUserId = session.user.id')
+    expect(source).toContain('upcomingReminders({ userId: session.user.id,')
   })
 })
 

@@ -14,7 +14,7 @@
 
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { definedOnly } from '@/lib/prisma-values'
 import { z } from 'zod'
 import { createLogger } from '@/lib/logger'
@@ -63,8 +63,9 @@ export const PUT = withAuth(
       const body = await req.json().catch(() => ({}))
       const data = ReminderSettingsSchema.parse(body)
 
-      const settings = await prisma.reminderSettings.upsert({
-        where: { userId: auth.userId },
+      const db = await getPrisma8()
+      const settings = await db.orm.public.ReminderSettings.upsert({
+        conflictOn: ['userId'],
         // A digest time / zone / switch change reschedules the digests (AWTD-1454).
         update: { ...definedOnly(data), ...digestScheduleReset(data), updatedAt: new Date() },
         create: { userId: auth.userId, ...definedOnly(data) },

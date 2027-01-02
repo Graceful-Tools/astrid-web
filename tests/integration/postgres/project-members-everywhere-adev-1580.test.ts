@@ -323,7 +323,7 @@ describe('being on a list through its project (ADEV-1580)', () => {
       const { ReminderService } = await import('@/lib/reminder-service')
       const task = await prisma.task.create({ data: { title: `${prefix} due`, creatorId: id.listOwner, assigneeId: id.guest, lists: { connect: { id: L1 } } } })
       const emails: any[] = []
-      const service = new ReminderService(prisma as never, { sendTaskReminder: async (data: unknown) => { emails.push(data) } } as never, {} as never)
+      const service = new ReminderService({ sendTaskReminder: async (data: unknown) => { emails.push(data) } } as never, {} as never)
       await (service as any).sendEmailReminder({
         userId: id.guest, task: { ...task, lists: [{ id: L1, name: 'L1' }] }, user: { email: 'guest@example.test', name: 'Guest', locale: null },
       })

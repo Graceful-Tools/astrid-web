@@ -4,7 +4,6 @@
  *
  * Pure: no database, no clock of its own. The cron passes `now`.
  */
-import type { Prisma } from '@prisma/client'
 import { instantOfWallClock, isKnownTimeZone, wallClockIn } from '@/types/repeating'
 
 /** The zone a digest is read in. An unknown zone name reads as UTC rather than failing the digest. */
@@ -84,32 +83,29 @@ export function digestDay(now: Date, zone: string, offsetDays: number): DigestDa
   }
 }
 
+/** When a task is due: a timed one by its instant, an all-day one by its date. `to` is not included. */
+export interface DueRange {
+  timed: { from?: Date; to: Date }
+  allDay: { from?: Date; to: Date }
+}
+
 /** Tasks due from the start of `first` up to (not including) the start of `end`. */
-export function dueBetween(first: DigestDay, end: DigestDay, timedFrom: Date = first.from): Prisma.TaskWhereInput {
+export function dueBetween(first: DigestDay, end: DigestDay, timedFrom: Date = first.from): DueRange {
   return {
-    OR: [
-      { isAllDay: false, dueDateTime: { gte: timedFrom, lt: end.from } },
-      { isAllDay: true, dueDateTime: { gte: first.allDayFrom, lt: end.allDayFrom } },
-    ],
+    timed: { from: timedFrom, to: end.from },
+    allDay: { from: first.allDayFrom, to: end.allDayFrom },
   }
 }
 
 /** Tasks due on `day`. */
-export function dueOn(day: DigestDay): Prisma.TaskWhereInput {
+export function dueOn(day: DigestDay): DueRange {
   return {
-    OR: [
-      { isAllDay: false, dueDateTime: { gte: day.from, lt: day.to } },
-      { isAllDay: true, dueDateTime: { gte: day.allDayFrom, lt: day.allDayTo } },
-    ],
+    timed: { from: day.from, to: day.to },
+    allDay: { from: day.allDayFrom, to: day.allDayTo },
   }
 }
 
 /** Tasks due before `day` began. */
-export function dueBefore(day: DigestDay): Prisma.TaskWhereInput {
-  return {
-    OR: [
-      { isAllDay: false, dueDateTime: { lt: day.from } },
-      { isAllDay: true, dueDateTime: { lt: day.allDayFrom } },
-    ],
-  }
+export function dueBefore(day: DigestDay): DueRange {
+  return { timed: { to: day.from }, allDay: { to: day.allDayFrom } }
 }

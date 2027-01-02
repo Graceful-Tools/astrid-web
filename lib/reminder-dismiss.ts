@@ -9,7 +9,7 @@
  * (Task e0613ae5.)
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 
 export type DismissResult =
   | { ok: true; dismissedCount: number }
@@ -22,7 +22,8 @@ export async function dismissReminder(args: {
 }): Promise<DismissResult> {
   const { reminderId, userId, dismissAll } = args
 
-  const reminder = await prisma.reminderQueue.findUnique({ where: { id: reminderId } })
+  const db = await getPrisma8()
+  const reminder = await db.orm.public.ReminderQueue.where({ id: reminderId }).first()
   if (!reminder) {
     return { ok: false, status: 404, error: 'Reminder not found' }
   }
@@ -34,31 +35,24 @@ export async function dismissReminder(args: {
   // otherwise there is no set to fan out over, and matching on `taskId: null`
   // would sweep up unrelated reminders.
   if (dismissAll && reminder.taskId) {
-    const scope = { taskId: reminder.taskId, userId, status: 'pending' }
+    const dismissedCount = await db.orm.public.ReminderQueue
+      .where({ taskId: reminder.taskId, userId, status: 'pending' })
+      .deleteAndCount()
+    await db.orm.public.Task.where({ id: reminder.taskId }).updateFirst({ reminderSent: true })
 
-    const taskReminders = await prisma.reminderQueue.findMany({ where: scope })
-    await prisma.reminderQueue.deleteMany({ where: scope })
-
-    await prisma.task.update({
-      where: { id: reminder.taskId },
-      data: { reminderSent: true },
-    })
-
-    return { ok: true, dismissedCount: taskReminders.length }
+    return { ok: true, dismissedCount }
   }
 
-  await prisma.reminderQueue.delete({ where: { id: reminderId } })
+  await db.orm.public.ReminderQueue.where({ id: reminderId }).deleteFirst()
 
   // Mark the task done with reminders only once none are left pending.
   if (reminder.taskId) {
-    const remaining = await prisma.reminderQueue.count({
-      where: { taskId: reminder.taskId, userId, status: 'pending' },
-    })
-    if (remaining === 0) {
-      await prisma.task.update({
-        where: { id: reminder.taskId },
-        data: { reminderSent: true },
-      })
+    const remaining = await db.orm.public.ReminderQueue
+      .where({ taskId: reminder.taskId, userId, status: 'pending' })
+      .select('id')
+      .first()
+    if (!remaining) {
+      await db.orm.public.Task.where({ id: reminder.taskId }).updateFirst({ reminderSent: true })
     }
   }
 

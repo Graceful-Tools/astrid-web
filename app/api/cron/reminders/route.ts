@@ -5,7 +5,6 @@ import { PushNotificationService } from '@/lib/push-notification-service'
 import { processAgentTasksDueSoon } from '@/lib/agent-task-scheduler'
 import { promoteDueUnblockedTasks } from '@/services/task-dependency.service'
 import { drainJobs, purgeFinishedJobs } from '@/lib/jobs/queue'
-import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
 import { requireCronSecret } from '@/lib/cron-auth'
 import { runCronJob } from '@/lib/cron-observability'
@@ -21,7 +20,7 @@ export const maxDuration = 60
 // Initialize services
 const emailService = new EmailReminderService()
 const pushService = new PushNotificationService()
-const reminderService = new ReminderService(prisma, emailService, pushService)
+const reminderService = new ReminderService(emailService, pushService)
 
 // Vercel Cron job endpoint - runs every minute
 export async function GET(request: NextRequest) {

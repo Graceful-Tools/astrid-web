@@ -2,12 +2,18 @@ import { BRAND } from '@/lib/brand/config'
 import { accentGradientStops } from '@/lib/brand/colors'
 import { EMAIL_PALETTE } from '@/lib/design/email-palette'
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { createLogger } from '@/lib/logger'
 import { verifyUnsubscribeToken } from '@/lib/unsubscribe-token'
 
 const log = createLogger('settings.reminders.unsubscribe')
 
+/** False when the person has no reminder settings. */
+async function turnOffEmailReminders(userId: string): Promise<boolean> {
+  const db = await getPrisma8()
+  const updated = await db.orm.public.ReminderSettings.where({ userId }).updateFirst({ enableEmailReminders: false })
+  return updated !== null
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -32,21 +38,12 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const reminderSettings = await prisma.reminderSettings.findUnique({
-      where: { userId },
-    })
-
-    if (!reminderSettings) {
+    if (!(await turnOffEmailReminders(userId))) {
       return NextResponse.json(
         { error: 'Reminder settings not found' },
         { status: 404 }
       )
     }
-
-    await prisma.reminderSettings.update({
-      where: { userId },
-      data: { enableEmailReminders: false },
-    })
 
     return new NextResponse(
       `<!DOCTYPE html>
@@ -143,21 +140,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const reminderSettings = await prisma.reminderSettings.findUnique({
-      where: { userId },
-    })
-
-    if (!reminderSettings) {
+    if (!(await turnOffEmailReminders(userId))) {
       return NextResponse.json(
         { error: 'Reminder settings not found' },
         { status: 404 }
       )
     }
-
-    await prisma.reminderSettings.update({
-      where: { userId },
-      data: { enableEmailReminders: false },
-    })
 
     return NextResponse.json({
       success: true,

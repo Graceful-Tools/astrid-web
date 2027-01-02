@@ -1,5 +1,5 @@
 /**
- * Server-side reminder scheduling helpers (Prisma-backed).
+ * Server-side reminder scheduling helpers (database-backed).
  *
  * The route handlers for task create/update/delete each had inline
  * reminder-queue logic — cancel pending rows, decide which reminders
@@ -11,7 +11,7 @@
  * scheduling).
  */
 
-import { prisma } from "./prisma"
+import { getPrisma8 } from "./prisma8"
 import { createLogger } from "./logger"
 import { remindersNeedRescheduling, type ReminderTaskFields } from "./reminder-reschedule-rule"
 
@@ -64,13 +64,11 @@ export function computeAutomaticReminders(
 
 /**
  * Cancel every pending reminder row for a task by flipping status to
- * "cancelled". Uses updateMany so it's a no-op when there are none.
+ * "cancelled". A no-op when there are none.
  */
 export async function cancelPendingReminders(taskId: string): Promise<void> {
-  await prisma.reminderQueue.updateMany({
-    where: { taskId, status: "pending" },
-    data: { status: "cancelled" },
-  })
+  const db = await getPrisma8()
+  await db.orm.public.ReminderQueue.where({ taskId, status: "pending" }).updateAndCount({ status: "cancelled" })
   log.info({ taskId }, "Cancelled existing reminders")
 }
 
@@ -103,15 +101,12 @@ export async function scheduleReminders(args: ScheduleArgs): Promise<void> {
 
   for (const reminder of reminders) {
     try {
+      const db = await getPrisma8()
       if (checkDuplicates) {
-        const existing = await prisma.reminderQueue.findFirst({
-          where: {
-            taskId,
-            type: reminder.type,
-            scheduledFor: reminder.scheduledFor,
-            status: "pending",
-          },
-        })
+        const existing = await db.orm.public.ReminderQueue
+          .where({ taskId, type: reminder.type, scheduledFor: reminder.scheduledFor, status: "pending" })
+          .select("id")
+          .first()
         if (existing) {
           log.info(
             { taskId, type: reminder.type, scheduledFor: reminder.scheduledFor },
@@ -121,19 +116,17 @@ export async function scheduleReminders(args: ScheduleArgs): Promise<void> {
         }
       }
 
-      await prisma.reminderQueue.create({
+      await db.orm.public.ReminderQueue.create({
+        taskId,
+        userId,
+        scheduledFor: reminder.scheduledFor,
+        type: reminder.type,
+        status: "pending",
         data: {
+          taskTitle,
           taskId,
-          userId,
-          scheduledFor: reminder.scheduledFor,
-          type: reminder.type,
-          status: "pending",
-          data: {
-            taskTitle,
-            taskId,
-            source: reminder.source,
-            ...(reminderTypeLabel ? { reminderType: reminderTypeLabel } : {}),
-          },
+          source: reminder.source,
+          ...(reminderTypeLabel ? { reminderType: reminderTypeLabel } : {}),
         },
       })
       log.info(

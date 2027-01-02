@@ -20,6 +20,7 @@ import {
 // response (a task-updated job); held here and flushed before asserting.
 import { flushAfterResponse, discardAfterResponse } from '../utils/after-response'
 import { TASK_COMMENTS_RESPONSE_LIMIT } from '@/lib/task-query-utils'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 vi.mock('@/lib/background', async () => (await import('../utils/after-response')).backgroundMock)
 vi.mock('@/lib/api-auth-middleware', async () =>
@@ -63,8 +64,10 @@ beforeEach(() => {
   ensurePrismaModels({
     taskEvent: ['createMany'],
     notification: ['createMany'],
-    reminderQueue: ['updateMany', 'create', 'findFirst'],
   })
+  prisma8.reset()
+  prisma8.answer('ReminderQueue.updateAndCount', 0)
+  prisma8.answer('ReminderQueue.create', {})
 })
 
 async function put(body: unknown) {
@@ -312,7 +315,7 @@ describe('PUT /api/v1/tasks/:id — reminderTime (AWTD-1038)', () => {
     reminderSent: true,
     lists: [PRIVATE_LIST],
   }
-  const reminderQueue = () => prisma.reminderQueue
+  const queuedRows = () => prisma8.calls('ReminderQueue.create').map(({ args }) => args[0] as { data: { source: string } })
 
   beforeEach(() => {
     taskFindUnique.mockResolvedValue(TASK)
@@ -369,13 +372,11 @@ describe('PUT /api/v1/tasks/:id — reminderTime (AWTD-1038)', () => {
     await flushAfterResponse()
 
     // The old reminder is cancelled...
-    expect(reminderQueue().updateMany).toHaveBeenCalledWith({
-      where: { taskId: 'task-1', status: 'pending' },
-      data: { status: 'cancelled' },
-    })
+    expect(prisma8.calls('ReminderQueue.updateAndCount')).toMatchObject([
+      { where: [{ taskId: 'task-1', status: 'pending' }], args: [{ status: 'cancelled' }] },
+    ])
     // ...and only the snoozed one queued — not the due date's automatic set.
-    const queued = reminderQueue().create.mock.calls.map(([{ data }]: any) => data)
-    expect(queued).toEqual([
+    expect(queuedRows()).toEqual([
       expect.objectContaining({
         scheduledFor: new Date(SNOOZED),
         type: 'due_reminder',
@@ -388,8 +389,7 @@ describe('PUT /api/v1/tasks/:id — reminderTime (AWTD-1038)', () => {
     await put({ reminderTime: null })
     await flushAfterResponse()
 
-    const sources = reminderQueue().create.mock.calls.map(([{ data }]: any) => data.data.source)
-    expect(sources).toEqual(['automatic_update', 'automatic_update'])
+    expect(queuedRows().map(({ data }) => data.source)).toEqual(['automatic_update', 'automatic_update'])
   })
 })
 
