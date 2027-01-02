@@ -11,6 +11,9 @@ node_modules/
 .pnp/
 .pnp.js
 
+# The Prisma 8 contract, built from prisma/schema.prisma by `npm run db:generate` (ADEV-1720)
+/generated/
+
 # Next.js
 .next/
 out/
