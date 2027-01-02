@@ -352,8 +352,8 @@ Notes:
   looked like bad credentials (task a0e0808c).
 - The hosted endpoint speaks **Streamable HTTP only** (`"type": "http"`): POST
   JSON-RPC to the single `/mcp` URL and read the reply from the response body.
-  A `GET /mcp` with credentials opens the optional Streamable HTTP listen stream;
-  it stays open and silent, because every reply comes back on its POST. The
+  There is no listen stream: a `GET /mcp` with credentials answers 405, because
+  every reply comes back on its POST (ADEV-1674). Clients carry on without it. The
   older **SSE** transport (`"type": "sse"`, a GET stream plus a separate
   `/mcp/messages` POST URL) was retired in AWTD-1569 after the legacy-traffic
   census recorded no `/mcp/messages` POST from 2026-11-01 on. Its sessions lived

@@ -124,7 +124,7 @@ describe('/mcp Streamable HTTP endpoint (task a0e0808c)', () => {
     expect(statusCode).toBe(401)
   })
 
-  it('advertises POST alongside the listen-stream GET', async () => {
+  it('advertises POST, and no listen stream (ADEV-1674)', async () => {
     const req = Object.assign(Readable.from([]), { method: 'OPTIONS', headers: {}, query: {} })
     const headers: Record<string, string> = {}
     const res = {
@@ -137,9 +137,10 @@ describe('/mcp Streamable HTTP endpoint (task a0e0808c)', () => {
 
     await handler(req as never, res as never)
 
-    // Streamable HTTP clients POST messages and may GET a listen stream.
-    expect(headers.Allow).toContain('POST')
-    expect(headers.Allow).toContain('GET')
+    // ADEV-1674: there is no listen stream, so GET is not offered. Preflight still
+    // lets it through, or a browser client fails before it can read the 405.
+    expect(headers.Allow).toBe('POST,OPTIONS')
+    expect(headers['Access-Control-Allow-Methods']).toContain('GET')
   })
 
   it('lets the documented X-Astrid-* headers through preflight (task 1b4260ec)', async () => {
