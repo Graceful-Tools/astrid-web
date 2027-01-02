@@ -5,20 +5,11 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskList: { findUnique: vi.fn(), findMany: vi.fn() },
-    project: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
-    goalLink: { findMany: vi.fn().mockResolvedValue([]), deleteMany: vi.fn() },
-    task: { findMany: vi.fn().mockResolvedValue([]) },
-    $transaction: vi.fn(async () => []),
-  },
-}))
+vi.mock('@/lib/prisma', () => ({ prisma: {} }))
 
-import { prisma } from '@/lib/prisma'
-import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { createProjectFromList, listProjectsForUser } from '@/lib/projects-service'
 import { getListGoals, setListGoals } from '@/services/project-goals.service'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const STATED = { goals: [{ id: 'g1', statement: 'Ship it' }], guardrails: [] }
 const QUIET = {
@@ -44,13 +35,15 @@ function list(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(prisma.taskList.findUnique).mockResolvedValue(list() as never)
-  vi.mocked(prisma.project.findUnique).mockResolvedValue(QUIET as never)
   prisma8.reset()
-  prisma8.answer('TaskList.first', STORED)
+  // Read twice: for who may save its goals, and again to give it a project.
+  prisma8.answer('TaskList.first', list(STORED))
   prisma8.answer('TaskList.updateAndCount', 1)
   prisma8.answer('Project.create', { id: 'quiet-1' })
   prisma8.answer('Project.first', QUIET)
+  prisma8.answer('Project.updateFirst', { id: 'quiet-1' })
+  prisma8.answer('GoalLink.deleteAndCount', 0)
+  prisma8.answer('GoalLink.all', [])
 })
 
 const created = () => prisma8.calls('Project.create')
@@ -69,12 +62,11 @@ describe('ADEV-476 saving a first goal on a list with no project', () => {
       { where: [{ id: 'l1', goalsProjectId: null, projectId: null }], args: [{ goalsProjectId: 'quiet-1' }] },
     ])
     expect(prisma8.calls('TaskList.updateFirst')).toEqual([])
-    const stored = vi.mocked(prisma.project.update).mock.calls.find(call => 'goalsAndGuardrails' in call[0].data)
-    expect(stored).toBeTruthy()
+    expect(prisma8.calls('Project.updateFirst')).toMatchObject([{ where: [{ id: 'quiet-1' }], args: [{ goalsAndGuardrails: STATED }] }])
   })
 
   it('reuses the project on a second save', async () => {
-    vi.mocked(prisma.taskList.findUnique).mockResolvedValue(list({ goalsProjectId: 'quiet-1', goalsProject: QUIET }) as never)
+    prisma8.answer('TaskList.first', list({ goalsProjectId: 'quiet-1', goalsProject: QUIET }))
     const result = await setListGoals('l1', 'padmin', STATED)
     expect(result.ok).toBe(true)
     expect(created()).toEqual([])
@@ -84,7 +76,7 @@ describe('ADEV-476 saving a first goal on a list with no project', () => {
     const result = await setListGoals('l1', 'plain', STATED)
     expect(result).toMatchObject({ ok: false, status: 403 })
     expect(created()).toEqual([])
-    expect(prisma.project.update).not.toHaveBeenCalled()
+    expect(prisma8.calls('Project.updateFirst')).toEqual([])
   })
 
   it('creates nothing when the save states nothing, or the body is refused', async () => {
@@ -94,9 +86,7 @@ describe('ADEV-476 saving a first goal on a list with no project', () => {
   })
 
   it('reports the quiet project for agents and lets a list admin edit it', async () => {
-    vi.mocked(prisma.taskList.findUnique).mockResolvedValue(
-      list({ goalsProjectId: 'quiet-1', goalsProject: { ...QUIET, goalsAndGuardrails: STATED } }) as never,
-    )
+    prisma8.answer('TaskList.first', list({ goalsProjectId: 'quiet-1', goalsProject: { ...QUIET, goalsAndGuardrails: STATED } }))
     const result = await getListGoals('l1', 'padmin')
     expect(result).toMatchObject({ ok: true, value: { projectId: 'quiet-1', canEdit: true, goals: STATED.goals } })
   })
@@ -106,9 +96,9 @@ describe('ADEV-476 a list admin who is not a project manager', () => {
   const GROUP = { ...QUIET, id: 'group-1', members: [{ userId: 'owner', role: 'admin' }], lists: [{ id: 'l1', ownerId: 'owner', listMembers: [] }], goalsLists: [] }
 
   it('cannot overwrite the goals of the group their list is in, and cannot edit them', async () => {
-    vi.mocked(prisma.taskList.findUnique).mockResolvedValue(list({ projectId: 'group-1', project: GROUP }) as never)
+    prisma8.answer('TaskList.first', list({ projectId: 'group-1', project: GROUP }))
     expect(await setListGoals('l1', 'padmin', STATED)).toMatchObject({ ok: false, status: 403 })
-    expect(prisma.project.update).not.toHaveBeenCalled()
+    expect(prisma8.calls('Project.updateFirst')).toEqual([])
     expect(await getListGoals('l1', 'padmin')).toMatchObject({ ok: true, value: { canEdit: false } })
   })
 

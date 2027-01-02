@@ -61,9 +61,8 @@ vi.mock('@/lib/prisma', () => {
           db.favorites.find(f => f.userId === where.userId_listId.userId && f.listId === where.userId_listId.listId) ?? null),
         findMany: vi.fn(async ({ where }: any) => db.favorites.filter(f => inUsers(where, f) && (!where.listId || f.listId === where.listId))),
       },
+      // For the event loader. The GET reads the same rows through Prisma 8, below.
       userListViewPreference: {
-        findUnique: vi.fn(async ({ where }: any) =>
-          db.preferences.find(p => p.userId === where.userId_listId.userId && p.listId === where.userId_listId.listId) ?? null),
         findMany: vi.fn(async ({ where }: any) => db.preferences.filter(p => inUsers(where, p))),
       },
     },
@@ -182,6 +181,11 @@ beforeEach(() => {
     updatedAt: '2026-09-29T00:00:00.000Z',
   }
   answerMemberWrites(listRow())
+  prisma8.answer('Task.all', [])
+  prisma8.answer('UserListViewPreference.first', ({ where: [own] }) => {
+    const { userId, listId } = own as { userId: string; listId: string }
+    return db.preferences.find(p => p.userId === userId && p.listId === listId) ?? null
+  })
   prisma8.answer('ListMember.create', ({ args: [seat] }) => {
     const { listId, userId, role } = seat as { listId: string; userId: string; role: string }
     db.list.listMembers.push({ id: `lm-${userId}`, listId, userId, role, user: user(userId) })

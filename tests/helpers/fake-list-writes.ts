@@ -32,6 +32,8 @@ export function answerListWrites(row: object, { tasks = 0 }: { tasks?: number } 
   prisma8.answer('SecureFile.first', null)
   prisma8.answer('SecureFile.updateAndCount', 1)
   prisma8.answer('ExternalListLink.all', [])
+  prisma8.answer('UserListViewPreference.upsert', {})
+  prisma8.answer('UserListViewPreference.deleteAndCount', 1)
 }
 
 interface Seat { id?: string; role?: string; user?: object }

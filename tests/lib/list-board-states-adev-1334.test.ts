@@ -2,13 +2,11 @@
  * ADEV-1334, ADEV-1624: a list on a board carries the board's column names, so someone outside the
  * project sees the same columns as a member, and nothing else about the project.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-const { findUnique } = vi.hoisted(() => ({ findUnique: vi.fn() }))
-vi.mock('@/lib/prisma', () => ({ prisma: { project: { findUnique } } }))
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import { hydrateBoardStates } from '@/lib/lists/board-states'
 import { shapeV1List } from '@/lib/lists/v1-list-shape'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const publicList = {
   id: 'l1', name: 'Roadmap', privacy: 'PUBLIC', projectId: 'p1', ownerId: 'owner-1',
@@ -22,8 +20,8 @@ async function read(list: object) {
 }
 
 beforeEach(() => {
-  findUnique.mockReset()
-  findUnique.mockResolvedValue({
+  prisma8.reset()
+  prisma8.answer('Project.first', {
     name: 'Secret project',
     ownerId: 'owner-1',
     customStates: [
@@ -43,12 +41,12 @@ describe('ADEV-1334 board columns on a list', () => {
 
   it('asks for the columns alone and sends nothing else about the project', async () => {
     const body = JSON.stringify(await read(publicList))
-    expect(findUnique).toHaveBeenCalledWith({ where: { id: 'p1' }, select: { customStates: true } })
+    expect(prisma8.calls('Project.first')).toMatchObject([{ where: [{ id: 'p1' }], select: ['customStates'] }])
     for (const secret of ['Secret project', 'Ask Sam first', 'internal']) expect(body).not.toContain(secret)
   })
 
   it('says a board has no columns of its own, so a removed one goes away', async () => {
-    findUnique.mockResolvedValue({ customStates: null })
+    prisma8.answer('Project.first', { customStates: null })
     expect((await read(publicList)).boardStates).toEqual([])
   })
 
@@ -61,11 +59,11 @@ describe('ADEV-1334 board columns on a list', () => {
 
   it('sends no key, and reads nothing, for a list that has no board', async () => {
     expect(await read({ ...publicList, projectId: null })).not.toHaveProperty('boardStates')
-    expect(findUnique).not.toHaveBeenCalled()
+    expect(prisma8.calls('Project.first')).toEqual([])
   })
 
   it('still answers the list when the columns cannot be read', async () => {
-    findUnique.mockRejectedValue(new Error('down'))
+    prisma8.answer('Project.first', () => { throw new Error('down') })
     const body = await read(publicList)
     expect(body.id).toBe('l1')
     expect(body).not.toHaveProperty('boardStates')

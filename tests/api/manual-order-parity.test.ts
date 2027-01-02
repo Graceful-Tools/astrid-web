@@ -13,13 +13,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskList: { findUnique: vi.fn(), update: vi.fn() },
-    task: { findMany: vi.fn() },
-  },
-}))
-
 vi.mock('@/lib/redis', () => ({
   RedisCache: { invalidate: { userListsAllVersions: vi.fn() } },
 }))
@@ -47,12 +40,11 @@ vi.mock('@/lib/api-auth-middleware', () => {
 
 import { POST as legacyPOST } from '@/app/api/lists/[id]/manual-order/route'
 import { POST as v1POST } from '@/app/api/v1/lists/[id]/manual-order/route'
-import { prisma } from '@/lib/prisma'
 import { RedisCache } from '@/lib/redis'
 import { getUnifiedSession } from '@/lib/session-utils'
 import { authenticateAPI, requireScopes } from '@/lib/api-auth-middleware'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
 const mockRedis = vi.mocked(RedisCache, true)
 const mockSession = vi.mocked(getUnifiedSession)
 const mockApiAuth = vi.mocked(authenticateAPI)
@@ -101,24 +93,19 @@ function signIn(userId: string) {
   } as never)
 }
 
-function writtenOrder(): string[] {
-  return mockPrisma.taskList.update.mock.calls[0][0].data.manualSortOrder as string[]
-}
+const writes = () => prisma8.calls('TaskList.updateFirst').map(call => call.args[0])
 
 beforeEach(() => {
   vi.clearAllMocks()
   signIn(OWNER)
-  mockPrisma.taskList.findUnique.mockResolvedValue({ ...LIST } as never)
-  mockPrisma.task.findMany.mockResolvedValue(
-    [{ id: 't1' }, { id: 't2' }, { id: 't3' }] as never
-  )
-  mockPrisma.taskList.update.mockImplementation((async (args: {
-    data: { manualSortOrder: string[] }
-  }) => ({
+  prisma8.reset()
+  prisma8.answer('TaskList.first', { ...LIST })
+  prisma8.answer('Task.all', [{ id: 't1' }, { id: 't2' }, { id: 't3' }])
+  prisma8.answer('TaskList.updateFirst', (call: FakeCall) => ({
     ...LIST,
-    manualSortOrder: args.data.manualSortOrder,
+    ...(call.args[0] as object),
     owner: { id: OWNER, name: 'Owner', email: 'owner@example.com', image: null },
-  })) as never)
+  }))
   mockRedis.invalidate.userListsAllVersions.mockResolvedValue(undefined as never)
   broadcastToUsers.mockResolvedValue(undefined)
 })
@@ -132,7 +119,7 @@ describe.each(Object.keys(DOORS) as Array<keyof typeof DOORS>)(
       const res = await post({ order: ['t3', 'stale', 't3'] })
 
       expect(res.status).toBe(200)
-      expect(writtenOrder()).toEqual(['t3', 't1', 't2'])
+      expect(writes()).toEqual([{ manualSortOrder: ['t3', 't1', 't2'] }])
       expect(broadcastToUsers).toHaveBeenCalledTimes(1)
     })
 
@@ -140,7 +127,7 @@ describe.each(Object.keys(DOORS) as Array<keyof typeof DOORS>)(
       const res = await post({})
 
       expect(res.status).toBe(400)
-      expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+      expect(writes()).toEqual([])
     })
 
     it('400s a malformed body instead of 500ing on the JSON parse', async () => {
@@ -150,13 +137,13 @@ describe.each(Object.keys(DOORS) as Array<keyof typeof DOORS>)(
     })
 
     it('404s a list that does not exist', async () => {
-      mockPrisma.taskList.findUnique.mockResolvedValue(null as never)
+      prisma8.answer('TaskList.first', null)
 
       expect((await post({ order: [] })).status).toBe(404)
     })
 
     it('400s a virtual list', async () => {
-      mockPrisma.taskList.findUnique.mockResolvedValue({ ...LIST, isVirtual: true } as never)
+      prisma8.answer('TaskList.first', { ...LIST, isVirtual: true })
 
       expect((await post({ order: [] })).status).toBe(400)
     })
@@ -167,7 +154,7 @@ describe.each(Object.keys(DOORS) as Array<keyof typeof DOORS>)(
       const res = await post({ order: ['t1'] })
 
       expect(res.status).toBe(403)
-      expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+      expect(writes()).toEqual([])
     })
   }
 )
@@ -187,15 +174,7 @@ describe('POST manual-order — what differs between the doors', () => {
 
   it('legacy returns the bare list; v1 wraps it and names the saved order', async () => {
     const legacyBody = await (await DOORS.legacy({ order: ['t2'] })).json()
-    vi.clearAllMocks()
-    signIn(OWNER)
-    mockPrisma.taskList.findUnique.mockResolvedValue({ ...LIST } as never)
-    mockPrisma.task.findMany.mockResolvedValue([{ id: 't1' }, { id: 't2' }] as never)
-    mockRedis.invalidate.userListsAllVersions.mockResolvedValue(undefined as never)
-    broadcastToUsers.mockResolvedValue(undefined)
-    mockPrisma.taskList.update.mockImplementation((async (args: {
-      data: { manualSortOrder: string[] }
-    }) => ({ ...LIST, manualSortOrder: args.data.manualSortOrder })) as never)
+    prisma8.answer('Task.all', [{ id: 't1' }, { id: 't2' }])
     const v1Body = await (await DOORS.v1({ order: ['t2'] })).json()
 
     expect(legacyBody.id).toBe('list-1')

@@ -33,6 +33,7 @@ import { prisma8Transaction, type Prisma8Transaction } from '@/lib/prisma8-trans
 import type { ProjectList } from '@/lib/project-lists'
 import { canUseProjectMembers } from '@/lib/project-members'
 import { SAFE_USER_NAMES } from '@/lib/user-select'
+import { giveAssignedToMeFilter } from '@/services/assigned-to-me-filter.service'
 import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
 import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
 import type { MemberActor } from '@/services/list-member.service'
@@ -230,7 +231,9 @@ export async function addProjectMember(args: {
     assertMay(project, actor.id, addAgent)
     const person = await agent.account()
     if (!person) throw new ProjectPeopleRefusal('PERSON_NOT_FOUND', 404)
-    return { member: await joinProject({ projectId, person, role, actor, authorise: now => assertMay(now, actor.id, addAgent) }) }
+    const member = await joinProject({ projectId, person, role, actor, authorise: now => assertMay(now, actor.id, addAgent) })
+    await giveAssignedToMeFilter(actor.id)
+    return { member }
   }
 
   assertMay(project, actor.id, add)

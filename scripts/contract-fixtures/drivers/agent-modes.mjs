@@ -20,6 +20,7 @@ registerWebAliases(webRoot, {
   '@/lib/prisma': join(here, 'stubs', 'agent-protocol-prisma.mjs'),
   '@/lib/api-auth-wrapper': join(here, 'stubs', 'agent-protocol-with-auth.mjs'),
   '@/lib/ai/agent-list-membership': join(here, 'stubs', 'agent-list-membership.mjs'),
+  '@/services/assigned-to-me-filter.service': join(here, 'stubs', 'assigned-to-me-filter.mjs'),
 })
 state.mcpSettings = null
 

@@ -60,6 +60,8 @@ const ABOUT_THE_SEATS: Record<string, string> = {
   'lib/astrid-reply.ts':'copies what the caller loaded to astrid-core',
   'services/github-projects-lifecycle.service.ts': 'matches the seats to a GitHub board',
   'services/list-member.service.ts': 'the seats that were added and removed',
+  'services/list-update.service.ts': 'whether a new list was made with an agent in a seat; one from its project was turned on before (ADEV-1743)',
+  'services/assigned-to-me-filter.service.ts': "whether an owner seated an agent; their projects' agents are asked for beside it",
 }
 
 const files = globSync('{app/api,lib,services,mcp}/**/*.ts', { cwd: ROOT }).map(file => file.replaceAll('\\', '/'))

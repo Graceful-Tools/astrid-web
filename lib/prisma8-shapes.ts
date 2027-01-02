@@ -20,14 +20,22 @@ export type Models = Prisma8Client['orm']['public']
 /** `SAFE_USER_SELECT`. */
 export const SAFE_USER_COLUMNS = [...TASK_USER_COLUMNS, 'createdAt'] as const
 
-/** `PROJECT_ACCESS_INCLUDE` in lib/list-permissions.ts, which says why saved filters are left out. */
-export const projectAccess = (models: Models) => models.Project.fragment(project => project
-  .select('id', 'ownerId')
-  .include('members', members => members.select('userId', 'role'))
-  .include('lists', siblings => siblings
-    .where(list => list.isVirtual.neq(true))
-    .select('id')
-    .include('listMembers', members => members.select('userId'))))
+/** The relations of `PROJECT_ACCESS_INCLUDE` (lib/list-permissions.ts, which says why saved filters are left out). */
+const withProjectPeople = (projects: Models['Project']) =>
+  projects
+    .include('members', members => members.select('userId', 'role'))
+    .include('lists', siblings => siblings
+      .where(list => list.isVirtual.neq(true))
+      .select('id')
+      .include('listMembers', members => members.select('userId')))
+
+/** `PROJECT_ACCESS_INCLUDE`: what a permission check needs to know about a list's project. */
+export const projectAccess = (models: Models) =>
+  models.Project.fragment(projects => withProjectPeople(projects).select('id', 'ownerId'))
+
+/** The same with its name and goals, for lib/goals-guardrails.ts. */
+export const projectAccessWithGoals = (models: Models) =>
+  models.Project.fragment(projects => withProjectPeople(projects).select('id', 'ownerId', 'name', 'goalsAndGuardrails'))
 
 /** `LIST_PROJECT_PEOPLE` in lib/list-people.ts: a list's project as far as who is in it. */
 export const projectPeople = (models: Models) => models.Project.fragment(project => project

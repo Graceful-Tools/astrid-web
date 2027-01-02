@@ -91,6 +91,9 @@ Use these in every query that moves (ADEV-1722). Each file explains itself; this
 | A transaction | `prisma8Transaction` in `lib/prisma8-transaction.ts`: 5 seconds to start, 10 to finish. A helper that runs inside one takes a `Prisma8Transaction`. Pass `{ timeout }` for one that needs longer |
 | A row lock (`SELECT … FOR UPDATE`) | `.where({ id }).forUpdate().first()` inside the transaction. It cannot be combined with `.include()` |
 | A task, list or comment with its relations | `lib/prisma8-shapes.ts`, the twins of `lib/task-query-utils.ts` and `services/task-includes.ts`. For a user alone, `TASK_USER_COLUMNS` in `lib/user-select.ts` |
+| A list's project, for a permission check | `.include('project', projectAccess(models))` from `lib/prisma8-shapes.ts`, the twin of `PROJECT_ACCESS_INCLUDE` |
+| `OR` in a filter | `const { or } = await import('@prisma/orm-postgres/orm-client')`, where it is used: the module is large, so do not import it at the top of a file |
+| A JSON column | `toJsonColumn` in `lib/prisma-values.ts` fits both clients. `null` is SQL `NULL`, which Prisma 7 wrote as `Prisma.DbNull` |
 | Faking the client in a unit test | `tests/helpers/fake-prisma8.ts`. `tests/setup.ts` applies it by default, so a test that still fakes only Prisma 7 fails with the query's name instead of reaching a database |
 | Running a moved query on the real test database | `connectBothClients()` in `tests/integration/postgres/support/db.ts` |
 | A rule that looks for writes in source text | `prisma8Write` in `tests/helpers/prisma8-writes.ts`. A rule that only knows `prisma.comment.create(` stops seeing a write once it moves |

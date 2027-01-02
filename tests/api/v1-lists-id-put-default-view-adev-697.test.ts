@@ -4,6 +4,7 @@ import { PUT } from '@/app/api/v1/lists/[id]/route'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { answerListWrites, savedColumns } from '@/tests/helpers/fake-list-writes'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 /**
  * ADEV-697 (web half of ADEV-694) — a list's default view on PUT /api/v1/lists/:id.
@@ -29,12 +30,6 @@ vi.mock('@/lib/api-auth-middleware', () => {
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     taskList: { update: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn() },
-    userListViewPreference: {
-      upsert: vi.fn(),
-      deleteMany: vi.fn(),
-      findUnique: vi.fn(),
-      findMany: vi.fn(async () => []),
-    },
     listMember: { deleteMany: vi.fn(), create: vi.fn() },
     task: { findMany: vi.fn(), updateMany: vi.fn() },
     user: { findUnique: vi.fn(), findMany: vi.fn(async () => []) },
@@ -81,7 +76,8 @@ function put(body: unknown) {
   )
 }
 
-const prefs = () => vi.mocked(prisma, true).userListViewPreference
+const savedViews = () => prisma8.calls('UserListViewPreference.upsert').map(call => call.args[0])
+const resets = () => prisma8.calls('UserListViewPreference.deleteAndCount').map(call => call.where)
 const updateData = savedColumns
 
 const VIEW = {
@@ -101,8 +97,6 @@ describe('PUT /api/v1/lists/[id] — the list default view (ADEV-697)', () => {
     actAs(OWNER)
     vi.mocked(prisma.taskList.findFirst).mockResolvedValue(list as any)
     answerListWrites({ ...list, owner: OWNER })
-    prefs().findUnique.mockResolvedValue(null as never)
-    prefs().deleteMany.mockResolvedValue({ count: 1 } as never)
   })
 
   it('an owner writes the default to the list columns and ends their own view', async () => {
@@ -110,9 +104,9 @@ describe('PUT /api/v1/lists/[id] — the list default view (ADEV-697)', () => {
 
     expect(res.status).toBe(200)
     expect(updateData()).toMatchObject(VIEW)
-    expect(prefs().deleteMany).toHaveBeenCalledWith({ where: { userId: OWNER.id, listId: 'list-123' } })
+    expect(resets()).toEqual([[{ userId: OWNER.id, listId: 'list-123' }]])
     // The view they copied is not also written to their row.
-    expect(prefs().upsert).not.toHaveBeenCalled()
+    expect(savedViews()).toEqual([])
   })
 
   it('an admin may set it too', async () => {
@@ -129,8 +123,8 @@ describe('PUT /api/v1/lists/[id] — the list default view (ADEV-697)', () => {
 
     expect(res.status).toBe(403)
     expect(savedColumns()).toBeUndefined()
-    expect(prefs().upsert).not.toHaveBeenCalled()
-    expect(prefs().deleteMany).not.toHaveBeenCalled()
+    expect(savedViews()).toEqual([])
+    expect(resets()).toEqual([])
   })
 
   it('a null in defaultView clears that column, an absent key leaves it', async () => {
@@ -160,9 +154,10 @@ describe('PUT /api/v1/lists/[id] — the list default view (ADEV-697)', () => {
     const res = await put({ resetView: true })
 
     expect(res.status).toBe(200)
-    expect(prefs().deleteMany).toHaveBeenCalledWith({ where: { userId: MEMBER.id, listId: 'list-123' } })
+    expect(resets()).toEqual([[{ userId: MEMBER.id, listId: 'list-123' }]])
+    expect(prisma8.calls('TaskList.updateFirst')).toHaveLength(1)
     expect(updateData()).toEqual({})
-    expect(prefs().upsert).not.toHaveBeenCalled()
+    expect(savedViews()).toEqual([])
   })
 
   it("a member's ordinary sort change still writes only their own row", async () => {
@@ -170,11 +165,9 @@ describe('PUT /api/v1/lists/[id] — the list default view (ADEV-697)', () => {
     const res = await put({ sortBy: 'priority' })
 
     expect(res.status).toBe(200)
-    expect(prefs().upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId_listId: { userId: MEMBER.id, listId: 'list-123' } } }),
-    )
+    expect(savedViews()).toMatchObject([{ create: { userId: MEMBER.id, listId: 'list-123', sortBy: 'priority' } }])
     expect(updateData()).not.toHaveProperty('sortBy')
-    expect(prefs().deleteMany).not.toHaveBeenCalled()
+    expect(resets()).toEqual([])
   })
 
   it('a rename that repeats the default back does not end following it', async () => {
@@ -183,7 +176,7 @@ describe('PUT /api/v1/lists/[id] — the list default view (ADEV-697)', () => {
     const res = await put({ name: 'Renamed', sortBy: (list as any).sortBy ?? null })
 
     expect(res.status).toBe(200)
-    expect(prefs().upsert).not.toHaveBeenCalled()
+    expect(savedViews()).toEqual([])
   })
 
   it('says whether the caller follows the default', async () => {
@@ -191,7 +184,7 @@ describe('PUT /api/v1/lists/[id] — the list default view (ADEV-697)', () => {
     const following = await (await put({ resetView: true })).json()
     expect(following.list.followsDefaultView).toBe(true)
 
-    prefs().findUnique.mockResolvedValue({ userId: MEMBER.id, listId: 'list-123', sortBy: 'priority' } as never)
+    prisma8.answer('UserListViewPreference.first', { userId: MEMBER.id, listId: 'list-123', sortBy: 'priority' })
     const own = await (await put({ sortBy: 'priority' })).json()
     expect(own.list.followsDefaultView).toBe(false)
     expect(own.list.sortBy).toBe('priority')

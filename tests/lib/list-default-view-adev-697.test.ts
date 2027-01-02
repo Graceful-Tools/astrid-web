@@ -1,20 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 
 /**
  * ADEV-697 (web half of ADEV-694) — the pieces under a list's default view: the overlay that says
  * whether someone follows it, the reset, the client bodies, and the core's permission answer.
  */
-
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    userListViewPreference: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      upsert: vi.fn(),
-      deleteMany: vi.fn(),
-    },
-  },
-}))
 
 import {
   hydrateListViewPreferences,
@@ -29,19 +18,12 @@ import {
   setDefaultViewBody,
 } from '@/lib/list-default-view'
 import { canUserSetListDefaultView } from '@/lib/list-permissions'
-import { prisma } from '@/lib/prisma'
-
-const mockPrisma = vi.mocked(prisma, true)
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 /** A list row as the overlay sees it; `followsDefaultView` is what the overlay sets. */
 type ListRow = { id: string; sortBy?: string | null; followsDefaultView?: boolean }
 
-beforeEach(() => {
-  vi.clearAllMocks()
-  mockPrisma.userListViewPreference.findMany.mockResolvedValue([] as never)
-  mockPrisma.userListViewPreference.findUnique.mockResolvedValue(null as never)
-  mockPrisma.userListViewPreference.deleteMany.mockResolvedValue({ count: 0 } as never)
-})
+beforeEach(() => prisma8.reset())
 
 describe('followsDefaultView (ADEV-697)', () => {
   it('is true for someone with no row, and their view is the list columns', async () => {
@@ -51,9 +33,7 @@ describe('followsDefaultView (ADEV-697)', () => {
   })
 
   it('is false for someone with a row, and the row wins', async () => {
-    mockPrisma.userListViewPreference.findMany.mockResolvedValue([
-      { userId: 'u1', listId: 'l1', sortBy: 'priority' },
-    ] as never)
+    prisma8.answer('UserListViewPreference.all', [{ userId: 'u1', listId: 'l1', sortBy: 'priority' }])
     const [list] = await hydrateListViewPreferences([{ id: 'l1', sortBy: 'dueDate' } as ListRow], 'u1')
     expect(list.followsDefaultView).toBe(false)
     expect(list.sortBy).toBe('priority')
@@ -65,9 +45,7 @@ describe('followsDefaultView (ADEV-697)', () => {
   })
 
   it('one person following does not make another follow', async () => {
-    mockPrisma.userListViewPreference.findMany.mockResolvedValue([
-      { userId: 'u2', listId: 'l1', sortBy: 'priority' },
-    ] as never)
+    prisma8.answer('UserListViewPreference.all', [{ userId: 'u2', listId: 'l1', sortBy: 'priority' }])
     const [list] = await hydrateListViewPreferences([{ id: 'l1', sortBy: 'dueDate' } as ListRow], 'u2')
     expect(list.followsDefaultView).toBe(false)
   })
@@ -75,10 +53,9 @@ describe('followsDefaultView (ADEV-697)', () => {
 
 describe('resetListViewPreferences (ADEV-697)', () => {
   it('deletes only the caller’s own row for that list', async () => {
+    prisma8.answer('UserListViewPreference.deleteAndCount', 0)
     await resetListViewPreferences({ userId: 'u1', listId: 'l1' })
-    expect(mockPrisma.userListViewPreference.deleteMany).toHaveBeenCalledWith({
-      where: { userId: 'u1', listId: 'l1' },
-    })
+    expect(prisma8.calls('UserListViewPreference.deleteAndCount')).toMatchObject([{ where: [{ userId: 'u1', listId: 'l1' }] }])
   })
 })
 

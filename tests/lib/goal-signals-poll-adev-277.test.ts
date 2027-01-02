@@ -17,6 +17,7 @@ vi.mock('@/lib/goal-signals', () => ({ canUseGoalSignals }))
 vi.mock('@/services/project-goals.service', () => ({ recordGoalMeasurement, recordGuardrailReading }))
 
 import { boundKeys, pollGoalMetrics } from '@/lib/goal-signals-poll'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const NOW = new Date('2026-11-25T17:00:00Z')
 const connector = (id: string, over: Record<string, unknown> = {}) => ({
@@ -54,6 +55,8 @@ beforeEach(() => {
   process.env.ACME_KEY = 'k'
   prismaMock.projectConnector.count.mockResolvedValue(1)
   prismaMock.projectConnector.update.mockResolvedValue({})
+  prisma8.reset()
+  prisma8.answer('ProjectConnector.updateFirst', {})
   canUseGoalSignals.mockResolvedValue(true)
   recordGoalMeasurement.mockResolvedValue({ ok: true })
   recordGuardrailReading.mockResolvedValue(1)
@@ -89,7 +92,7 @@ describe('pollGoalMetrics (ADEV-277)', () => {
     )
     expect(recordGuardrailReading).toHaveBeenCalledWith('p-c1', { connectorId: 'c1', metricKey: 'err' }, { value: 1.1, at: new Date('2026-11-25T16:30:00Z') })
     expect(summary).toMatchObject({ connectors: 1, recorded: 1, guardrailsUpdated: 1, failed: 0 })
-    expect(prismaMock.projectConnector.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ state: 'ok' }) }))
+    expect(prisma8.calls('ProjectConnector.updateFirst')).toMatchObject([{ where: [{ id: 'c1' }], args: [{ state: 'ok' }] }])
   })
 
   it('does not write a reading already past the goal\'s staleness window', async () => {
@@ -141,9 +144,10 @@ describe('pollGoalMetrics (ADEV-277)', () => {
     }) as unknown as typeof fetch
     const summary = await pollGoalMetrics({ now: () => NOW, fetchImpl })
     expect(summary).toMatchObject({ connectors: 2, failed: 1, recorded: 1 })
-    expect(prismaMock.projectConnector.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'c1' }, data: expect.objectContaining({ state: 'error', lastError: expect.stringContaining('401') }) }),
-    )
+    expect(prisma8.calls('ProjectConnector.updateFirst')).toMatchObject([
+      { where: [{ id: 'c1' }], args: [{ state: 'error', lastError: expect.stringContaining('401') }] },
+      { where: [{ id: 'c2' }], args: [{ state: 'ok' }] },
+    ])
   })
 
   it('waits out a Retry-After the service asked for', async () => {

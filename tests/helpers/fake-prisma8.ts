@@ -64,6 +64,7 @@ const row = new Proxy({}, {
     get: (_, operator: string) => (...values: unknown[]) => ({ [field]: { [operator]: values.length ? evaluate(values[0]) : true } }),
   }),
 })
+
 /** `and`, `or` and `not`, which refuse a condition from a fake row: `or(a, b)` is recorded as `{ or: [a, b] }`. */
 export const fakeOrmClientModule = () => ({
   and: (...conditions: unknown[]) => ({ and: conditions }),
