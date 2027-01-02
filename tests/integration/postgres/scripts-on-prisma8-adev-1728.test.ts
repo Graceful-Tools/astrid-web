@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PrismaClient } from '@prisma/client'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { UITEST_ACCOUNT_EMAIL, UITEST_FIXTURE_TASKS } from '@/lib/uitest-fixtures'
 import { buildListCreate, buildTaskCreate, buildUserCreate } from '@/tests/fixtures/prisma'
 import { cleanupPrefix, connectAppPrisma, requireSafeTestDatabaseUrl, runPrefix } from './support/db'
 
@@ -237,6 +238,17 @@ describe('uitest-account (ADEV-1728)', () => {
 
     run('uitest-account.ts', ['--delete-run', runId], env)
     expect(await prisma.user.findUnique({ where: { id: fixtures.user.id } })).toBeNull()
+  }, 120_000)
+
+  it('makes the shared account and its list on an empty database, and resets its tasks', async () => {
+    const env = { UITEST_DATABASE_URL: requireSafeTestDatabaseUrl(), NEXTAUTH_SECRET: 'a-secret-for-this-test-only-123456' }
+    await prisma.user.deleteMany({ where: { email: UITEST_ACCOUNT_EMAIL } })
+    run('uitest-account.ts', ['--cookie'], env)
+    run('uitest-account.ts', ['--cookie'], env)
+    const { id } = await prisma.user.findUniqueOrThrow({ where: { email: UITEST_ACCOUNT_EMAIL } })
+    expect(await prisma.taskList.count({ where: { ownerId: id } })).toBe(1)
+    expect(await prisma.task.count({ where: { creatorId: id } })).toBe(UITEST_FIXTURE_TASKS.length)
+    await prisma.user.delete({ where: { id } })
   }, 120_000)
 })
 

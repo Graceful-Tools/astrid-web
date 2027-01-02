@@ -56,6 +56,7 @@ import {
 } from '../lib/uitest-run-accounts'
 import { mintUITestSessionCookie } from '../lib/uitest-session-cookie'
 import { BRAND } from '../lib/brand/config'
+import { DEFAULT_LIST_COLOR } from '../lib/brand/colors'
 
 const EMAIL = UITEST_ACCOUNT_EMAIL
 const NAME = 'UI Test'
@@ -132,7 +133,7 @@ async function ensureAccount(db: RawDb, quiet: boolean): Promise<{ id: string; e
   // whole row rather than the column, which reads like the account data is wrong. The TaskList
   // insert below has always set both timestamps; this one drifted.
   await db.$executeRawUnsafe(
-    `INSERT INTO "User"(id, email, name, "emailVerified", "updatedAt")
+    `INSERT INTO "User" (id, email, name, "emailVerified", "updatedAt")
      VALUES ($1, $2, $3, NOW(), NOW())`,
     id, EMAIL, NAME)
   if (!quiet) console.log(`✅ Created ${EMAIL} (${id})`)
@@ -152,8 +153,8 @@ async function ensureList(db: RawDb, userId: string, quiet: boolean): Promise<st
 
   const id = randomUUID()
   await db.$executeRawUnsafe(
-    `INSERT INTO "TaskList"(id, name, "ownerId", "createdAt", "updatedAt")
-     VALUES ($1, $2, $3, NOW(), NOW())`, id, LIST_NAME, userId)
+    `INSERT INTO "TaskList" (id, name, color, "ownerId", "createdAt", "updatedAt")
+     VALUES ($1, $2, $3, $4, NOW(), NOW())`, id, LIST_NAME, DEFAULT_LIST_COLOR, userId)
   if (!quiet) console.log(`✅ Created list "${LIST_NAME}" (${id})`)
   return id
 }
@@ -195,7 +196,7 @@ async function seedFixtures(db: RawDb, userId: string, email: string | null, lis
     // and every test that taps a task row skips or fails. That is the bug one layer down from
     // "the account is empty", and it looks identical from the outside.
     await db.$executeRawUnsafe(
-      `INSERT INTO "Task"(id, title, priority, completed, "completedAt", "creatorId", "assigneeId", "createdAt", "updatedAt")
+      `INSERT INTO "Task" (id, title, priority, completed, "completedAt", "creatorId", "assigneeId", "createdAt", "updatedAt")
        VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())`,
       taskId,
       fixture.title,
@@ -206,7 +207,7 @@ async function seedFixtures(db: RawDb, userId: string, email: string | null, lis
       userId
     )
     await db.$executeRawUnsafe(
-      `INSERT INTO "_TaskToTaskList"("A", "B") VALUES ($1, $2)`,
+      `INSERT INTO "_TaskToTaskList" ("A", "B") VALUES ($1, $2)`,
       taskId,
       listId
     )
