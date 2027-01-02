@@ -22,7 +22,7 @@ function project(goals: unknown[]) {
     goalsAndGuardrails: { goals, guardrails: [] },
   }
 }
-const given = (row: unknown) => prisma8.answer('Project.first', row)
+const given = (row: object | null) => prisma8.answer('Project.first', row)
 const stored = () => (prisma8.calls('Project.updateFirst')[0].args[0] as { goalsAndGuardrails: { goals: any[] } }).goalsAndGuardrails.goals[0]
 
 beforeEach(() => {
