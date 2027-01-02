@@ -9,7 +9,7 @@
  *
  *   initialize → tools/list → tools/call
  *
- * plus the optional listen GET, which still opens a silent event stream.
+ * The optional listen GET answers 405: this server never pushes (ADEV-1674).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { existsSync } from 'node:fs'
@@ -101,7 +101,7 @@ describe('AWTD-1569 /mcp answers Streamable HTTP', () => {
     expect(text.lists).toEqual(FIXTURE_LISTS)
   })
 
-  it('AWTD-1569 an authenticated GET opens a silent listen stream and ends when the client leaves', async () => {
+  it('ADEV-1674 an authenticated GET is told at once that there is no listen stream', async () => {
     const req = Object.assign(Readable.from([]), {
       method: 'GET',
       headers: { authorization: 'Bearer astrid_fixture_token', 'mcp-protocol-version': '2025-03-26' },
@@ -110,29 +110,22 @@ describe('AWTD-1569 /mcp answers Streamable HTTP', () => {
     const res = Object.assign(new EventEmitter(), {
       statusCode: 0,
       headers: {} as Record<string, string>,
-      written: '',
-      destroyed: false,
       writableEnded: false,
-      writeHead(code: number, headers: Record<string, string>) { this.statusCode = code; this.headers = headers; return this },
-      write(chunk: string) { this.written += chunk; return true },
+      destroyed: false,
+      writeHead() { throw new Error('GET must not open a stream') },
+      write() { throw new Error('GET must not open a stream') },
+      status(code: number) { this.statusCode = code; return this },
+      json() { this.writableEnded = true; return this },
       end() { this.writableEnded = true; return this },
-      status() { throw new Error('GET must not answer with a JSON status') },
-      json() { throw new Error('GET must not answer with JSON') },
-      setHeader() {},
-      get headersSent() { return this.statusCode !== 0 },
+      setHeader(name: string, value: string) { this.headers[name] = value },
+      get headersSent() { return this.writableEnded },
     })
 
-    const done = handler(req as never, res as never)
-    await vi.waitFor(() => expect(res.statusCode).toBe(200))
-    expect(res.headers['Content-Type']).toBe('text/event-stream')
-    // No legacy `endpoint` event pointing at /mcp/messages, and no messages:
-    // only SSE comment lines, which every client parser skips.
-    expect(res.written).not.toContain('endpoint')
-    expect(res.written.split('\n').filter(Boolean).every(line => line.startsWith(':'))).toBe(true)
-    expect(res.writableEnded).toBe(false)
+    await handler(req as never, res as never)
 
-    res.emit('close')
-    await done
+    // 405 is how the spec says "no stream here"; clients then carry on with POST alone.
+    expect(res.statusCode).toBe(405)
+    expect(res.headers.Allow).toBe('POST,OPTIONS')
     expect(res.writableEnded).toBe(true)
   })
 

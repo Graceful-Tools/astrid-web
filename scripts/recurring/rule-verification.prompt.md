@@ -25,10 +25,31 @@ proofs that explore the rest (ADEV-1252).
 Run from the astrid-core checkout (`../astrid-core`, or `$ASTRID_CORE_DIR` on a runner), on a
 detached `origin/main`. Record each output in Numbers.
 
+**Run each line as its own call.** A cloud worker is refused a `cd` joined to a `git` command, and
+anything with `; echo` after it. The `cd` carries over to the next call. Run `cd` back to your
+astrid-web checkout before you use its scripts.
+
 ```bash
-cd "${ASTRID_CORE_DIR:-../astrid-core}" && git fetch origin main && git checkout --detach origin/main
-cargo xtask verify-rules; echo "exit=$?"     # don't pipe it: a pipe loses the exit code
+cd ../astrid-core
+git fetch origin main
+git checkout --detach origin/main
 ```
+
+Install Kani next if `cargo kani --version` fails. Both commands work on a cloud runner:
+
+```bash
+cargo install --locked kani-verifier
+cargo kani setup
+```
+
+Then run the rules:
+
+```bash
+cargo xtask verify-rules
+```
+
+Read the exit code from the tool result: a failed call shows `Exit code N`, and a call that shows
+none exited `0`. Don't pipe the command, because a pipe loses the exit code.
 
 `cargo xtask verify-rules [--cases N] [--seed N] [--skip-kani]` runs `crates/astrid-rules/tests/properties.rs`
 at 10,000 cases per property, then the Kani proofs. It first prints
@@ -40,8 +61,8 @@ then one line per property:
 ```
 
 and ends with a summary of `property tests (proptest)` and `bounded proofs (Kani)`, each `PASSED`,
-`FAILED` or `NOT RUN`. Record the seed, the case count, how many properties ran (15 as of the first
-run, in `repeating`, `permissions` and `waiting`), and the verdict of each tool.
+`FAILED` or `NOT RUN`. Record the seed, the case count, how many properties ran (count the `PROPERTY` lines
+in this run's output), and the verdict of each tool.
 
 | Exit | Meaning | Do |
 |---|---|---|
@@ -50,18 +71,18 @@ run, in `repeating`, `permissions` and `waiting`), and the verdict of each tool.
 | `2` | A tool could not run (Kani missing is the usual one) | **Never a pass.** Report ``could not measure: `<tool>` did not run: `<error>` ``, and say `RESULT: PARTIAL` if the properties did not run, otherwise name the missing tool in the summary. |
 | other | The command itself failed (no Rust toolchain, build error) | ``could not measure: `cargo xtask verify-rules` failed with `<error>` ``, `RESULT: FAILED`. |
 
-A cloud runner usually has no Kani. Install it once if the run may (`cargo install --locked
-kani-verifier && cargo kani setup`); if it may not, run with `--skip-kani`, report the proofs as
-`could not measure`, and name the harness so a later run on a machine with Kani fills the gap. A
-`--skip-kani` run is `RESULT: PARTIAL`.
+`--skip-kani` is only for when the Kani install fails. Then run `cargo xtask verify-rules --skip-kani`,
+report the proofs as `could not measure` with the install error, and name the harness so a later run
+on a machine with Kani fills the gap. A `--skip-kani` run is `RESULT: PARTIAL`.
 
 **A failure is reproducible.** Re-run the printed replay command to confirm it, and copy the shrunk
 input from the output into the finding. Never loosen a property to make a run pass.
 
 ### The second job: a rule changed this week with no property
 
+Still in the astrid-core checkout, one call per line:
+
 ```bash
-cd "${ASTRID_CORE_DIR:-../astrid-core}"
 git log --since="7 days ago" --name-only --format='%h %s' origin/main -- crates/astrid-rules/src | sort -u
 grep -n "^    fn \|^fn \|PROPERTY" crates/astrid-rules/tests/properties.rs | head -60
 ```
