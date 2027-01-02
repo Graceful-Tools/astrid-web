@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 
 /**
  * Subtask helpers. Astrid tasks form a hierarchy via Task.parentTaskId
@@ -22,10 +22,8 @@ export async function validateParentTask(
     return 'A task cannot be its own parent'
   }
 
-  const parent = await prisma.task.findUnique({
-    where: { id: parentTaskId },
-    select: { id: true, parentTaskId: true },
-  })
+  const { Task } = (await getPrisma8()).orm.public
+  const parent = await Task.where({ id: parentTaskId }).select('parentTaskId').first()
   if (!parent) return 'Parent task not found'
 
   // Cycle check: walk up from the proposed parent; if we reach forTaskId the
@@ -34,10 +32,10 @@ export async function validateParentTask(
     let current = parent.parentTaskId
     for (let depth = 0; current && depth < 25; depth++) {
       if (current === forTaskId) return 'Re-parenting would create a cycle'
-      const next: { parentTaskId: string | null } | null = await prisma.task.findUnique({
-        where: { id: current },
-        select: { parentTaskId: true },
-      })
+      const next: { parentTaskId: string | null } | null = await Task
+        .where({ id: current })
+        .select('parentTaskId')
+        .first()
       current = next?.parentTaskId ?? null
     }
   }

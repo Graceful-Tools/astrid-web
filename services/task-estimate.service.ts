@@ -10,7 +10,8 @@
  * there, so task cost keeps one home (TASK_COST_INTELLIGENCE.md).
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { createLogger } from '@/lib/logger'
 import { enqueueJob } from '@/lib/jobs/queue'
 import type { EstimatorPollPayload } from '@/lib/jobs/kinds'
@@ -33,7 +34,7 @@ import { EstimatorError, pollEstimate, requestEstimate, type EstimatorReply, typ
 import { runBuiltinEstimator } from '@/lib/ai/builtin-estimator'
 import { agentMayOnList } from '@/services/orchestration-policy.service'
 import type { TradeoffReason } from '@/lib/core-rules/tradeoff-core'
-import { evaluateEstimateRow } from '@/services/tradeoff-evaluation.service'
+import { evaluateEstimateRow, type TaskEstimateRow } from '@/services/tradeoff-evaluation.service'
 import { actOnGoalSignal } from '@/services/goal-action.service'
 
 const log = createLogger('task-estimate')
@@ -67,9 +68,7 @@ const TASK_COST_COLUMN_MAX = 2_147_483_647
 const POLL_GIVE_UP_MS = 60 * 60_000
 const HISTORY_LIMIT = 20
 
-type Row = Awaited<ReturnType<typeof prisma.taskEstimate.findFirstOrThrow>>
-
-export function estimateView(row: Row): EstimateView {
+export function estimateView(row: TaskEstimateRow): EstimateView {
   return {
     id: row.id,
     taskId: row.taskId,
@@ -93,23 +92,14 @@ export function estimateView(row: Row): EstimateView {
 }
 
 async function loadTask(taskId: string) {
-  return prisma.task.findUnique({
-    where: { id: taskId },
-    select: {
-      id: true,
-      title: true,
-      description: true,
-      costEstimateSource: true,
-      lists: {
-        select: {
-          id: true,
-          projectId: true,
-          preferredAiProvider: true,
-          project: { select: { id: true, name: true, goalsAndGuardrails: true } },
-        },
-      },
-    },
-  })
+  const db = await getPrisma8()
+  return db.orm.public.Task
+    .where({ id: taskId })
+    .select('id', 'title', 'description', 'costEstimateSource')
+    .include('lists', lists => lists
+      .select('id', 'projectId', 'preferredAiProvider')
+      .include('project', project => project.select('id', 'name', 'goalsAndGuardrails')))
+    .first()
 }
 
 type LoadedTask = NonNullable<Awaited<ReturnType<typeof loadTask>>>
@@ -194,34 +184,31 @@ async function persist(
   requestedById: string,
   body: EstimateBody,
 ): Promise<EstimateView> {
-  const row = await prisma.taskEstimate.create({
-    data: {
-      taskId: ctx.taskId,
-      projectId: ctx.projectId,
-      source,
-      contractVersion,
-      requestedById,
-      inputsDigest: ctx.inputsDigest,
-      goalImpacts: body.goalImpacts as never,
-      guardrailImpacts: body.guardrailImpacts as never,
-      risk: body.risk as never,
-      costMicrocents: body.costMicrocents === null ? null : BigInt(body.costMicrocents),
-      effortHours: body.effortHours,
-      ...(body.reach ? { reach: body.reach as never } : {}),
-      confidence: body.confidence,
-      rationale: body.rationale,
-    },
+  const { Task, TaskEstimate } = (await getPrisma8()).orm.public
+  const row = await TaskEstimate.create({
+    taskId: ctx.taskId,
+    projectId: ctx.projectId,
+    source,
+    contractVersion,
+    requestedById,
+    inputsDigest: ctx.inputsDigest,
+    goalImpacts: toJsonColumn(body.goalImpacts),
+    guardrailImpacts: toJsonColumn(body.guardrailImpacts),
+    risk: toJsonColumn(body.risk),
+    costMicrocents: body.costMicrocents === null ? null : BigInt(body.costMicrocents),
+    effortHours: body.effortHours,
+    ...(body.reach ? { reach: toJsonColumn(body.reach) } : {}),
+    confidence: body.confidence,
+    rationale: body.rationale,
   })
   if (body.costMicrocents !== null) {
     const human = source === 'human'
     if (human || ctx.costSource !== 'human') {
-      await prisma.task.update({
-        where: { id: ctx.taskId },
-        data: {
-          costEstimateMicrocents: Math.min(body.costMicrocents, TASK_COST_COLUMN_MAX),
-          costEstimateSource: human ? 'human' : 'model',
-        },
+      const costed = await Task.where({ id: ctx.taskId }).select('id').updateFirst({
+        costEstimateMicrocents: Math.min(body.costMicrocents, TASK_COST_COLUMN_MAX),
+        costEstimateSource: human ? 'human' : 'model',
       })
+      if (!costed) throw new Error(`Task ${ctx.taskId} was deleted while it was being estimated`)
     }
   }
   // Label it against the policy that applies (ADEV-281). Unlabelled when no policy is stated.
@@ -358,8 +345,9 @@ export async function runEstimatorPollJob(payload: EstimatorPollPayload): Promis
   }
   if (reply.kind === 'pending') throw new EstimatorError('Estimate is still running', true)
 
-  const task = await prisma.task.findUnique({ where: { id: payload.taskId }, select: { id: true, costEstimateSource: true } })
-  const project = await prisma.project.findUnique({ where: { id: payload.projectId }, select: { goalsAndGuardrails: true } })
+  const { Task, Project } = (await getPrisma8()).orm.public
+  const task = await Task.where({ id: payload.taskId }).select('id', 'costEstimateSource').first()
+  const project = await Project.where({ id: payload.projectId }).select('goalsAndGuardrails').first()
   if (!task || !project) return
   const stated = storedGoalsAndGuardrails(project.goalsAndGuardrails as never)
   const done = await finishWithResult(
@@ -412,13 +400,14 @@ export interface TaskEstimatesView {
 
 /** The latest estimate and the history behind it, newest first. */
 export async function getTaskEstimates(taskId: string, projectId?: string): Promise<EstimateResult<TaskEstimatesView>> {
-  const task = await prisma.task.findUnique({ where: { id: taskId }, select: { id: true } })
+  const { Task, TaskEstimate } = (await getPrisma8()).orm.public
+  const task = await Task.where({ id: taskId }).select('id').first()
   if (!task) return { ok: false, status: 404, error: 'Task not found' }
-  const rows = await prisma.taskEstimate.findMany({
-    where: { taskId, ...(projectId ? { projectId } : {}) },
-    orderBy: { createdAt: 'desc' },
-    take: HISTORY_LIMIT,
-  })
+  const rows = await TaskEstimate
+    .where({ taskId, ...(projectId ? { projectId } : {}) })
+    .orderBy(estimate => estimate.createdAt.desc())
+    .limit(HISTORY_LIMIT)
+    .all()
   const history = rows.map(estimateView)
   return { ok: true, value: { taskId, latest: history[0] ?? null, history } }
 }

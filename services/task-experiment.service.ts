@@ -23,9 +23,9 @@
  * Behind the goal-signals gate, which is the PROJECT OWNER's: the job reads it per project.
  */
 import { createHash } from 'node:crypto'
-import { Prisma } from '@prisma/client'
+import type { CollectionRowOf } from '@prisma/orm-postgres/orm-client'
 import { toJsonColumn } from '@/lib/prisma-values'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8, type Prisma8Client } from '@/lib/prisma8'
 import { createLogger } from '@/lib/logger'
 import { canUseGoalSignals } from '@/lib/goal-signals'
 import { RESULTS_STATUS_ROLE } from '@/lib/board-presets'
@@ -70,8 +70,10 @@ export const EXPERIMENTS_PER_TASK_MAX = 10
 export const MAX_LINKS_PER_PASS = 20
 const URL_MAX_CHARS = 500
 const SOURCE_BY = 'results-settle'
+/** A link in one of these is over: `isOpenExperiment`, for a query. */
+const SETTLED_STATES = ['concluded', 'stopped']
 
-type Row = Awaited<ReturnType<typeof prisma.taskExperiment.findFirstOrThrow>>
+type Row = CollectionRowOf<Prisma8Client['orm']['public']['TaskExperiment']>
 
 export interface ExperimentView {
   id: string
@@ -132,23 +134,14 @@ export function experimentView(row: Row, now: Date = new Date()): ExperimentView
 // ── The task and its project ──────────────────────────────────────────────────
 
 async function loadTask(taskId: string) {
-  return prisma.task.findUnique({
-    where: { id: taskId },
-    select: {
-      id: true,
-      creatorId: true,
-      statusRole: true,
-      completed: true,
-      lists: {
-        select: {
-          id: true,
-          ownerId: true,
-          orchestrationPolicy: true,
-          project: { select: { id: true, ownerId: true, goalsAndGuardrails: true, orchestrationPolicy: true } },
-        },
-      },
-    },
-  })
+  const db = await getPrisma8()
+  return db.orm.public.Task
+    .where({ id: taskId })
+    .select('id', 'creatorId', 'statusRole', 'completed')
+    .include('lists', lists => lists
+      .select('id', 'ownerId', 'orchestrationPolicy')
+      .include('project', project => project.select('id', 'ownerId', 'goalsAndGuardrails', 'orchestrationPolicy')))
+    .first()
 }
 
 type LoadedTask = NonNullable<Awaited<ReturnType<typeof loadTask>>>
@@ -193,7 +186,8 @@ export interface TaskExperimentsView {
 export async function getTaskExperiments(taskId: string): Promise<ExperimentResult<TaskExperimentsView>> {
   const task = await loadTask(taskId)
   if (!task) return { ok: false, status: 404, error: 'Task not found' }
-  const rows = await prisma.taskExperiment.findMany({ where: { taskId }, orderBy: { createdAt: 'asc' } })
+  const db = await getPrisma8()
+  const rows = await db.orm.public.TaskExperiment.where({ taskId }).orderBy(link => link.createdAt.asc()).all()
   const now = new Date()
   return {
     ok: true,
@@ -240,7 +234,9 @@ export async function linkTaskExperiment(
   if (input.kind !== 'experiment' && input.kind !== 'verification') {
     return { ok: false, status: 400, error: 'kind is "experiment" or "verification"' }
   }
-  if ((await prisma.taskExperiment.count({ where: { taskId } })) >= EXPERIMENTS_PER_TASK_MAX) {
+  const { ProjectConnector, TaskExperiment } = (await getPrisma8()).orm.public
+  const { linked } = await TaskExperiment.where({ taskId }).aggregate(aggregate => ({ linked: aggregate.count() }))
+  if (linked >= EXPERIMENTS_PER_TASK_MAX) {
     return { ok: false, status: 400, error: `At most ${EXPERIMENTS_PER_TASK_MAX} experiments or verifications per task` }
   }
 
@@ -251,13 +247,11 @@ export async function linkTaskExperiment(
     const connectorId = text(input.connectorId, 120)
     const externalKey = text(input.externalKey, EXPERIMENT_KEY_MAX_CHARS)
     if (!connectorId || !externalKey) return { ok: false, status: 400, error: 'An experiment needs a connectorId and an externalKey' }
-    const connector = await prisma.projectConnector.findFirst({ where: { id: connectorId, projectId: project.id, kind: 'experiment' }, select: { id: true } })
+    const connector = await ProjectConnector.where({ id: connectorId, projectId: project.id, kind: 'experiment' }).select('id').first()
     if (!connector) return { ok: false, status: 404, error: 'Experiment connector not found in this project' }
     const url = text(input.url, URL_MAX_CHARS)
     if (url && !/^https:\/\//i.test(url)) return { ok: false, status: 400, error: 'url is an https link' }
-    const row = await prisma.taskExperiment.create({
-      data: { taskId, projectId: project.id, kind: 'experiment', connectorId, externalKey, url: url ?? null, decideBy },
-    })
+    const row = await TaskExperiment.create({ taskId, projectId: project.id, kind: 'experiment', connectorId, externalKey, url: url ?? null, decideBy })
     return { ok: true, value: experimentView(row, now) }
   }
 
@@ -267,23 +261,22 @@ export async function linkTaskExperiment(
   if (!end) return { ok: false, status: 400, error: 'A verification needs days (1 to 90) or a future decideBy' }
   if (end.getTime() <= now.getTime()) return { ok: false, status: 400, error: 'decideBy is already past' }
   const baseline = captureBaseline(storedGoalsAndGuardrails(project.goals), now)
-  const row = await prisma.taskExperiment.create({
-    data: {
-      taskId,
-      projectId: project.id,
-      kind: 'verification',
-      state: 'running',
-      startedAt: now,
-      decideBy: end,
-      baseline: toJsonColumn(baseline),
-      fetchedAt: now,
-    },
+  const row = await TaskExperiment.create({
+    taskId,
+    projectId: project.id,
+    kind: 'verification',
+    state: 'running',
+    startedAt: now,
+    decideBy: end,
+    baseline: toJsonColumn(baseline),
+    fetchedAt: now,
   })
   return { ok: true, value: experimentView(row, now) }
 }
 
 export async function unlinkTaskExperiment(taskId: string, experimentId: string): Promise<ExperimentResult<{ deleted: true }>> {
-  const { count } = await prisma.taskExperiment.deleteMany({ where: { id: experimentId, taskId } })
+  const db = await getPrisma8()
+  const count = await db.orm.public.TaskExperiment.where({ id: experimentId, taskId }).deleteAndCount()
   if (!count) return { ok: false, status: 404, error: 'Experiment link not found' }
   return { ok: true, value: { deleted: true } }
 }
@@ -310,7 +303,16 @@ export interface RefreshOutcome {
 const SERVICE_STATES = new Set<string>(['pending', 'running', 'concluded', 'stopped', 'unknown'])
 
 async function postSystemComment(taskId: string, content: string, systemEventType: string) {
-  await prisma.comment.create({ data: { taskId, authorId: null, content, type: 'MARKDOWN', systemEventType } })
+  const db = await getPrisma8()
+  await db.orm.public.Comment.create({ taskId, authorId: null, content, type: 'MARKDOWN', systemEventType })
+}
+
+/** Record a refresh on its link. A link removed while its source was being read is an error, not a silent no-op. */
+async function saveLink(id: string, data: Partial<Omit<Row, 'id'>>): Promise<Row> {
+  const db = await getPrisma8()
+  const saved = await db.orm.public.TaskExperiment.where({ id }).updateFirst(data)
+  if (!saved) throw new Error(`Experiment link ${id} was removed while it was being refreshed`)
+  return saved
 }
 
 /** The lines a report names a verification's findings with. */
@@ -343,9 +345,12 @@ function reportOf(row: Row): string {
 }
 
 async function refreshExperimentKind(row: Row, project: { id: string; ownerId: string; goalsAndGuardrails: unknown }, now: Date, fetchImpl?: typeof fetch) {
-  const connector = row.connectorId ? await prisma.projectConnector.findFirst({ where: { id: row.connectorId, projectId: row.projectId } }) : null
+  const db = await getPrisma8()
+  const connector = row.connectorId
+    ? await db.orm.public.ProjectConnector.where({ id: row.connectorId, projectId: row.projectId }).first()
+    : null
   if (!connector || !row.externalKey) {
-    return prisma.taskExperiment.update({ where: { id: row.id }, data: { lastError: 'The experiment connector was removed' } })
+    return saveLink(row.id, { lastError: 'The experiment connector was removed' })
   }
   const built = sourceTargetFor(connector, 'experiment')
   const result = built.target
@@ -355,24 +360,21 @@ async function refreshExperimentKind(row: Row, project: { id: string; ownerId: s
   if (!result.ok) {
     // A failure is recorded and nothing else changes: the last good result stays, and `fetchedAt`
     // keeps aging, which is how the card comes to say "no data since …" (P4).
-    return prisma.taskExperiment.update({ where: { id: row.id }, data: { lastError: connectorFailureText(result.error) } })
+    return saveLink(row.id, { lastError: connectorFailureText(result.error) })
   }
   const reading: ExperimentReading = result.reading
   const state = SERVICE_STATES.has(reading.state) ? reading.state : 'unknown'
   const snapshot = { metrics: reading.metrics, at: reading.at }
-  return prisma.taskExperiment.update({
-    where: { id: row.id },
-    data: {
-      state,
-      verdict: reading.verdict,
-      recommendation: reading.recommendation ? toJsonColumn(reading.recommendation) : Prisma.DbNull,
-      snapshot: toJsonColumn(snapshot),
-      snapshotDigest: digestOf(snapshot),
-      ...(reading.url ? { url: reading.url } : {}),
-      ...(reading.startedAt ? { startedAt: new Date(reading.startedAt) } : {}),
-      fetchedAt: now,
-      lastError: null,
-    },
+  return saveLink(row.id, {
+    state,
+    verdict: reading.verdict,
+    recommendation: reading.recommendation ? toJsonColumn(reading.recommendation) : null,
+    snapshot: toJsonColumn(snapshot),
+    snapshotDigest: digestOf(snapshot),
+    ...(reading.url ? { url: reading.url } : {}),
+    ...(reading.startedAt ? { startedAt: new Date(reading.startedAt) } : {}),
+    fetchedAt: now,
+    lastError: null,
   })
 }
 
@@ -384,23 +386,21 @@ async function refreshVerificationKind(row: Row, project: { id: string; ownerId:
     await pollGoalMetrics({ projectId: project.id, fetchImpl, now: () => now }).catch(error => {
       log.warn({ err: error, projectId: project.id }, 'Metric poll before a verification failed; comparing what is stored')
     })
-    const fresh = await prisma.project.findUnique({ where: { id: project.id }, select: { goalsAndGuardrails: true } })
+    const db = await getPrisma8()
+    const fresh = await db.orm.public.Project.where({ id: project.id }).select('goalsAndGuardrails').first()
     goals = fresh?.goalsAndGuardrails ?? goals
   }
   const stated: GoalsAndGuardrails = storedGoalsAndGuardrails(goals)
   const result = compareVerification(storedBaseline(row.baseline), stated, now)
   const snapshot = { findings: result.findings, at: now.toISOString() }
-  return prisma.taskExperiment.update({
-    where: { id: row.id },
-    data: {
-      state: ended ? 'concluded' : 'running',
-      // Only a window that has ended has a verdict: before that it is progress, not a result.
-      verdict: ended ? result.verdict : null,
-      snapshot: toJsonColumn(snapshot),
-      snapshotDigest: digestOf(snapshot),
-      fetchedAt: now,
-      lastError: null,
-    },
+  return saveLink(row.id, {
+    state: ended ? 'concluded' : 'running',
+    // Only a window that has ended has a verdict: before that it is progress, not a result.
+    verdict: ended ? result.verdict : null,
+    snapshot: toJsonColumn(snapshot),
+    snapshotDigest: digestOf(snapshot),
+    fetchedAt: now,
+    lastError: null,
   })
 }
 
@@ -411,7 +411,8 @@ async function refreshVerificationKind(row: Row, project: { id: string; ownerId:
 export async function refreshExperimentRow(row: Row, options: RefreshOptions = {}): Promise<RefreshOutcome> {
   const now = options.now ?? new Date()
   if (!isOpenExperiment(row)) return { row, concluded: false, failed: false }
-  const project = await prisma.project.findUnique({ where: { id: row.projectId }, select: { id: true, ownerId: true, goalsAndGuardrails: true } })
+  const db = await getPrisma8()
+  const project = await db.orm.public.Project.where({ id: row.projectId }).select('id', 'ownerId', 'goalsAndGuardrails').first()
   // A project that lost the feature costs no request.
   if (!project || !(await canUseGoalSignals(project.ownerId))) return { row, concluded: false, failed: false }
 
@@ -454,7 +455,8 @@ function servedGoalIds(rows: Row[]): string[] {
 
 /** P2's goal measurement: the goal's current fresh reading, recorded against the task that earned it. */
 async function recordPassedMeasurements(task: LoadedTask, projectId: string, ownerId: string, rows: Row[]) {
-  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { goalsAndGuardrails: true } })
+  const db = await getPrisma8()
+  const project = await db.orm.public.Project.where({ id: projectId }).select('goalsAndGuardrails').first()
   const stated = storedGoalsAndGuardrails(project?.goalsAndGuardrails)
   for (const goalId of servedGoalIds(rows)) {
     const metric = stated.goals.find(g => g.id === goalId)?.metric
@@ -477,7 +479,8 @@ async function recordPassedMeasurements(task: LoadedTask, projectId: string, own
 export async function settleResultsTask(taskId: string, now: Date = new Date()): Promise<LaneOutcome> {
   const task = await loadTask(taskId)
   if (!task || task.completed || task.statusRole !== RESULTS_STATUS_ROLE) return 'not-in-column'
-  const rows = await prisma.taskExperiment.findMany({ where: { taskId } })
+  const db = await getPrisma8()
+  const rows = await db.orm.public.TaskExperiment.where({ taskId }).all()
   const project = chooseProject(task)
   const projectId = rows[0]?.projectId ?? (project.ok ? project.value.id : null)
   const ownerId = task.lists.find(l => l.project?.id === projectId)?.project?.ownerId ?? task.lists[0]?.ownerId
@@ -520,7 +523,12 @@ export async function settleResultsTask(taskId: string, now: Date = new Date()):
 export async function refreshTaskExperiments(taskId: string, options: RefreshOptions = {}): Promise<ExperimentResult<TaskExperimentsView & { lane: LaneOutcome }>> {
   const task = await loadTask(taskId)
   if (!task) return { ok: false, status: 404, error: 'Task not found' }
-  const rows = await prisma.taskExperiment.findMany({ where: { taskId, state: { notIn: ['concluded', 'stopped'] } }, orderBy: { createdAt: 'asc' } })
+  const db = await getPrisma8()
+  const rows = await db.orm.public.TaskExperiment
+    .where({ taskId })
+    .where(link => link.state.notIn(SETTLED_STATES))
+    .orderBy(link => link.createdAt.asc())
+    .all()
   for (const row of rows) await refreshExperimentRow(row, options)
   const lane = await settleResultsTask(taskId, options.now)
   const view = await getTaskExperiments(taskId)
@@ -549,13 +557,10 @@ export interface SettlePassSummary {
 export async function runResultsSettlePass(options: RefreshOptions & { limit?: number } = {}): Promise<SettlePassSummary> {
   const now = options.now ?? new Date()
   const limit = options.limit ?? MAX_LINKS_PER_PASS
-  const open = { state: { notIn: ['concluded', 'stopped'] } }
-  const rows = await prisma.taskExperiment.findMany({
-    where: open,
-    orderBy: { fetchedAt: { sort: 'asc', nulls: 'first' } },
-    take: limit,
-  })
-  const total = await prisma.taskExperiment.count({ where: open })
+  const { Task, TaskExperiment } = (await getPrisma8()).orm.public
+  const open = TaskExperiment.where(link => link.state.notIn(SETTLED_STATES))
+  const rows = await open.orderBy(link => link.fetchedAt.asc({ nulls: 'first' })).limit(limit).all()
+  const { total } = await open.aggregate(aggregate => ({ total: aggregate.count() }))
   const summary: SettlePassSummary = { links: rows.length, capped: total > rows.length, refreshed: 0, concluded: 0, failed: 0, tasksSettled: 0, completed: 0, handedBack: 0 }
 
   const touched = new Set<string>()
@@ -573,11 +578,12 @@ export async function runResultsSettlePass(options: RefreshOptions & { limit?: n
   }
   // A task in the column with a deadline that has passed is settled even if nothing refreshed it
   // (a silent source, P4), so those join the walk.
-  const overdue = await prisma.task.findMany({
-    where: { completed: false, statusRole: RESULTS_STATUS_ROLE, experiments: { some: {} } },
-    select: { id: true },
-    take: limit,
-  })
+  const overdue = await Task
+    .where({ completed: false, statusRole: RESULTS_STATUS_ROLE })
+    .where(task => task.experiments.some())
+    .select('id')
+    .limit(limit)
+    .all()
   for (const task of overdue) touched.add(task.id)
 
   for (const taskId of touched) {

@@ -21,7 +21,7 @@
  * agent runs this feature exists to measure.
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { createLogger } from '@/lib/logger'
 
@@ -90,35 +90,32 @@ export async function recordTaskCost(args: {
     return { ok: false, status: 400, error: 'costMicrocents must be an integer number of microcents' }
   }
 
+  const { TaskCostEvent } = (await getPrisma8()).orm.public
   try {
-    const event = await prisma.taskCostEvent.create({
-      data: {
-        taskId,
-        aiAgentId: aiAgentId ?? null,
-        provider: provider.trim(),
-        model: model.trim(),
-        inputTokens,
-        outputTokens,
-        cacheReadTokens: cacheRead,
-        cacheWriteTokens: cacheWrite,
-        costMicrocents,
-        externalId: externalId ?? null,
-      },
+    const event = await TaskCostEvent.create({
+      taskId,
+      aiAgentId: aiAgentId ?? null,
+      provider: provider.trim(),
+      model: model.trim(),
+      inputTokens,
+      outputTokens,
+      cacheReadTokens: cacheRead,
+      cacheWriteTokens: cacheWrite,
+      costMicrocents,
+      externalId: externalId ?? null,
     })
 
-    return { ok: true, event: event as unknown as Record<string, unknown>, duplicate: false }
+    return { ok: true, event, duplicate: false }
   } catch (err) {
     // A retried report must not be counted twice. The unique index on
     // (taskId, externalId) is what enforces it; landing here means the reporter
     // already succeeded and is retrying, so return the event it created rather
     // than an error.
     if (externalId && isUniqueConstraintError(err)) {
-      const existing = await prisma.taskCostEvent.findFirst({
-        where: { taskId, externalId },
-      })
+      const existing = await TaskCostEvent.where({ taskId, externalId }).first()
       if (existing) {
         log.info({ eventId: existing.id }, 'Idempotency hit (externalId): returning existing cost event')
-        return { ok: true, event: existing as unknown as Record<string, unknown>, duplicate: true }
+        return { ok: true, event: existing, duplicate: true }
       }
     }
     throw err
@@ -132,11 +129,11 @@ export async function recordTaskCost(args: {
  * total only after a measurement shows this is slow, and say so in the commit.
  */
 export async function getTaskActualCostMicrocents(taskId: string): Promise<number> {
-  const result = await prisma.taskCostEvent.aggregate({
-    where: { taskId },
-    _sum: { costMicrocents: true },
-  })
+  const db = await getPrisma8()
+  const { total } = await db.orm.public.TaskCostEvent
+    .where({ taskId })
+    .aggregate(aggregate => ({ total: aggregate.sum('costMicrocents') }))
   // No events is zero spent, not unknown — the caller decides whether to draw
   // anything, and phase 0 draws nothing.
-  return result._sum.costMicrocents ?? 0
+  return Number(total ?? 0)
 }

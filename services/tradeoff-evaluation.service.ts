@@ -15,9 +15,9 @@
  *   "no policy", so a row labelled under an earlier policy is cleared by the walk, not left stale.
  */
 import { createHash } from 'node:crypto'
-import { Prisma } from '@prisma/client'
-import { toJsonColumn } from '@/lib/prisma-values'
-import { prisma } from '@/lib/prisma'
+import type { CollectionRowOf } from '@prisma/orm-postgres/orm-client'
+import { toJsonColumn, type StoredJson } from '@/lib/prisma-values'
+import { getPrisma8, type Prisma8Client } from '@/lib/prisma8'
 import { createLogger } from '@/lib/logger'
 import { enqueueJob } from '@/lib/jobs/queue'
 import type { TradeoffReevaluatePayload } from '@/lib/jobs/kinds'
@@ -33,7 +33,7 @@ export const ESTIMATE_STALE_AFTER_MS = 30 * 24 * 60 * 60_000
 /** Tasks re-evaluated per job. A project with more is walked in several jobs. */
 export const REEVALUATE_PAGE_SIZE = 100
 
-type EstimateRow = Awaited<ReturnType<typeof prisma.taskEstimate.findFirstOrThrow>>
+export type TaskEstimateRow = CollectionRowOf<Prisma8Client['orm']['public']['TaskEstimate']>
 
 /** What the rule needs of a project besides the policy: which guardrails exist and which way each goal improves. */
 interface ProjectInputs {
@@ -61,7 +61,7 @@ function projectInputs(project: { orchestrationPolicy: unknown; goalsAndGuardrai
 }
 
 /** The estimate as the core reads it. A guardrail impact with no probability is unknown, not a pass. */
-export function tradeoffEstimateOf(row: EstimateRow, inputs: Pick<ProjectInputs, 'guardrailsStated' | 'directions'>, now: Date): TradeoffEstimate {
+export function tradeoffEstimateOf(row: TaskEstimateRow, inputs: Pick<ProjectInputs, 'guardrailsStated' | 'directions'>, now: Date): TradeoffEstimate {
   const goalImpacts = (row.goalImpacts as unknown as { goalId: string; delta: number; low: number; high: number }[]) ?? []
   const guardrails = (row.guardrailImpacts as unknown as { guardrailId: string; breachProbability?: number }[]) ?? []
   const usable = guardrails.flatMap(g => (typeof g.breachProbability === 'number' ? [{ guardrailId: g.guardrailId, breachProbability: g.breachProbability }] : []))
@@ -109,13 +109,13 @@ function canonicalJson(value: unknown): string {
 
 interface Evaluated {
   label: string | null
-  labelReasons: Prisma.InputJsonValue | typeof Prisma.DbNull
-  sortKey: Prisma.InputJsonValue | typeof Prisma.DbNull
+  labelReasons: StoredJson | null
+  sortKey: StoredJson | null
   policyDigest: string
 }
 
 /** The columns `row` should carry under `override` (the project's) and `listOverride`, or null when the core cannot answer. */
-function evaluateRow(row: EstimateRow, inputs: ProjectInputs, listOverride: PolicyOverride | null, now: Date): Evaluated | null {
+function evaluateRow(row: TaskEstimateRow, inputs: ProjectInputs, listOverride: PolicyOverride | null, now: Date): Evaluated | null {
   const stored = { project: inputs.override, list: listOverride }
   const effective = effectiveOrchestrationPolicy(stored)
   if (!effective.ok) {
@@ -129,7 +129,7 @@ function evaluateRow(row: EstimateRow, inputs: ProjectInputs, listOverride: Poli
     log.error({ message: answer.error.message }, 'Trade-off policy was refused by the rules; leaving the estimate unlabelled')
     return null
   }
-  if (!answer.value) return { label: null, labelReasons: Prisma.DbNull, sortKey: Prisma.DbNull, policyDigest }
+  if (!answer.value) return { label: null, labelReasons: null, sortKey: null, policyDigest }
   return {
     label: answer.value.label,
     labelReasons: toJsonColumn(answer.value.reasons),
@@ -144,24 +144,25 @@ function listOverrideFor(lists: { id: string; projectId: string | null; orchestr
   return list ? storedOverride(list.orchestrationPolicy, `list ${list.id}`) : null
 }
 
-const PROJECT_SELECT = { id: true, orchestrationPolicy: true, goalsAndGuardrails: true } as const
-const LIST_SELECT = { id: true, projectId: true, orchestrationPolicy: true } as const
+const PROJECT_COLUMNS = ['id', 'orchestrationPolicy', 'goalsAndGuardrails'] as const
+const LIST_COLUMNS = ['id', 'projectId', 'orchestrationPolicy'] as const
 
 /**
  * Label a freshly written estimate against the policy that applies to its task, and answer the row
  * as stored. Never throws: an estimate that cannot be evaluated is stored unlabelled, which is what
  * no policy stated looks like.
  */
-export async function evaluateEstimateRow(row: EstimateRow): Promise<EstimateRow> {
+export async function evaluateEstimateRow(row: TaskEstimateRow): Promise<TaskEstimateRow> {
   try {
+    const { Project, Task, TaskEstimate } = (await getPrisma8()).orm.public
     const [project, task] = await Promise.all([
-      prisma.project.findUnique({ where: { id: row.projectId }, select: PROJECT_SELECT }),
-      prisma.task.findUnique({ where: { id: row.taskId }, select: { lists: { select: LIST_SELECT } } }),
+      Project.where({ id: row.projectId }).select(...PROJECT_COLUMNS).first(),
+      Task.where({ id: row.taskId }).select('id').include('lists', lists => lists.select(...LIST_COLUMNS)).first(),
     ])
     if (!project || !task) return row
     const evaluated = evaluateRow(row, projectInputs(project), listOverrideFor(task.lists, project.id), new Date())
     if (!evaluated) return row
-    return await prisma.taskEstimate.update({ where: { id: row.id }, data: evaluated })
+    return (await TaskEstimate.where({ id: row.id }).updateFirst({ ...evaluated })) ?? row
   } catch (err) {
     log.error({ err, estimateId: row.id }, 'Could not evaluate the trade-off policy for an estimate')
     return row
@@ -180,30 +181,29 @@ export async function enqueueTradeoffReevaluation(projectId: string | null, list
 
 /** One page of the walk. Each page that fills queues the next, so no job is longer than a page. */
 export async function runTradeoffReevaluationJob(payload: TradeoffReevaluatePayload): Promise<void> {
-  const project = await prisma.project.findUnique({ where: { id: payload.projectId }, select: PROJECT_SELECT })
+  const { Project, TaskEstimate } = (await getPrisma8()).orm.public
+  const project = await Project.where({ id: payload.projectId }).select(...PROJECT_COLUMNS).first()
   if (!project) return
   const inputs = projectInputs(project)
 
   // The latest estimate of each task, in task order, one page after the cursor.
-  const rows = await prisma.taskEstimate.findMany({
-    where: {
-      projectId: payload.projectId,
-      ...(payload.afterTaskId ? { taskId: { gt: payload.afterTaskId } } : {}),
-      ...(payload.listId ? { task: { lists: { some: { id: payload.listId } } } } : {}),
-    },
-    orderBy: [{ taskId: 'asc' }, { createdAt: 'desc' }],
-    distinct: ['taskId'],
-    take: REEVALUATE_PAGE_SIZE,
-    include: { task: { select: { lists: { select: LIST_SELECT } } } },
-  })
+  const { listId, afterTaskId } = payload
+  let estimates = TaskEstimate.where({ projectId: payload.projectId })
+  if (afterTaskId) estimates = estimates.where(estimate => estimate.taskId.gt(afterTaskId))
+  if (listId) estimates = estimates.where(estimate => estimate.task.some(task => task.lists.some({ id: listId })))
+  const rows = await estimates
+    .include('task', task => task.select('id').include('lists', lists => lists.select(...LIST_COLUMNS)))
+    .orderBy([estimate => estimate.taskId.asc(), estimate => estimate.createdAt.desc()])
+    .distinctOn('taskId')
+    .limit(REEVALUATE_PAGE_SIZE)
+    .all()
 
   const now = new Date()
   let changed = 0
   for (const { task, ...row } of rows) {
-    const evaluated = evaluateRow(row, inputs, listOverrideFor(task.lists, project.id), now)
+    const evaluated = evaluateRow(row, inputs, listOverrideFor(task?.lists ?? [], project.id), now)
     if (!evaluated || evaluated.policyDigest === row.policyDigest) continue
-    await prisma.taskEstimate.update({ where: { id: row.id }, data: evaluated })
-    changed++
+    if (await TaskEstimate.where({ id: row.id }).select('id').updateFirst({ ...evaluated })) changed++
   }
   log.info({ projectId: payload.projectId, listId: payload.listId, page: rows.length, changed }, 'Re-evaluated a page of estimates')
 

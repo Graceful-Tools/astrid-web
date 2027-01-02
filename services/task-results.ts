@@ -13,7 +13,7 @@
  * Only a write that touches the lane costs a query: an edit that neither enters the column nor
  * happens inside it asks nothing.
  */
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { RESULTS_STATUS_ROLE } from '@/lib/board-presets'
 import {
   resultsWrite,
@@ -35,10 +35,11 @@ const sameRole = (a: unknown, b: unknown) => ((a as string | null | undefined) ?
 
 /** A task's result conditions, as the rules read them. */
 export async function loadResultConditions(taskId: string) {
-  const rows = await prisma.taskExperiment.findMany({
-    where: { taskId },
-    select: { id: true, kind: true, state: true, verdict: true, decideBy: true, fetchedAt: true },
-  })
+  const db = await getPrisma8()
+  const rows = await db.orm.public.TaskExperiment
+    .where({ taskId })
+    .select('id', 'kind', 'state', 'verdict', 'decideBy', 'fetchedAt')
+    .all()
   return { rows, conditions: rows.map(toResultCondition) }
 }
 
@@ -77,10 +78,10 @@ export async function resolveResultsForUpdate(args: {
     columns.assigneeId = null
     columns.assigneeIds = []
     if (value.rememberAssigneeId) {
-      await prisma.taskExperiment.updateMany({
-        where: { id: { in: rows.filter(isOpenExperiment).map(row => row.id) } },
-        data: { returnAssigneeId: value.rememberAssigneeId },
-      })
+      const db = await getPrisma8()
+      await db.orm.public.TaskExperiment
+        .where(link => link.id.in(rows.filter(isOpenExperiment).map(row => row.id)))
+        .updateAndCount({ returnAssigneeId: value.rememberAssigneeId })
     }
   }
   return { ok: true, data: columns }

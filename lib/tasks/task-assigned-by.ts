@@ -15,7 +15,7 @@
  * Best-effort by contract: a failed read yields nulls, never a failed task read.
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('tasks.assigned-by')
@@ -88,10 +88,11 @@ export async function resolveTaskAssignments(
     const picked = pickAssignmentEvents(tasks, events)
     if (picked.size === 0) return new Map()
     const actorIds = [...new Set([...picked.values()].map(event => event.actorId))]
-    const actors = await prisma.user.findMany({
-      where: { id: { in: actorIds } },
-      select: { id: true, name: true, image: true, isAIAgent: true },
-    })
+    const db = await getPrisma8()
+    const actors = await db.orm.public.User
+      .where(user => user.id.in(actorIds))
+      .select('id', 'name', 'image', 'isAIAgent')
+      .all()
     const actorById = new Map(actors.map(actor => [actor.id, actor]))
     const result = new Map<string, TaskAssignment>()
     for (const [taskId, event] of picked) {
@@ -121,10 +122,13 @@ export async function loadTaskAssignments(
   const assigned = tasks.filter(task => task.assigneeId)
   if (assigned.length === 0) return new Map()
   try {
-    const events = await prisma.taskEvent.findMany({
-      where: { taskId: { in: assigned.map(task => task.id) }, kind: 'assigned', actorId: { not: null } },
-      select: { taskId: true, actorId: true, to: true, createdAt: true },
-    })
+    const db = await getPrisma8()
+    const events = await db.orm.public.TaskEvent
+      .where({ kind: 'assigned' })
+      .where(event => event.taskId.in(assigned.map(task => task.id)))
+      .where(event => event.actorId.isNotNull())
+      .select('taskId', 'actorId', 'to', 'createdAt')
+      .all()
     return await resolveTaskAssignments(assigned, events)
   } catch (err) {
     log.error({ err, count: assigned.length }, 'Failed to read task assignments')
