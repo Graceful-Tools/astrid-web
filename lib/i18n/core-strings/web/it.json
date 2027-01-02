@@ -172,6 +172,8 @@
   "filtered_due_this_month": "In scadenza questo mese",
   "filtered_due_this_week": "In scadenza questa settimana",
   "filtered_due_today": "In scadenza oggi",
+  "filtered_hide": "Nascondi",
+  "filtered_hide_sentence": "Nascondi la riga dei filtri",
   "filtered_label": "Filtrato:",
   "filtered_more": "{first} + altri {count}",
   "filtered_priority_high": "Priorità alta",

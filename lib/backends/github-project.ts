@@ -29,7 +29,7 @@
  * and the write never waits on it.
  */
 
-import { Prisma } from '@prisma/client'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { toJsonColumn } from '@/lib/prisma-values'
 import { prisma } from '@/lib/prisma'
 import { hasCapability } from '@/lib/brand/capabilities'
@@ -317,7 +317,7 @@ async function claimCreate(clientRequestId: string, installationId: number): Pro
     })
     return { kind: 'new' }
   } catch (err) {
-    if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err
+    if (!isUniqueConstraintError(err)) throw err
   }
   const row = await prisma.gitHubSyncJob.findUnique({ where: { dedupeKey: createKey(clientRequestId) } })
   const remote = (row?.payload as { remote?: CreatedContent } | null)?.remote

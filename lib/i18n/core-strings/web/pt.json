@@ -172,6 +172,8 @@
   "filtered_due_this_month": "Vencem este mês",
   "filtered_due_this_week": "Vencem esta semana",
   "filtered_due_today": "Vencem hoje",
+  "filtered_hide": "Ocultar",
+  "filtered_hide_sentence": "Ocultar a linha de filtros",
   "filtered_label": "Filtrado:",
   "filtered_more": "{first} + {count} outros",
   "filtered_priority_high": "Prioridade alta",

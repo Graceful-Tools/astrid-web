@@ -26,8 +26,9 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import { Prisma } from '@prisma/client'
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { ensureAgentUser } from '@/lib/ai/ensure-agent-user'
 import { ensureAstridAgent } from '@/lib/astrid-agent'
 import { spokenAgentName, startTyping, stopTyping } from '@/lib/astrid-agent/typing-indicator'
@@ -152,7 +153,7 @@ export async function recordForOwnComputer(args: {
 
 export async function getComputerStatus(userId: string, channelId: string | null): Promise<ChatComputerStatus> {
   const bindingId = messagesServiceBindingId()
-  const none = { online: false, lastSeenAt: null, name: null }
+  const none = { online: false, lastSeenAt: null, name: null, harness: null }
   if (!bindingId && !(await ownComputerAnswers(userId))) return { enabled: false, computer: none, requests: [] }
 
   const now = new Date()
@@ -177,7 +178,12 @@ export async function getComputerStatus(userId: string, channelId: string | null
       ? { enabled: false, answeredBy: 'service' as const, computer: none }
       : {
           enabled: true,
-          computer: { online, lastSeenAt: computer?.lastSeenAt.toISOString() ?? null, name: computer?.name ?? null },
+          computer: {
+            online,
+            lastSeenAt: computer?.lastSeenAt.toISOString() ?? null,
+            name: computer?.name ?? null,
+            harness: computer?.harness ?? null,
+          },
         }),
     requests: requests.map(request => ({
       messageId: request.messageId,
@@ -191,12 +197,21 @@ export async function getComputerStatus(userId: string, channelId: string | null
 
 // ─── The computer's side ─────────────────────────────────────────
 
-async function markSeen(userId: string, computerId: string, name?: string): Promise<void> {
-  const lastSeenAt = new Date()
+/** What the computer did not say this time stays as it last said it. */
+async function markSeen(
+  userId: string,
+  computerId: string,
+  said: { name?: string; harness?: ComputerHarness } = {},
+): Promise<void> {
+  const seen = {
+    lastSeenAt: new Date(),
+    ...(said.name ? { name: said.name } : {}),
+    ...(said.harness ? { harness: said.harness } : {}),
+  }
   await prisma.chatComputer.upsert({
     where: { userId_computerId: { userId, computerId } },
-    create: { userId, computerId, name: name ?? null, lastSeenAt },
-    update: { lastSeenAt, ...(name ? { name } : {}) },
+    create: { userId, computerId, ...seen },
+    update: seen,
   })
 }
 
@@ -209,16 +224,21 @@ export interface PendingMessage {
   agent: { id: string; name: string | null; email: string }
 }
 
-export async function checkIn(args: { userId: string; computerId: string; name?: string }): Promise<{
+export async function checkIn(args: {
+  userId: string
+  computerId: string
+  name?: string
+  harness?: ComputerHarness
+}): Promise<{
   enabled: boolean
   pending: PendingMessage[]
   checkInSeconds: number
   /** Whose messages these are, so the assistant there knows who it is answering (ADEV-1364). */
   person?: { name: string | null }
 }> {
-  const { userId, computerId, name } = args
+  const { userId, computerId, name, harness } = args
   if (!(await ownComputerAnswers(userId))) return { enabled: false, pending: [], checkInSeconds: CHECK_IN_SECONDS }
-  await markSeen(userId, computerId, name)
+  await markSeen(userId, computerId, { name, harness })
 
   const rows = await prisma.chatComputerRequest.findMany({
     where: { userId, forService: false, answeredAt: null, ...claimable(new Date()) },
@@ -404,7 +424,7 @@ export async function claimRequest(action: ComputerAction & { harness?: Computer
   })
   if (!given) return LOST
 
-  if (!action.service) await markSeen(action.userId, action.computerId)
+  if (!action.service) await markSeen(action.userId, action.computerId, { harness: action.harness })
   await announce(request.userId, request.channelId, action.messageId, 'working')
   await showTyping(answering ? { ...request, agentId: answering.id, agent: answering } : request, true)
   return { ok: true, claimToken,leaseExpiresAt: leaseExpiresAt.toISOString(), renewSeconds: RENEW_SECONDS, ...given }
@@ -518,7 +538,7 @@ export async function replyToRequest(
       })
     })
   } catch (err) {
-    if (!(err instanceof Prisma.PrismaClientKnownRequestError) || err.code !== 'P2002') throw err
+    if (!isUniqueConstraintError(err)) throw err
     // Answered already by another path (the server, before the choice changed). Close the row.
     await prisma.chatComputerRequest.updateMany({
       where: { messageId, userId, answeredAt: null },

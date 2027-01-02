@@ -66,8 +66,8 @@ export async function getModelSetupPrompt(reason: ModelSetupReason, locale: stri
 /**
  * Post the setup prompt into a chat channel as Astrid and broadcast it.
  *
- * `clientRequestId` is the handoff's reply key: the unique index turns a racing
- * second post into P2002, which is swallowed here exactly as a duplicate reply is.
+ * `clientRequestId` is the handoff's reply key: the unique index refuses a
+ * racing second post, which is swallowed here exactly as a duplicate reply is.
  */
 export async function postAstridModelSetupPrompt(args: {
   channelId: string

@@ -11,11 +11,9 @@
 
 import type { SecureFile } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { uploadFileToBlob } from '@/lib/secure-storage'
-import {
-  findSecureFileByClientRequestId,
-  isUniqueConstraintError,
-} from '@/lib/secure-file-idempotency'
+import { findSecureFileByClientRequestId } from '@/lib/secure-file-idempotency'
 
 export interface SecureUploadContext {
   taskId?: string | null

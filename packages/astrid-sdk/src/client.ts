@@ -322,7 +322,7 @@ export class AstridClient {
   }
 
   /** `POST /api/v1/chat/computer`: say this computer is on, and read the messages waiting for it. */
-  async chatCheckIn(computer: { computerId: string; name?: string }): Promise<ChatCheckIn> {
+  async chatCheckIn(computer: { computerId: string; name?: string; harness?: string }): Promise<ChatCheckIn> {
     return this.request<ChatCheckIn>('/api/v1/chat/computer', { method: 'POST', body: computer })
   }
 

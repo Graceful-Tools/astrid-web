@@ -925,9 +925,6 @@
     "releaseToRefresh": "Отпустите, чтобы обновить",
     "clearAll": "Очистить все"
   },
-  "filtered": {
-    "hide_sentence": "Скрыть строку фильтров"
-  },
   "search": {
     "placeholder": "Поиск задач и пользователей",
     "noResults": "Ничего не найдено",

@@ -925,9 +925,6 @@
     "releaseToRefresh": "離して更新",
     "clearAll": "すべてクリア"
   },
-  "filtered": {
-    "hide_sentence": "フィルターの行を非表示"
-  },
   "search": {
     "placeholder": "タスクとユーザーを検索",
     "noResults": "結果が見つかりません",

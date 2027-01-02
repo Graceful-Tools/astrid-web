@@ -9,6 +9,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { appPgPool, poolLog, POOL_MAX, POOL_WAIT_MS } from '@/lib/prisma-adapter'
 import { getPrisma8 } from '@/lib/prisma8'
 
+// The real client is the subject here; tests/setup.ts fakes it everywhere else.
+vi.unmock('@/lib/prisma8')
+
 afterEach(() => vi.unstubAllEnvs())
 
 describe('Prisma 8 without a database (ADEV-1720)', () => {

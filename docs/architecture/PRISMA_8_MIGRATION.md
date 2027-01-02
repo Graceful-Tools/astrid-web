@@ -37,9 +37,10 @@ Files that mention the client: 114 in `app/`, 175 in `lib/`, 62 in `services/`, 
 |---|---|---|
 | `prisma.task.findMany({ where, include })` | `db.orm.public.Task.where(…).include(…).all()` | Every call is rewritten |
 | `where: { id: undefined }` ignores the filter | Throws | Safer, but any code relying on it breaks. `.with(optionalFilters(…))` is for optional filters only, never for an access check |
-| `error.code === 'P2002'` | `SqlQueryError`, with `cause.code === '23505'` | A missed check turns a handled duplicate into a 500 |
+| `error.code === 'P2002'` | `SqlQueryError`, with `sqlState === '23505'` | A missed check turns a handled duplicate into a 500 |
+| `update`, `delete` and `findUniqueOrThrow` throw `P2025` | `updateFirst`, `deleteFirst` and `first` answer `null` | A `catch` for "not found" never runs. Check for `null` |
 | `@default(cuid())` gives ids that start with `c` | Gives cuid2 ids, which start with any letter | `CUID` in `lib/legacy-api-usage.ts` would stop hiding those ids in usage records |
-| `$transaction([a, b])` (14 places in `app`, `lib`, `services`) | No equivalent; use `db.transaction(async (tx) => …)` | One transaction cannot span both clients |
+| `$transaction([a, b])` (22 places left in `app`, `lib`, `services`) | No equivalent; use `prisma8Transaction(async tx => …)` | One transaction cannot span both clients |
 | `Prisma.TaskGetPayload`, `TaskWhereInput` | `ResultType`, `Shape`, `ShorthandWhereFilter` | Shared includes in `lib/task-query-utils.ts` feed many routes |
 | `$queryRaw`, `Prisma.sql` | `db.raw.sql` with declared result columns | |
 | `@next-auth/prisma-adapter` | None, so we write our own adapter | Needs `@prisma/client`; sign-in is high risk |
@@ -76,6 +77,95 @@ Decided (agent, 2027-01-01). Jon can override any of them.
   never rises.
 - Each step ships on its own and is reverted by reverting its pull request. No step before the last
   changes the database.
+
+## Shared pieces
+
+Use these in every query that moves (ADEV-1722). Each file explains itself; this is the map.
+
+| For | Use |
+|---|---|
+| "Already exists" and "not found", from either client | `isUniqueConstraintError` and `isNotFoundError` in `lib/prisma-errors.ts` |
+| Ids | Nothing: `lib/prisma8.ts` gives new rows the ids Prisma 7 writes |
+| A transaction | `prisma8Transaction` in `lib/prisma8-transaction.ts`: 5 seconds to start, 10 to finish. A helper that runs inside one takes a `Prisma8Transaction` |
+| A row lock (`SELECT … FOR UPDATE`) | `.where({ id }).forUpdate().first()` inside the transaction. It cannot be combined with `.include()` |
+| A task or list with its relations | `lib/prisma8-shapes.ts`, the twins of `lib/task-query-utils.ts` and `services/task-includes.ts`. For a user alone, `TASK_USER_COLUMNS` in `lib/user-select.ts` |
+| Faking the client in a unit test | `tests/helpers/fake-prisma8.ts`. `tests/setup.ts` applies it by default, so a test that still fakes only Prisma 7 fails with the query's name instead of reaching a database |
+| Running a moved query on the real test database | `connectBothClients()` in `tests/integration/postgres/support/db.ts` |
+| The count of files still on Prisma 7 | `tests/rules/prisma7-imports-ratchet-adev-1722.test.ts`. Lower its number when a file moves |
+
+**Rewriting `$transaction([...])`.** Each entry becomes an awaited statement, in the same order, on
+`tx`. A result taken by position (`const [, row] = …`) becomes the callback's return value. Where the
+code first collects `writes` and then runs them, collect functions instead
+(`writes.push(tx => tx.orm.public.…)`) and await each in a loop: a Prisma 7 write waits until the
+transaction runs it, but a Prisma 8 one starts as soon as it is called.
+
+**Types.** A list column such as `assigneeIds` is `string[] | null` in Prisma 8's types, though the
+database never holds `null` there. So a Prisma 8 row does not fit a parameter typed as a Prisma 7 row:
+move the function that takes it too, or give it a type of only the fields it reads.
+
+### Worked example
+
+Registering an Android push token, from `lib/fcm-tokens.ts`. Before:
+
+```ts
+const [, row] = await prisma.$transaction([
+  prisma.fcmDeviceToken.updateMany({
+    where: { token, userId: { not: userId }, isActive: true },
+    data: { isActive: false },
+  }),
+  prisma.fcmDeviceToken.upsert({
+    where: { userId_token: { userId, token } },
+    update: { ...saved, isActive: true },
+    create: { userId, token, ...saved },
+  }),
+])
+return row
+```
+
+After:
+
+```ts
+return prisma8Transaction(async tx => {
+  await tx.orm.public.FcmDeviceToken
+    .where({ token, isActive: true })
+    .where(device => device.userId.neq(userId))
+    .updateAndCount({ isActive: false })
+  return tx.orm.public.FcmDeviceToken.upsert({
+    conflictOn: ['userId', 'token'],
+    update: { ...saved, isActive: true },
+    create: { userId, token, ...saved },
+  })
+})
+```
+
+Its unit test fakes the client and checks what was asked
+(`tests/api/v1-users-me-fcm-tokens-adev-1509.test.ts`):
+
+```ts
+vi.mock('@/lib/prisma8', async () => (await import('@/tests/helpers/fake-prisma8')).fakePrisma8Module())
+
+prisma8.answer('FcmDeviceToken.updateAndCount', 1)
+prisma8.answer('FcmDeviceToken.upsert', { id: 'f1' })
+await POST(req('POST', { token }))
+expect(prisma8.calls('FcmDeviceToken.updateAndCount')).toEqual([{
+  where: [{ token, isActive: true }, { userId: { neq: 'u1' } }],
+  args: [{ isActive: false }],
+  inTransaction: true,
+}])
+```
+
+Its real-database test checks what happened, reading the rows back with Prisma 7
+(`tests/integration/postgres/prisma8-shared-pieces-adev-1722.test.ts`):
+
+```ts
+await registerFcmToken(first.id, { token, packageName: 'cc.astrid' })
+await registerFcmToken(second.id, { token })
+expect(await rowsFor(token)).toMatchObject([
+  { userId: first.id, isActive: false }, { userId: second.id, isActive: true },
+])
+```
+
+`lib/astrid-agent/post-chat-reply.ts` is the example for a handled duplicate and an included user.
 
 ## Steps
 

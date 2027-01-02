@@ -8,7 +8,10 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import * as glue from '@/packages/astrid-rules/web/astrid_rules_wasm.js'
-import { askFilteredLine, filteredLineWords, type FilteredLineAnswer } from '@/lib/filtered-line'
+import {
+  askFilteredLine, askFilteredLineHidden, filteredLineWords,
+  type FilteredLineAnswer, type FilteredView, type HiddenLineAnswer, type ViewFilters,
+} from '@/lib/filtered-line'
 import { setProjectViewCore } from '@/lib/project-view'
 
 const root = process.cwd()
@@ -41,6 +44,24 @@ describe('ADEV-1707 the "Filtered" line is astrid-core\'s (filtered-line.json)',
       expect(words, name).not.toBeNull()
       expect(JSON.stringify(words), name).not.toMatch(/\{\w+\}|undefined/)
     }
+  })
+})
+
+describe('ADEV-1753 when a hidden line comes back is astrid-core\'s (filteredLineHidden)', () => {
+  beforeAll(() => setProjectViewCore(glue.runJson))
+  afterAll(() => setProjectViewCore(null))
+
+  type HiddenRequest = { list: FilteredView; live?: ViewFilters; hidden: string[] }
+  const hiddenCases = cases.filter(c => c.request.kind === 'filteredLineHidden')
+
+  it('has cases that stay hidden and cases that return', () => {
+    const answers = hiddenCases.map(c => (c.answer.value as unknown as HiddenLineAnswer).hidden)
+    expect(new Set(answers)).toEqual(new Set([true, false]))
+  })
+
+  it.each(hiddenCases.map(c => [c.name, c] as const))('%s', (_name, c) => {
+    const { list, live, hidden } = c.request as unknown as HiddenRequest
+    expect(askFilteredLineHidden({ list, live: live ?? undefined }, hidden)).toEqual(c.answer.value)
   })
 })
 

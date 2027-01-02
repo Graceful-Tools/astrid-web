@@ -21,8 +21,8 @@
  * agent runs this feature exists to measure.
  */
 
-import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('task-cost-events')
@@ -112,11 +112,7 @@ export async function recordTaskCost(args: {
     // (taskId, externalId) is what enforces it; landing here means the reporter
     // already succeeded and is retrying, so return the event it created rather
     // than an error.
-    if (
-      externalId &&
-      err instanceof Prisma.PrismaClientKnownRequestError &&
-      err.code === 'P2002'
-    ) {
+    if (externalId && isUniqueConstraintError(err)) {
       const existing = await prisma.taskCostEvent.findFirst({
         where: { taskId, externalId },
       })

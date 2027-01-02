@@ -172,6 +172,8 @@
   "filtered_due_this_month": "이번 달 마감",
   "filtered_due_this_week": "이번 주 마감",
   "filtered_due_today": "오늘 마감",
+  "filtered_hide": "숨기기",
+  "filtered_hide_sentence": "필터 줄 숨기기",
   "filtered_label": "필터 적용됨:",
   "filtered_more": "{first} + {count}개 더",
   "filtered_priority_high": "높은 우선순위",

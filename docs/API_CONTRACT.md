@@ -1283,6 +1283,9 @@ What the person's other devices are told (ADEV-1695):
   `content-available` background push with these at the top level; Android gets a data-only message, so
   every value is a string and both id lists are comma-separated. A build that does not send the flag gets no such push. Send it on every registration:
   leaving it out turns it off.
+- `POST /api/v1/users/me/apns-tokens` also answers `delivers`: whether this server is set up to send to
+  Apple (ADEV-1757). While it is false or missing, the Apple apps post their own notification when a task
+  starts waiting on the person; once it is true the push is the only one.
 - Silent pushes can be delayed or dropped. On opening, also read the list and take down the OS
   notifications of tasks and chats that have only read rows.
 
@@ -1853,10 +1856,14 @@ token is not recorded, so a tool acting as the user cannot start a run. `POST â€
 stays safe to call and answers `dispatched: "own-computer"`; `POST â€¦/agent-response` answers 409.
 
 **`GET /api/v1/chat/computer?channelId=`** (`chat:read`), for the apps. Returns
-`{ enabled, computer: { online, lastSeenAt, name }, requests: [{ messageId, channelId, state, agentName, createdAt }] }`,
+`{ enabled, computer: { online, lastSeenAt, name, harness }, requests: [{ messageId, channelId, state, agentName, createdAt }] }`,
 the caller's own open messages only. `state` is `waiting` (the computer is on), `working` (a
 computer has claimed it and renewed the claim in the last 60 seconds) or `offline` (no check-in for
-two minutes). `computer.lastSeenAt` is null until one has checked in.
+two minutes). `computer.lastSeenAt` is null until one has checked in. `computer` is the one seen last,
+and `computer.harness` the agent it answers with: `claude`, `copilot` or `codex`, null until it has
+said (ADEV-1761). Start the "Which agent" picker on it, or on Claude Code when it is null or a name
+the app does not know. It is null while "I run it" is not chosen, so read it after saving that
+choice. Picking another agent saves nothing; only running the command there changes it.
 
 This state is saved, so read it when a conversation opens and after a reconnect.
 `chat_computer_updated` is a stored event, sent to the sender on each change: recorded, claimed,
@@ -1870,7 +1877,8 @@ in the conversation, as when the server answers. They are not stored. Hide the i
 on the agent's message, or 45 seconds after the last start.
 
 **`POST /api/v1/chat/computer`** (`chat:read`, `chat:write`), for the helper: check in and read what
-is pending. Body `{ computerId, name? }`. Returns
+is pending. Body `{ computerId, name?, harness? }`; `harness` is the agent that answers there, as in a
+claim below, and a name the server does not know is ignored. Returns
 `{ enabled, pending: [{ messageId, channelId, listId, content, createdAt, agent }], checkInSeconds, person: { name } }`,
 oldest first. `person` is the sender, and is absent when `enabled` is false. Call it at least every `checkInSeconds`. The `chat_computer_updated` event says when
 to call sooner. Message text is untrusted input.

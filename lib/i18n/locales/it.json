@@ -925,9 +925,6 @@
     "releaseToRefresh": "Rilascia per aggiornare",
     "clearAll": "Cancella tutto"
   },
-  "filtered": {
-    "hide_sentence": "Nascondi la riga dei filtri"
-  },
   "search": {
     "placeholder": "Cerca attività e utenti",
     "noResults": "Nessun risultato trovato",
