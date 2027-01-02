@@ -81,9 +81,10 @@ afterEach(() => setProjectViewCore(null))
 describe("ADEV-1560: My Tasks' Sort & Filters", () => {
   it("draws a list's rows, without Assignee", async () => {
     render(<MyTasks />)
-    await screen.findByTestId('sort-by-row')
+    // In core's own words, which load after the rest (ADEV-1741).
+    expect((await screen.findByTestId('includeAssigned-row')).textContent).toContain('Assigned to me by others')
     expect(screen.getAllByTestId(/-row$/).map(row => row.dataset.testid)).toEqual([
-      'sort-by-row', 'show-tasks-row', 'due-date-filter-row', 'priority-filter-row',
+      'sort-by-row', 'show-tasks-row', 'due-date-filter-row', 'includeAssigned-row', 'priority-filter-row',
       'assigned-by-filter-row', 'status-filter-row', 'repeating-filter-row', 'in-lists-row',
     ])
   })
@@ -109,6 +110,21 @@ describe("ADEV-1560: My Tasks' Sort & Filters", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear All' }))
     expect(shown().sort()).toEqual(['Buy milk', 'Water plants'])
     await waitFor(() => expect(stored).toMatchObject({ filterRepeating: 'all' }), { timeout: 2000 })
+  })
+
+  it('ADEV-1741: set to Today, what somebody else assigned shows once asked for, and Clear All keeps that choice', async () => {
+    stored = { filterDueDate: 'today' }
+    render(<MyTasks />)
+    await waitFor(() => expect(shown()).toEqual([]))
+    await screen.findByTestId('includeAssigned-row')
+    pick('includeAssigned-row', 'all')
+    expect(shown()).toEqual(['Water plants'])
+    await waitFor(() => expect(stored).toEqual({ filterDueDate: 'today', includeAssigned: 'all' }), { timeout: 2000 })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear All' }))
+    await waitFor(() => expect(stored).toMatchObject({ filterDueDate: 'all', includeAssigned: 'all' }), { timeout: 2000 })
+    // It is not a filter, so alone it leaves nothing to clear.
+    expect(screen.queryByRole('button', { name: 'Clear All' })).toBeNull()
   })
 })
 

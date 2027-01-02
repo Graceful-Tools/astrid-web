@@ -79,6 +79,8 @@ describe('My Tasks Preferences API', () => {
         filterHiddenStatuses: '',
         filterRepeating: 'all',
         filterInLists: 'dont_filter',
+        // Off until somebody picks it (ADEV-1741).
+        includeAssigned: 'none',
         // Legacy defaulted to 'priority'; v1 serves the shared MY_TASKS_DEFAULTS, which match iOS (AWTD-1324).
         sortBy: 'auto',
         manualSortOrder: [],

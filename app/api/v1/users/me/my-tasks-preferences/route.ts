@@ -14,6 +14,7 @@ import {
   MY_TASKS_COMPLETION_VALUES,
   MY_TASKS_DEFAULTS,
   MY_TASKS_DUE_DATE_VALUES,
+  MY_TASKS_INCLUDE_ASSIGNED_VALUES,
   RETIRED_MY_TASKS_DUE_DATE_VALUES,
   RETIRED_MY_TASKS_SORT_VALUES,
   normalizeMyTasksPreferences,
@@ -77,6 +78,9 @@ export const PATCH = withAuth(
       }
       if (data.sortBy && !VALID_SORT.includes(data.sortBy)) {
         return NextResponse.json({ error: 'Invalid sortBy value' }, { status: 400 })
+      }
+      if (data.includeAssigned !== undefined && !MY_TASKS_INCLUDE_ASSIGNED_VALUES.includes(data.includeAssigned)) {
+        return NextResponse.json({ error: 'Invalid includeAssigned value' }, { status: 400 })
       }
       const notText = MY_TASKS_TEXT_FILTERS.find(field => data[field] != null && typeof data[field] !== 'string')
       if (notText) {
