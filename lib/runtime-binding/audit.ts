@@ -15,6 +15,7 @@
  */
 
 import type { Prisma } from '@prisma/client'
+import { toJsonColumn } from '@/lib/prisma-values'
 import type { KnownRuntimeBindingAuditEventType } from '@/lib/runtime-binding/audit-retention'
 
 /**
@@ -59,7 +60,7 @@ export function sanitizeAuditDetails(value: unknown): unknown {
 }
 
 export async function recordRuntimeBindingAudit(client: AuditClient, event: RuntimeBindingAuditInput) {
-  const details = event.details ? (sanitizeAuditDetails(event.details) as Prisma.InputJsonValue) : undefined
+  const details = event.details ? toJsonColumn(sanitizeAuditDetails(event.details) as object) : undefined
   return client.runtimeBindingAuditEvent.create({
     data: {
       bindingId: event.bindingId,
@@ -70,7 +71,7 @@ export async function recordRuntimeBindingAudit(client: AuditClient, event: Runt
       boardIds: event.boardIds ?? [],
       repositoryRefs: event.repositoryRefs ?? [],
       reasonCode: event.reasonCode ?? null,
-      details,
+      ...(details !== undefined ? { details } : {}),
       correlationId: event.correlationId ?? null,
     },
   })

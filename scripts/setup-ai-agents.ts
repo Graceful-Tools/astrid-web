@@ -1,6 +1,7 @@
 #!/usr/bin/env npx tsx
 
 import { createScriptPrisma } from './lib/script-prisma'
+import { definedOnly } from '../lib/prisma-values'
 
 const prisma = createScriptPrisma()
 
@@ -99,7 +100,7 @@ async function createAIAgents() {
             isAIAgent: true,
             aiAgentType: agent.agentType,
             aiAgentConfig: JSON.stringify(agent.defaultConfig),
-            webhookUrl: agent.webhookUrl,
+            ...definedOnly({ webhookUrl: agent.webhookUrl }),
             mcpEnabled: true,
             isActive: true,
             emailVerified: new Date() // AI agents are pre-verified
@@ -115,7 +116,7 @@ async function createAIAgents() {
             isAIAgent: true,
             aiAgentType: agent.agentType,
             aiAgentConfig: JSON.stringify(agent.defaultConfig),
-            webhookUrl: agent.webhookUrl,
+            ...definedOnly({ webhookUrl: agent.webhookUrl }),
             mcpEnabled: true,
             isActive: true,
             emailVerified: new Date() // AI agents are pre-verified

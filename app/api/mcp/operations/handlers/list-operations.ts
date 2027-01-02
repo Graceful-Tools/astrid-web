@@ -3,6 +3,7 @@
  */
 
 import { prisma } from "@/lib/prisma"
+import { definedOnly } from '@/lib/prisma-values'
 import { DEFAULT_LIST_COLOR, isListColor } from '@/lib/brand/colors'
 import { getErrorMessage } from "@/lib/error-utils"
 import { hydrateListFavorites, hydrateSingleListFavorite, toggleFavorite } from "@/lib/favorites"
@@ -233,7 +234,7 @@ export async function createList(accessToken: string, listData: any, userId: str
         description: listData.description || '',
         color: listData.color || DEFAULT_LIST_COLOR,
         privacy: listData.privacy || 'PRIVATE',
-        imageUrl: listData.imageUrl,
+        ...definedOnly({ imageUrl: listData.imageUrl as string | null | undefined }),
         ownerId: mcpToken.userId,
         mcpAccessLevel: 'BOTH'
       },

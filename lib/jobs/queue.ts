@@ -19,6 +19,7 @@
  */
 
 import { Prisma } from '@prisma/client'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
 import { runAfterResponse } from '@/lib/background'
@@ -60,7 +61,7 @@ export async function enqueueJob<K extends JobKind>(
       data: [
         {
           kind,
-          payload: payload as unknown as Prisma.InputJsonValue,
+          payload: toJsonColumn(payload),
           dedupeKey: options.dedupeKey ?? null,
           ...(options.runAfter ? { runAfter: options.runAfter } : {}),
         },

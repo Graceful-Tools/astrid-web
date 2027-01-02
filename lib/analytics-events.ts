@@ -1,7 +1,7 @@
 import { BRAND } from '@/lib/brand/config'
 import { NextRequest } from 'next/server'
 import { prisma } from './prisma'
-import { Prisma } from '@prisma/client'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { createLogger } from '@/lib/logger'
 import { hasApiTokenCredential } from '@/lib/api-token-headers'
 import { APP_VERSION_HEADER } from '@/lib/app-version-header'
@@ -251,7 +251,7 @@ export async function trackAnalyticsEvent(
         eventType,
         platform: client.platform,
         appVersion: client.appVersion,
-        metadata: recorded as Prisma.InputJsonValue | undefined,
+        ...(recorded ? { metadata: toJsonColumn(recorded) } : {}),
       },
     })
   } catch (error) {

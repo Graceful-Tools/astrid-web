@@ -10,6 +10,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { definedOnly, toJsonColumn } from '@/lib/prisma-values'
 import type { GeneratedCode } from './types'
 import type { ImplementationDetails } from './workflow-comments'
 import type { ResolvedPreviewConfig } from './config/schema'
@@ -471,15 +472,15 @@ export async function createGitHubImplementation(
       pullRequestNumber: prInfo.number,
       repositoryId: repository,
       status: checksStatus === 'success' ? 'TESTING' : 'FAILED',
-      deploymentUrl: vercelDeployment?.url,
-      metadata: {
+      ...definedOnly({ deploymentUrl: vercelDeployment?.url }),
+      metadata: toJsonColumn({
         ...workflow.metadata as any,
         deploymentId: vercelDeployment?.id,
         deploymentState: vercelDeployment?.readyState,
         prCreatedAt: new Date().toISOString(),
         checksStatus,
         checksSummary
-      }
+      })
     }
   })
 

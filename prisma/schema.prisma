@@ -1,6 +1,9 @@
 generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+  provider        = "prisma-client-js"
+  binaryTargets   = ["native", "rhel-openssl-3.0.x"]
+  // A query key set to `undefined` throws instead of being ignored, so a
+  // missing id can never widen a filter to every row (ADEV-1721).
+  previewFeatures = ["strictUndefinedChecks"]
 }
 
 // Connection URLs live in prisma.config.ts (CLI) and lib/prisma.ts /

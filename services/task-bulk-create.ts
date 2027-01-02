@@ -30,6 +30,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { Prisma } from '@prisma/client'
+import { definedOnly } from '@/lib/prisma-values'
 import { prisma } from '@/lib/prisma'
 import { allocateSequenceRange, ensureProjectKey, formatIdentifier } from '@/lib/task-identifier'
 import { computeAutomaticReminders, type ReminderScheduleEntry } from '@/lib/reminder-scheduling'
@@ -141,7 +142,7 @@ export async function createTasksInBulk(args: {
 
       await tx.task.createMany({
         data: accepted.map(row => ({
-          ...row.data,
+          ...definedOnly(row.data),
           id: row.id,
           creatorId: actorId,
           identifier: identifiers.get(row.id)?.identifier ?? null,

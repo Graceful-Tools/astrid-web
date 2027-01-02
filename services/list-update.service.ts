@@ -15,6 +15,7 @@
  */
 
 import type { Prisma } from '@prisma/client'
+import { definedOnly } from '@/lib/prisma-values'
 import { isListColor } from '@/lib/brand/colors'
 import { agentRefusalBody, refuseDefaultAssignee } from '@/lib/custom-agents/personal-agent'
 import { isRealAssigneeId } from '@/lib/default-assignee'
@@ -245,7 +246,7 @@ export async function updateListWithSideEffects(args: {
     update: async client => {
       const saved = await client.taskList.update({
         where: { id: listId },
-        data: joinsProject ? { ...data, projectJoinedAt: new Date() } : data,
+        data: { ...definedOnly(data), ...(joinsProject ? { projectJoinedAt: new Date() } : {}) },
         include: V1_LIST_READ_INCLUDE,
       })
       detachedAgents = await detachDepartedAgents(client, { personIds: projectPeople, listIds: [listId], leftProject: projectPeople })

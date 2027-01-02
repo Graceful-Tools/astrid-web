@@ -35,19 +35,41 @@ describe('task reminders are not pushed to Android (ADEV-1554)', () => {
     sendFcm.mockResolvedValue({ ok: true })
   })
 
-  it('sends a task_reminder to web and Apple, not to Android', async () => {
+  it('sends a task_reminder to web, not to Android', async () => {
     await push({ action: 'task_reminder', url: '/?task=t1' })
     expect(sendWeb).toHaveBeenCalledTimes(1)
-    expect(sendApns).toHaveBeenCalledTimes(1)
     expect(sendFcm).not.toHaveBeenCalled()
   })
 
   it.each([
-    'waiting_on_you', 'comment', 'chat_mention', 'daily_digest', 'test', undefined,
-  ])('still sends %s to all three', async action => {
+    'waiting_on_you', 'task_assigned', 'comment', 'chat_mention', 'daily_digest', 'test', undefined,
+  ])('still sends %s to web and Android', async action => {
     await push(action ? { action, url: '/' } : undefined)
     expect(sendWeb).toHaveBeenCalledTimes(1)
-    expect(sendApns).toHaveBeenCalledTimes(1)
     expect(sendFcm).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Apple devices ring only when something waits on your answer (ADEV-1734)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    sendWeb.mockResolvedValue(undefined)
+    sendApns.mockResolvedValue({ ok: true })
+    sendFcm.mockResolvedValue({ ok: true })
+  })
+
+  it('sends waiting_on_you', async () => {
+    await push({ action: 'waiting_on_you', url: '/tasks/t1' })
+    expect(sendApns).toHaveBeenCalledExactlyOnceWith(
+      {}, expect.objectContaining({ token: 'apple' }), expect.objectContaining({ title: 'Title', body: 'Body' }),
+    )
+  })
+
+  it.each([
+    'task_reminder', 'task_assigned', 'comment', 'chat_mention', 'daily_digest', 'test', undefined,
+  ])('does not send %s', async action => {
+    await push(action ? { action, url: '/' } : undefined)
+    expect(sendWeb).toHaveBeenCalledTimes(1)
+    expect(sendApns).not.toHaveBeenCalled()
   })
 })

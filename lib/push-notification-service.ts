@@ -100,8 +100,8 @@ export class PushNotificationService {
         },
       })
 
-      // Apple (ADEV-798) and Android (ADEV-1509) devices get the same push; neither
-      // ever fails the web-push path.
+      // Apple (ADEV-798) and Android (ADEV-1509) devices each take the pushes they ring for;
+      // neither ever fails the web-push path.
       await Promise.all([
         this.deliverToApple(userId, payload).catch(err => log.error({ err }, 'APNs delivery failed')),
         this.deliverToAndroid(userId, payload).catch(err => log.error({ err }, 'FCM delivery failed')),
@@ -140,6 +140,9 @@ export class PushNotificationService {
   }
 
   private async deliverToApple(userId: string, payload: PushNotificationPayload): Promise<void> {
+    // An iPhone, iPad or Mac rings only when something waits on the person's answer (ADEV-1734, Jon).
+    // The rest is in the app's list, and the app rings due reminders itself.
+    if (payload.data?.action !== 'waiting_on_you') return
     await this.toAppleDevices({ userId }, (config, device) => sendApns(config, device, payload))
   }
 

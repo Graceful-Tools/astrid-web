@@ -13,6 +13,7 @@
  *   them to a person (a Decision), who saves them.
  */
 import { Prisma } from '@prisma/client'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { prisma } from '@/lib/prisma'
 import { createProjectFromList } from '@/lib/projects-service'
 import { canUserManageList, canUserManageProject, getUserRoleInProject, hasExplicitListRole, PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
@@ -226,7 +227,7 @@ export async function recordGoalMeasurement(
           : withMeasurement(g, text, by, at, taskId, { num, source: readingSource, externalId }),
     ),
   }
-  await prisma.project.update({ where: { id: projectId }, data: { goalsAndGuardrails: value as unknown as Prisma.InputJsonValue } })
+  await prisma.project.update({ where: { id: projectId }, data: { goalsAndGuardrails: toJsonColumn(value) } })
   return { ok: true, value: projectView(project, userId, value) }
 }
 
@@ -258,7 +259,7 @@ export async function recordGuardrailReading(
   if (!updated) return 0
   await prisma.project.update({
     where: { id: projectId },
-    data: { goalsAndGuardrails: { ...stored, guardrails } as unknown as Prisma.InputJsonValue },
+    data: { goalsAndGuardrails: toJsonColumn({ ...stored, guardrails }) },
   })
   return updated
 }
@@ -335,7 +336,7 @@ async function storeProjectGoals(project: LoadedProject, userId: string, body: u
     prisma.project.update({
       where: { id: projectId },
       // Nothing stated is SQL NULL, never a stored empty object.
-      data: { goalsAndGuardrails: hasGoalsOrGuardrails(value) ? (value as unknown as Prisma.InputJsonValue) : Prisma.DbNull },
+      data: { goalsAndGuardrails: hasGoalsOrGuardrails(value) ? toJsonColumn(value) : Prisma.DbNull },
     }),
     prisma.goalLink.deleteMany({ where: { projectId, goalId: { notIn: value.goals.map(g => g.id) } } }),
   ])
