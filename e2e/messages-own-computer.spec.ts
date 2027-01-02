@@ -19,6 +19,8 @@ let letGo: (() => Promise<unknown>) | null = null
 test.afterEach(async ({ request }) => {
   await letGo?.()
   letGo = null
+  // The picker starts on the agent this computer last named (ADEV-1761), so that is put back too.
+  await request.post(COMPUTER, { data: { computerId: 'e2e-computer', harness: 'claude' } })
   await request.put(MODES, { data: { agent: 'astrid', mode: 'api' } })
 })
 
@@ -30,7 +32,7 @@ for (const [layout, viewport] of [
   ['ipad', { width: 1024, height: 1366 }],
   ['phone', { width: 390, height: 844 }],
 ] as const) {
-  test(`Astrid's row offers the choice and its setup (${layout})`, async ({ page }, testInfo) => {
+  test(`Astrid's row offers the choice and its setup (${layout})`, async ({ page, request }, testInfo) => {
     await page.setViewportSize(viewport)
     await gotoWithRetry(page, '/settings/agents-connections')
     const runner = page.getByTestId('messages-runner')
@@ -70,7 +72,13 @@ for (const [layout, viewport] of [
     const create = runner.getByRole('button', { name: 'Create credentials for this workflow' })
     const [button, steps] = [await create.boundingBox(), await page.getByTestId('messages-computer-steps').boundingBox()]
     expect(button!.x + button!.width).toBeLessThanOrEqual(steps!.x + steps!.width + 0.5)
-  })
+
+    // ADEV-1761: the command was run with Codex, and settings opened again.
+    await postJson(request, COMPUTER, { computerId: 'e2e-computer', harness: 'codex' })
+    await page.reload()
+    await expect(runner.getByRole('radio', { name: 'Codex' })).toHaveAttribute('aria-checked', 'true')
+    await runner.scrollIntoViewIfNeeded()
+    await shot(page, testInfo, `settings-i-run-it-reopened-${layout}`)  })
 }
 
 test('a message waits for the computer and gets one answer', async ({ page, request }, testInfo) => {
