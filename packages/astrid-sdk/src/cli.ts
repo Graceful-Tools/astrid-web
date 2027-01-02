@@ -89,7 +89,7 @@ Commands:
   status   --agent <mailbox> [--list <listId>] [--include-unassigned]
            Print the queue and the agent's mode as JSON. Exit 1 if it cannot tell.
   chat     [--install | --status | --uninstall] [--harness claude|copilot|codex] [--model <name>]
-           [--folder <path> [--allow-commands]]
+           [--folder <path> [--allow-commands]] [--claude-token | --no-claude-token]
            Answer your Astrid Messages with the agent on this computer, when
            "I run it" is chosen for Messages. Asks for the key the first time.
            --install starts it now and at every sign-in (Mac, Windows); --status and
@@ -98,6 +98,8 @@ Commands:
            (opus for claude, auto for the others). --install keeps both. The agent gets Astrid's
            tools only. With claude, --folder lets it read and change files there, and
            --allow-commands lets it run commands, which can reach beyond the folder.
+           --install --claude-token asks for a token from "claude setup-token", which lasts a
+           year, and uses it instead of Claude Code's own login; --no-claude-token stops that.
 
 Options:
   --origin <url>   Server origin (default: ASTRID_API_URL, then production)
@@ -117,7 +119,7 @@ const VALUED = new Set([
 const BOOLEAN = new Set([
   '--include-unassigned', '--write-seen', '--require-polling', '--resume', '--fixall', '--policy', '--help', '-h', '--version', '-v',
   '--lines', '--no-write-seen', '--mark-seen', '--failed', '--dry-run', '--json',
-  '--install', '--status', '--uninstall', '--allow-commands',
+  '--install', '--status', '--uninstall', '--allow-commands', '--claude-token', '--no-claude-token',
 ])
 
 interface Parsed {
@@ -457,7 +459,10 @@ function clientFor(env: CliIO['env'], args: Parsed, io: CliIO): AstridClient {
 function chatArgs(args: Parsed): ChatCommandArgs {
   const actions = (['install', 'status', 'uninstall'] as const).filter(name => args.switches.has(`--${name}`))
   if (actions.length > 1) throw new UsageError('Use one of --install, --status and --uninstall')
+  const [ask, forget] = [args.switches.has('--claude-token'), args.switches.has('--no-claude-token')]
+  if (ask && forget) throw new UsageError('Use --claude-token or --no-claude-token, not both')
   return {
+    claudeToken: ask ? 'ask' : forget ? 'forget' : undefined,
     action: actions[0],
     folder: args.flags.get('--folder'),
     commands: args.switches.has('--allow-commands'),

@@ -522,3 +522,95 @@ describe('setting it up (ADEV-1285)', () => {
     expect(chatServicePlist({ args: ['--folder', '/a & <b>'], path: '/bin', log: '/l' })).toContain('<string>/a &amp; &lt;b&gt;</string>')
   })
 })
+
+describe('a Claude token that lasts a year (ADEV-1766)', () => {
+  const TOKEN = 'sk-ant-oat01-a-year-long-secret'
+  const file = () => join(home, ...LINUX_STATE, 'claude-token.json')
+  const failed = (result: string) => ({ ...said(result, 's1', { is_error: true }), code: 1 })
+
+  /** Runs the helper on one message, answering its hidden questions with `typed`. */
+  async function run(argv: string[], { typed, exit = said('Done.') }: { typed?: string; exit?: ClaudeExit } = {}) {
+    const astrid = fakeAstrid()
+    const claude = fakeClaude(exit)
+    const asked: Array<{ question: string; secret?: boolean }> = []
+    const ask = async (question: string, options?: { secret?: boolean }) => {
+      asked.push({ question, secret: options?.secret })
+      return typed ?? ''
+    }
+    astrid.server.say('m1', 'Hello')
+    const running = helper(astrid, claude, argv, typed === undefined ? {} : { ask })
+    await pass()
+    const code = await running.stop()
+    return { code, asked, lines: running.lines.join('\n'), claude: claude.runs[0], reply: astrid.server.replies[0]?.content }
+  }
+
+  it('is asked for only with --claude-token, hidden, and kept for this user only', async () => {
+    const usual = await run(['--install'], { typed: TOKEN })
+    expect(usual.asked).toEqual([])
+    expect(usual.claude.env).not.toHaveProperty('CLAUDE_CODE_OAUTH_TOKEN')
+    expect(existsSync(file())).toBe(false)
+
+    const given = await run(['--install', '--claude-token'], { typed: ` ${TOKEN}\n` })
+    expect(given.asked).toEqual([{ question: expect.stringContaining('claude setup-token'), secret: true }])
+    expect(given.claude.env.CLAUDE_CODE_OAUTH_TOKEN).toBe(TOKEN)
+    expect(given.claude.args.join(' ') + given.claude.input + given.lines).not.toContain(TOKEN)
+    expect(statSync(file()).mode & 0o077).toBe(0)
+  })
+
+  it('is kept across restarts and another --install, until --no-claude-token or --uninstall', async () => {
+    await run(['--install', '--claude-token'], { typed: TOKEN })
+    expect((await run([])).claude.env.CLAUDE_CODE_OAUTH_TOKEN).toBe(TOKEN)
+    expect((await run(['--install'])).claude.env.CLAUDE_CODE_OAUTH_TOKEN).toBe(TOKEN)
+    expect((await run(['--install', '--no-claude-token'])).claude.env).not.toHaveProperty('CLAUDE_CODE_OAUTH_TOKEN')
+    expect(existsSync(file())).toBe(false)
+
+    await run(['--install', '--claude-token'], { typed: TOKEN })
+    expect(await helper(fakeAstrid(), fakeClaude(), ['--uninstall']).exit).toBe(0)
+    expect(existsSync(file())).toBe(false)
+  })
+
+  it.each([
+    ['an empty answer', ['--install', '--claude-token'], ''],
+    ['two words', ['--install', '--claude-token'], `${TOKEN} extra`],
+    ['an API key', ['--install', '--claude-token'], 'sk-ant-api03-not-for-this-at-all'],
+    ['nobody to ask', ['--install', '--claude-token'], undefined],
+    ['no --install', ['--claude-token'], TOKEN],
+    ['another agent', ['--install', '--claude-token', '--harness', 'codex'], TOKEN],
+    ['both options', ['--install', '--claude-token', '--no-claude-token'], TOKEN],
+  ])('changes nothing with %s', async (_name, argv, typed) => {
+    const refused = await run(argv, { typed })
+    expect(refused.code).toBe(1)
+    expect(existsSync(file())).toBe(false)
+    expect(existsSync(join(home, ...LINUX_STATE, 'key.json'))).toBe(false)
+  })
+
+  it('says how to replace it when it has expired, and never logs or sends it', async () => {
+    const exit = failed(`Failed to authenticate. API Error: 401 OAuth token has expired (${TOKEN})`)
+    const { reply, lines } = await run(['--install', '--claude-token'], { typed: TOKEN, exit })
+    expect(reply).toContain('claude setup-token')
+    expect(reply).toContain('astrid-agent chat --install --claude-token')
+    expect(lines).toContain('signed-out')
+    expect(reply + lines).not.toContain(TOKEN)
+    // Also when an answer repeats it, as a command it was allowed to run could make it do.
+    expect((await run([], { exit: said(`It is ${TOKEN}`) })).reply).toBe('It is [Claude token]')
+  })
+
+  it.each([
+    'Failed to authenticate. API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"OAuth token has expired."}}',
+    'Login expired · Please run /login',
+    'API Error: 401 Invalid bearer token',
+  ])("asks for a new sign-in when Claude Code's own login has expired: %s", async text => {
+    expect((await run([], { exit: failed(text) })).reply).toBe(problemReply('signed-out'))
+  })
+
+  it('is named by --status, and is not in the sign-in setup', async () => {
+    const io = { platform: 'darwin' as const, exec: () => ({ code: 0, stdout: 'state = running' }) }
+    const setUp = helper(fakeAstrid(), fakeClaude(), ['--install', '--claude-token'], { ...io, ask: async () => TOKEN })
+    expect(await setUp.exit).toBe(0)
+    const status = helper(fakeAstrid(), fakeClaude(), ['--status'], io)
+    expect(await status.exit).toBe(0)
+    expect(status.lines.join()).toContain('the token saved with --claude-token')
+    expect(status.lines.join() + setUp.lines.join()).not.toContain(TOKEN)
+    expect(readFileSync(join(home, 'Library', 'LaunchAgents', 'cc.astrid.chat.plist'), 'utf8')).not.toContain(TOKEN)
+  })
+})
