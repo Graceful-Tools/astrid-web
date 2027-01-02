@@ -101,7 +101,7 @@ export { getTaskForUser, userCanAccessTask, type TaskAccessResult, type TaskWith
  *   app/api/tasks/[id]                        ✅
  *   app/api/v1/tasks/[id]                     ✅
  *   app/api/mcp/operations/…/task-operations  ❌ hard-deleted, no tombstone
- *   mcp/handlers/tasks.ts                     ❌ hard-deleted, no tombstone
+ *   mcp/handlers/tasks.ts                     ❌ hard-deleted, no tombstone (file deleted, ADEV-1737)
  *
  * That is not a cosmetic divergence. lib/deletion-log.ts exists so that
  * `updatedSince` is safe to act on; without a tombstone, a task deleted over
@@ -261,7 +261,7 @@ export type CreateTaskResult =
  *   legacy app/api/tasks              identifier, comment, reminders, manual sort, SSE, agent, cache
  *   v1     app/api/v1/tasks           identifier, comment, SSE, agent, cache — no reminders, no manual sort
  *   MCP    operations/task-operations task_created SSE only
- *   MCP    mcp/handlers/tasks.ts      nothing at all, not even idempotency
+ *   MCP    mcp/handlers/tasks.ts      nothing at all, not even idempotency (file deleted, ADEV-1737)
  *
  * Two of those gaps are broken guarantees rather than cosmetic drift, in the
  * same way the missing DELETE tombstone was. A task an agent creates in a
@@ -714,7 +714,7 @@ export type UpdateTaskResult =
  *   v1     app/api/v1/tasks/[id]               ✅ (brought level by fb94f2ee)
  *   agent  app/api/v1/agent/tasks/[id]         ✅ (brought level by fb94f2ee)
  *   MCP    operations/task-operations          ❌ raw update
- *   MCP    mcp/handlers/tasks.ts               ❌ raw update
+ *   MCP    mcp/handlers/tasks.ts               ❌ raw update (file deleted, ADEV-1737)
  *
  * What that cost, for anything completed over MCP: no `completedAt` /
  * `completedSource` stamp; `statusRole` left set on a done task, which violates

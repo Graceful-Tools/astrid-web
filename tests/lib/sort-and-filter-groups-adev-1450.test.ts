@@ -51,6 +51,7 @@ const CASES: [string, SortAndFilterInput][] = [
   ['a project with nothing saved', input('project', { sortBy: 'list' })],
   ['a project showing one board state', input('project', { filterHiddenStatuses: 'waiting,__inbox__,ready,doing,__done__' })],
   ['My Tasks with nothing saved', { ...input('myTasks'), customStates: null }],
+  ['My Tasks showing what others recently assigned', { ...input('myTasks', { includeAssigned: 'recent' }), customStates: null }],
   ['My Tasks with filters saved', { ...input('myTasks', { filterInLists: 'list:ios', filterHiddenStatuses: 'waiting', filterRepeating: 'daily' }), customStates: null }],
 ]
 
@@ -67,7 +68,14 @@ describe('Sort & Filters is core\'s (ADEV-1450)', () => {
 
   it('ADEV-1560: My Tasks offers a list\'s rows but Assignee, which is what My Tasks is', () => {
     const fields = (surface: SortAndFilterInput['surface']) => coreGroups(input(surface))?.map(group => group.field)
-    expect(fields('myTasks')).toEqual(fields('list')?.filter(field => field !== 'filterAssignee'))
+    expect(fields('myTasks')?.filter(field => field !== 'includeAssigned')).toEqual(fields('list')?.filter(field => field !== 'filterAssignee'))
+  })
+
+  it('ADEV-1741: only My Tasks offers "Assigned to me by others", under the date filter', () => {
+    const fields = (surface: SortAndFilterInput['surface']) => coreGroups(input(surface))!.map(group => group.field)
+    const mine = fields('myTasks')
+    expect(mine[mine.indexOf('filterDueDate') + 1]).toBe('includeAssigned')
+    expect([...fields('list'), ...fields('project')]).not.toContain('includeAssigned')
   })
 
   it('a person picked, whom core does not name, leaves the row\'s choices alone', () => {

@@ -3,12 +3,13 @@ import path from 'node:path'
 import { test as base, expect, type APIRequestContext } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
 import { funnel } from './utils/surface-fixtures'
-import { clearTasks, freshList, row, seedTask } from './utils/v1-seed'
+import { addMember, clearTasks, freshList, OWNER_EMAIL, row, seat, seedTask } from './utils/v1-seed'
 
 const PREFERENCES = '/api/v1/users/me/my-tasks-preferences'
 const NO_FILTER = {
   filterPriority: [], filterDueDate: 'all', filterCompletion: 'default', sortBy: 'auto',
   filterAssignedBy: 'all', filterHiddenStatuses: '', filterRepeating: 'all', filterInLists: 'dont_filter',
+  includeAssigned: 'none',
 }
 
 // The view belongs to the account, so each device signs in as its own and none narrows another's.
@@ -42,7 +43,7 @@ test("My Tasks offers a list's filters, narrows by one, and is still narrowed af
 
   await funnel(page).click()
   const sheet = page.getByTestId('settings-modal-card')
-  const ids = ['sort-by', 'show-tasks', 'due-date-filter', 'priority-filter', 'assigned-by-filter', 'status-filter', 'repeating-filter', 'in-lists']
+  const ids = ['sort-by', 'show-tasks', 'due-date-filter', 'includeAssigned', 'priority-filter', 'assigned-by-filter', 'status-filter', 'repeating-filter', 'in-lists']
   for (const id of ids) {
     const line = sheet.getByTestId(`${id}-row`)
     await line.scrollIntoViewIfNeeded()
@@ -69,4 +70,43 @@ test("My Tasks offers a list's filters, narrows by one, and is still narrowed af
   await expect(sheet).toHaveCount(0)
   expect(await iconColour()).toBe(colourWithNone)
   await shot('my-tasks-filtered')
+})
+
+test('ADEV-1741: set to Today, My Tasks still shows an undated task somebody just gave you', async ({ page, request, browser }, testInfo) => {
+  const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), animations: 'disabled' })
+  const { user } = (await (await request.get('/api/auth/session')).json()) as { user: { id: string } }
+  const list = await freshList(request, 'Home')
+  const other = await seat(browser, 'user.json')
+  await addMember(request, list.id, OWNER_EMAIL)
+  // Both made here by the reader, so only who assigned them tells the two apart.
+  const own = await seedTask(request, [list.id], `Buy milk ${Date.now()}`, { assigneeId: user.id })
+  const given = await seedTask(request, [list.id], `Sign the lease ${Date.now()}`, { assigneeId: null })
+  const handOver = await other.request.put(`/api/v1/tasks/${given.id}`, { data: { assigneeId: user.id } })
+  expect(handOver.ok(), await handOver.text()).toBeTruthy()
+  expect((await handOver.json()).task.assignedBy?.id).not.toBe(user.id)
+  expect((await handOver.json()).task.assignedBy).toBeTruthy()
+  await other.close()
+
+  await save(request, { filterDueDate: 'today' })
+  await gotoWithRetry(page, '/')
+  await expect(funnel(page)).toBeVisible()
+  await expect(row(page, given.title)).toHaveCount(0)
+
+  await funnel(page).click()
+  const line = page.getByTestId('settings-modal-card').getByTestId('includeAssigned-row')
+  await line.getByRole('combobox').click()
+  await shot('include-assigned-choices')
+  const saved = page.waitForResponse(response => response.url().includes('my-tasks-preferences') && response.request().method() === 'PATCH')
+  await page.getByRole('option', { name: 'Always show recent', exact: true }).click()
+  expect((await saved).ok()).toBe(true)
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await shot('include-assigned-sheet')
+  await page.keyboard.press('Escape')
+
+  await expect(row(page, given.title)).toBeVisible()
+  await expect(row(page, own.title)).toHaveCount(0)
+  await page.reload()
+  await expect(row(page, given.title)).toBeVisible()
+  await expect(row(page, own.title)).toHaveCount(0)
+  await shot('include-assigned-today')
 })

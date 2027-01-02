@@ -10,11 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Import tasks from a file.** Settings > Import tasks takes a CSV or a Linear export, shows what would be created, and imports it when you confirm. Importing the same file again adds nothing twice (ADEV-1733).
 
+### Fixed
+- **An imported due date with no time could show a day early.** It now becomes an all-day task, over the API too (ADEV-1733).
+
 ### Changed
 - **Apple push is only for questions.** A branded iPhone, iPad or Mac app that registers for push now rings only when something is waiting on the person's answer. Comments, assignments, chat mentions, digests and due reminders no longer go to Apple devices. Browsers and Android are unchanged (ADEV-1734).
 
-### Fixed
-- **An imported due date with no time could show a day early.** It now becomes an all-day task, over the API too (ADEV-1733).
+### Removed
+- **The older MCP server that connected straight to the database** (`mcp/mcp-server-v2.ts`) and its test client. Nothing started it, and a client could not list its tools. If you wrote your own launcher for it, use `mcp/astrid-mcp-launch.js` or the hosted `/mcp` address instead (docs/setup/MCP_OAUTH_SETUP.md). Access tokens and `/api/mcp/operations` are unchanged (ADEV-1737).
 
 ### Security
 - **A comment could be posted under another person's name over the MCP operations API.** `add_comment` on `/api/mcp/operations` saved the comment as whoever the request named in `aiAgentId`. It now follows the `/api/v1` rule: only an agent can be named, and an access token can name only the agent it is bound to. A token bound to an agent now always signs as that agent there (ADEV-1651).

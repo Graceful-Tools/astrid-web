@@ -22,6 +22,7 @@ import { buildTask, buildTaskList } from '../fixtures/domain'
 vi.mock('@/hooks/useMyTasksPreferences', () => ({
   useMyTasksPreferences: () => ({
     filters: { priority: [], assignee: [], dueDate: 'all', completion: 'all', sortBy: 'auto', manualSortOrder: [] },
+    view: { includeAssigned: 'none' },
     setters: {},
     hasActiveFilters: false,
     clearAllFilters: vi.fn(),

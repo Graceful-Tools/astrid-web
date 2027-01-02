@@ -3,7 +3,6 @@
  * Who may see whose is asked of real Postgres in
  * tests/integration/postgres/project-addresses-adev-1598.test.ts.
  */
-import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const db = vi.hoisted(() => ({
@@ -113,14 +112,4 @@ describe('hiding them', () => {
       comments: [{ id: 'c', authorId: null, content: 'Ann added this to another list' }],
     })
   })
-})
-
-/** vitest cannot load these (ESM imports beside require()), so their source is read instead. */
-it.each([
-  ['mcp/handlers/tasks.ts', 3], ['mcp/handlers/lists.ts', 2], ['mcp/handlers/comments.ts', 2],
-])('the stdio MCP server hides them in every answer with people in %s', (file, answers) => {
-  const sent = readFileSync(file, 'utf8').split('JSON.stringify(').slice(1)
-  const withPeople = sent.filter(answer => /\b(assignee|creator|author|lists)\b/.test(answer.split('module.exports')[0].split('\nasync function')[0]))
-  expect(withPeople.filter(answer => answer.startsWith('await hideProjectAddresses('))).toHaveLength(answers)
-  expect(withPeople).toHaveLength(answers)
 })

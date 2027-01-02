@@ -146,8 +146,8 @@ describe('abandoned composer uploads (Task ded31696)', () => {
 })
 
 describe('MCP link attachments (Task AWTD-803, AWTD-857)', () => {
-  // The `Attachment` model has exactly two writers, both MCP
-  // (mcp/handlers/tasks.ts, app/api/mcp/operations/handlers/task-operations.ts),
+  // The `Attachment` model has one writer, the MCP operations API
+  // (app/api/mcp/operations/handlers/task-operations.ts; a second was deleted in ADEV-1737),
   // and until AWTD-803 no reader in the product: collectTaskAttachments walked
   // secureFiles only. The routes load the relation and ship it to the client
   // (`include: { attachments: true }`), where it was dropped on the floor — so

@@ -238,6 +238,11 @@ its board ask core for Assigned By, Repeating and List Membership in one place
 (`lib/list-view-filters.ts`, ADEV-1565), and My Tasks asks it for those three and Board State
 (`lib/my-tasks-filters.ts`); the rest are live filters matched on web.
 
+My Tasks alone has "Assigned to me by others" (`includeAssigned`, ADEV-1741, core D81 point 10), under
+the date filter. It adds what others gave you past that filter and nothing else, so it is not in
+`lib/view-filters.ts`: the "Filtered" line ignores it and Clear keeps it. A list and a project hold
+other people's tasks too, so core does not offer it there.
+
 The other system lists (Today, Not in a List and so on) offer fewer values in the same popover and share the options and the row (`filter-options.tsx`), not this component.
 
 ### The "Filtered" line (`components/list-settings/FilteredLine.tsx`, ADEV-1707)
