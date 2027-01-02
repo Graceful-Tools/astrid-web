@@ -9,6 +9,7 @@ import type { CustomRepeatingPattern } from '@/types/repeating'
 import { OfflineSyncManager, isOfflineMode } from '@/lib/offline-sync'
 import { OfflineTaskOperations, OfflineListOperations } from '@/lib/offline-db'
 import { safeResponseJson, hasRequiredFields } from '@/lib/safe-parse'
+import { withEdit } from '@/lib/task-giver'
 import { unwrapTask } from '@/lib/v1-response'
 
 interface UserSession {
@@ -377,8 +378,7 @@ export const useTaskOperations = ({
         }
 
         // Apply updates optimistically
-        const updatedTask: Task = {
-          ...task,
+        const updatedTask: Task = withEdit(task, {
           ...(updates.title !== undefined && { title: updates.title }),
           ...(updates.description !== undefined && { description: updates.description }),
           ...(updates.priority !== undefined && { priority: updates.priority as 0 | 1 | 2 | 3 }),
@@ -387,7 +387,7 @@ export const useTaskOperations = ({
           ...(updates.assigneeId !== undefined && { assigneeId: updates.assigneeId }),
           lists: updatedLists, // ✅ FIX: Update lists array with proper relationships
           updatedAt: new Date()
-        }
+        })
 
         // Save to IndexedDB
         await OfflineTaskOperations.saveTask(updatedTask)

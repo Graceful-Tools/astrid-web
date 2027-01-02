@@ -199,7 +199,8 @@ export interface Task {
   creatorId: string
   /**
    * Who gave the task its current assignee, and when (ADEV-393): the server's TaskEvent trail.
-   * On `GET /api/v1/tasks/:id`, the PUT response and task events; null when the trail does not say.
+   * On `GET /api/v1/tasks/:id`, the PUT response, task events and `?include=assignedBy`. Null when the
+   * trail does not say; absent when nobody asked (hooks/task-manager/fill-assigners.ts).
    */
   assignedBy?: TaskAssignedBy | null
   assignedAt?: Date | string | null

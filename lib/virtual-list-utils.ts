@@ -1,33 +1,13 @@
 import { Task, TaskList } from "@/types/task"
 import { applyDateFilter, coreDueDateWindow } from "@/lib/date-filter-utils"
 import { isInMyTasksScope, matchesAssigneeFilter, NOT_ME } from "@/lib/my-tasks-scope"
-import { createLogger } from '@/lib/logger'
-
-const log = createLogger('virtual-list-utils')
-
+import { taskGiverId } from "@/lib/task-giver"
 
 export function applyVirtualListFilter(
   tasks: Task[],
   list: TaskList,
   currentUserId: string
 ): Task[] {
-  // Debug logging disabled to reduce console noise
-  // log.info({
-  //   listId: list.id,
-  //   listName: list.name,
-  //   isVirtual: list.isVirtual,
-  //   virtualListType: list.virtualListType,
-  //   tasksCount: tasks.length,
-  //   listFilters: {
-  //     filterDueDate: list.filterDueDate,
-  //     filterAssignee: list.filterAssignee,
-  //     filterCompletion: list.filterCompletion,
-  //     filterAssignedBy: list.filterAssignedBy,
-  //     filterPriority: list.filterPriority,
-  //     filterInLists: list.filterInLists
-  //   }
-  // }, '🔍 applyVirtualListFilter called:')
-
   if (!list.isVirtual) {
     // For regular lists, filter by list membership
     return tasks.filter(task =>
@@ -82,14 +62,14 @@ export function applyVirtualListFilter(
     case "assigned":
       // Base filtering for "assigned" - but let filter settings override
       filtered = tasks.filter(task => {
-        // Only apply creator filter if not explicitly set in filter settings
+        // Only apply the "assigned by me" filter if not explicitly set in filter settings
         if (!list.filterAssignedBy || list.filterAssignedBy === "all") {
-          if (task.creatorId !== currentUserId) return false
+          if (taskGiverId(task) !== currentUserId) return false
         }
 
         // Only apply assignee filter if not explicitly set in filter settings
         if (!list.filterAssignee || list.filterAssignee === "all") {
-          return task.assigneeId !== currentUserId && task.assigneeId !== null
+          return Boolean(task.assigneeId) && task.assigneeId !== currentUserId
         }
 
         return true // Let other filters handle the logic
@@ -152,16 +132,17 @@ export function applyVirtualListFilter(
     })
   }
 
-  // Apply filterAssignedBy filter
+  // Apply filterAssignedBy filter: who gave the task, not who made it (ADEV-1747)
   if (list.filterAssignedBy && list.filterAssignedBy !== "all") {
     filtered = filtered.filter(task => {
+      const giverId = taskGiverId(task)
       if (list.filterAssignedBy === "current_user") {
-        return task.creatorId === currentUserId
+        return giverId === currentUserId
       } else if (list.filterAssignedBy === "not_current_user") {
-        return task.creatorId !== currentUserId
+        return giverId !== currentUserId
       } else {
         // Specific user ID
-        return task.creatorId === list.filterAssignedBy
+        return giverId === list.filterAssignedBy
       }
     })
   }
@@ -205,14 +186,6 @@ export function applyVirtualListFilter(
       return true
     })
   }
-
-  // Debug logging disabled to reduce console noise
-  // log.info({
-  //   listId: list.id,
-  //   originalCount: tasks.length,
-  //   filteredCount: filtered.length,
-  //   filteredTaskTitles: filtered.map(t => ({ id: t.id, title: t.title, when: t.when }))
-  // }, '🔍 applyVirtualListFilter result:')
 
   return filtered
 }

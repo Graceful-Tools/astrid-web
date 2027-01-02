@@ -54,7 +54,7 @@ export { canEditListSettings } from "@/lib/list-permissions"
 
 
 /**
- * Get fixed list task count (for built-in lists like "my-tasks", "today", etc.)
+ * Get the task count of a built-in list that is not a saved filter: "my-tasks"
  */
 export function getFixedListTaskCount(
   tasks: Task[],
@@ -70,7 +70,6 @@ export function getFixedListTaskCount(
   const completionFilter = options?.completionFilter ?? 'default'
   const window = options?.recentlyCompletedWindow ?? null
   const now = new Date()
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
 
   switch (listType) {
     case "my-tasks":
@@ -83,24 +82,7 @@ export function getFixedListTaskCount(
         isInMyTasksScope(task, userId) &&
         shouldShowCompletedByFilter(task, completionFilter, window, now)
       ).length
-    case "today":
-      return tasks.filter(task => {
-        if (!task.dueDateTime || task.completed) return false
-        const taskDate = new Date(task.dueDateTime)
-        return (
-          taskDate.getFullYear() === today.getFullYear() &&
-          taskDate.getMonth() === today.getMonth() &&
-          taskDate.getDate() === today.getDate()
-        )
-      }).length
-    case "not-in-list":
-      return tasks.filter(task =>
-        !task.completed && (!task.lists || task.lists.length === 0)
-      ).length
-    case "assigned":
-      return tasks.filter(task =>
-        !task.completed && task.creatorId === userId && task.assigneeId !== userId && task.assigneeId !== null
-      ).length
+    // Today, Not in a List and I've Assigned are saved filters: getSavedFilterTaskCount counts them.
     default:
       return 0
   }
