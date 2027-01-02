@@ -32,6 +32,7 @@ function fakeAstrid() {
   const server = {
     pending: [] as Array<{ messageId: string; channelId: string; listId: string | null; content: string }>,
     calls: [] as string[],
+    checkIns: [] as object[],
     replies: [] as Array<{ messageId: string; content: string }>,
     enabled: true,
     person: undefined as undefined | { name: string | null },
@@ -59,6 +60,7 @@ function fakeAstrid() {
     }
     if (path === '/api/v1/chat/computer') {
       server.calls.push('check-in')
+      server.checkIns.push(body)
       return json(200, { enabled: server.enabled, checkInSeconds: 45, pending: server.pending, person: server.person })
     }
     const messageId = path.split('/').pop()!
@@ -140,6 +142,17 @@ describe('answering (ADEV-1285)', () => {
     const resumed = claude.runs.map(({ args }) => (args.includes('--resume') ? args[args.indexOf('--resume') + 1] : null))
     expect(resumed).toEqual([null, 's1', null])
     expect(astrid.server.replies.map(reply => reply.messageId)).toEqual(['m1', 'm2', 'm3'])
+  })
+
+  it('says which agent answers here when it checks in, before any message (ADEV-1761)', async () => {
+    const astrid = fakeAstrid()
+    const running = helper(astrid, fakeClaude())
+    await pass()
+    await running.stop()
+    // The first only tries the key, while setting up may still stop. The next is the helper, running.
+    const [triesKey, onceRunning]= astrid.server.checkIns
+    expect(triesKey).not.toHaveProperty('harness')
+    expect(onceRunning).toMatchObject({ computerId: expect.any(String), harness: 'claude' })
   })
 
   it('starts at once on a live event, and on the timer without one', async () => {
