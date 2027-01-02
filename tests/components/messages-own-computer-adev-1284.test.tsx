@@ -177,6 +177,59 @@ describe("the choice on Astrid's row", () => {
     })
   })
 
+  describe('the line that says the computer has not changed yet (ADEV-1767)', () => {
+    const agent = (name: string) => screen.findByRole('radio', { name })
+    const line = () => screen.queryByText(/^Your computer still answers with/)
+
+    beforeEach(() => {
+      modes = { astrid: 'polling' }
+      computer.harness = 'codex'
+    })
+
+    it('names the agent it still answers with, until Test finds the one that was picked', async () => {
+      renderRow()
+      expect(await agent('Codex')).toBeChecked()
+      expect(line()).toBeNull()
+
+      fireEvent.click(await agent('GitHub Copilot'))
+      expect(line()).toHaveTextContent('Your computer still answers with Codex. To change that, run the command below on it.')
+      expect(line()).toHaveAttribute('role', 'status')
+
+      // The command was run on that computer.
+      computer = { ...computer, online: true, harness: 'copilot' }
+      fireEvent.click(screen.getByRole('button', { name: 'Test' }))
+      await waitFor(() => expect(line()).toBeNull())
+      expect(await agent('GitHub Copilot')).toBeChecked()
+    })
+
+    it('goes when the person picks the agent it answers with again', async () => {
+      renderRow()
+      fireEvent.click(await agent('GitHub Copilot'))
+      expect(line()).not.toBeNull()
+      fireEvent.click(await agent('Codex'))
+      expect(line()).toBeNull()
+    })
+
+    it.each([
+      ['not known', null],
+      ['one this page does not know', 'someone'],
+    ])("is not shown while the computer's agent is %s", async (_name, harness) => {
+      computer.harness = harness
+      renderRow()
+      fireEvent.click(await agent('Codex'))
+      expect(await agent('Codex')).toBeChecked()
+      expect(line()).toBeNull()
+    })
+
+    it('is not shown once Astrid runs it', async () => {
+      renderRow()
+      fireEvent.click(await agent('GitHub Copilot'))
+      fireEvent.click(await agent('Astrid runs it'))
+      expect(await screen.findByText('model picker')).toBeInTheDocument()
+      expect(line()).toBeNull()
+    })
+  })
+
   it('puts the choice back when saving fails', async () => {
     api.apiPut.mockRejectedValue(new Error('offline'))
     renderRow()

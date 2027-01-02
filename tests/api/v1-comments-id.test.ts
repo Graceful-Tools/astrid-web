@@ -1,16 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    comment: {
-      findUnique: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-    },
-  },
-}))
-
 vi.mock('@/lib/api-auth-middleware', () => {
   class UnauthorizedError extends Error {
     constructor(msg = 'Unauthorized') { super(msg); this.name = 'UnauthorizedError' }
@@ -41,10 +31,9 @@ vi.mock('@/lib/analytics-events', () => ({
 }))
 
 import { GET, PUT, DELETE } from '@/app/api/v1/comments/[id]/route'
-import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { prisma8 } from '../helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
 
 const authedUser = {
@@ -68,17 +57,18 @@ const params = Promise.resolve({ id: 'comment-1' })
 describe('GET /api/v1/comments/:id', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    prisma8.reset()
     mockAuth.mockResolvedValue(authedUser as any)
   })
 
   it('returns 404 when comment does not exist', async () => {
-    mockPrisma.comment.findUnique.mockResolvedValue(null as any)
+    prisma8.answer('Comment.first', null)
     const res = await GET(makeReq('GET'), { params } as any)
     expect(res.status).toBe(404)
   })
 
   it('returns 403 when caller is not on the parent task', async () => {
-    mockPrisma.comment.findUnique.mockResolvedValue({
+    prisma8.answer('Comment.first', {
       id: 'comment-1',
       authorId: 'someone-else',
       task: {
@@ -87,14 +77,14 @@ describe('GET /api/v1/comments/:id', () => {
         assigneeId: null,
         lists: [{ id: 'list-1', ownerId: 'another-user', listMembers: [] }],
       },
-    } as any)
+    })
 
     const res = await GET(makeReq('GET'), { params } as any)
     expect(res.status).toBe(403)
   })
 
   it('returns the comment without exposing the parent task', async () => {
-    mockPrisma.comment.findUnique.mockResolvedValue({
+    prisma8.answer('Comment.first', {
       id: 'comment-1',
       content: 'hello',
       authorId: 'user-123',
@@ -106,7 +96,7 @@ describe('GET /api/v1/comments/:id', () => {
         assigneeId: null,
         lists: [],
       },
-    } as any)
+    })
 
     const res = await GET(makeReq('GET'), { params } as any)
     expect(res.status).toBe(200)
@@ -121,6 +111,7 @@ describe('GET /api/v1/comments/:id', () => {
 describe('PUT /api/v1/comments/:id', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    prisma8.reset()
     mockAuth.mockResolvedValue(authedUser as any)
   })
 
@@ -149,51 +140,52 @@ describe('PUT /api/v1/comments/:id', () => {
     )
 
     expect(res.status).toBe(400)
-    expect(mockPrisma.comment.findUnique).not.toHaveBeenCalled()
+    expect(prisma8.calls('Comment.first')).toEqual([])
   })
 
   it('returns 404 when comment is not found', async () => {
-    mockPrisma.comment.findUnique.mockResolvedValue(null as any)
+    prisma8.answer('Comment.first', null)
     const res = await PUT(makeReq('PUT', { content: 'updated' }), { params } as any)
     expect(res.status).toBe(404)
   })
 
   it('returns 403 when caller is not the author', async () => {
-    mockPrisma.comment.findUnique.mockResolvedValue({ authorId: 'someone-else' } as any)
+    prisma8.answer('Comment.first', { authorId: 'someone-else', task: { id: 'task-1', lists: [] } })
     const res = await PUT(makeReq('PUT', { content: 'updated' }), { params } as any)
     expect(res.status).toBe(403)
   })
 
   it('updates and returns the comment when caller is the author', async () => {
-    mockPrisma.comment.findUnique.mockResolvedValue({
+    prisma8.answer('Comment.first', {
       authorId: 'user-123',
       task: { id: 'task-1', title: 'T', creatorId: 'user-123', assigneeId: null, lists: [] },
-    } as any)
-    mockPrisma.comment.update.mockResolvedValue({
+    })
+    prisma8.answer('Comment.updateFirst', {
       id: 'comment-1',
       content: 'updated',
       author: { id: 'user-123', name: 'Jon', email: 'jon@example.com', image: null },
       secureFiles: [],
-    } as any)
+    })
 
     const res = await PUT(makeReq('PUT', { content: 'updated' }), { params } as any)
     expect(res.status).toBe(200)
     const json = await res.json()
     expect(json.comment.content).toBe('updated')
-    expect(mockPrisma.comment.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'comment-1' }, data: expect.objectContaining({ content: 'updated' }) })
-    )
+    expect(prisma8.calls('Comment.updateFirst')).toMatchObject([
+      { where: [{ id: 'comment-1' }], args: [{ content: 'updated' }] },
+    ])
   })
 })
 
 describe('DELETE /api/v1/comments/:id', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    prisma8.reset()
     mockAuth.mockResolvedValue(authedUser as any)
   })
 
   it('returns 403 when caller has no permission path', async () => {
-    mockPrisma.comment.findUnique.mockResolvedValue({
+    prisma8.answer('Comment.first', {
       id: 'comment-1',
       authorId: 'someone-else',
       task: {
@@ -204,14 +196,14 @@ describe('DELETE /api/v1/comments/:id', () => {
         lists: [{ id: 'list-1', ownerId: 'owner', listMembers: [] }],
       },
       author: { id: 'someone-else' },
-    } as any)
+    })
 
     const res = await DELETE(makeReq('DELETE'), { params } as any)
     expect(res.status).toBe(403)
   })
 
   it('deletes when caller is the comment author', async () => {
-    mockPrisma.comment.findUnique.mockResolvedValue({
+    prisma8.answer('Comment.first', {
       id: 'comment-1',
       authorId: 'user-123',
       task: {
@@ -222,16 +214,16 @@ describe('DELETE /api/v1/comments/:id', () => {
         lists: [],
       },
       author: { id: 'user-123' },
-    } as any)
-    mockPrisma.comment.delete.mockResolvedValue({} as any)
+    })
+    prisma8.answer('Comment.deleteFirst', { id: 'comment-1' })
 
     const res = await DELETE(makeReq('DELETE'), { params } as any)
     expect(res.status).toBe(200)
-    expect(mockPrisma.comment.delete).toHaveBeenCalledWith({ where: { id: 'comment-1' } })
+    expect(prisma8.calls('Comment.deleteFirst')).toMatchObject([{ where: [{ id: 'comment-1' }] }])
   })
 
   it('deletes when caller is a list admin', async () => {
-    mockPrisma.comment.findUnique.mockResolvedValue({
+    prisma8.answer('Comment.first', {
       id: 'comment-1',
       authorId: 'someone-else',
       task: {
@@ -246,8 +238,8 @@ describe('DELETE /api/v1/comments/:id', () => {
         }],
       },
       author: { id: 'someone-else' },
-    } as any)
-    mockPrisma.comment.delete.mockResolvedValue({} as any)
+    })
+    prisma8.answer('Comment.deleteFirst', { id: 'comment-1' })
 
     const res = await DELETE(makeReq('DELETE'), { params } as any)
     expect(res.status).toBe(200)
