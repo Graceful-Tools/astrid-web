@@ -13,7 +13,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Bell, Calendar, Clock, Play, RefreshCw, TestTube } from 'lucide-react'
-import { PushNotificationSettings } from '@/components/push-notification-settings'
+import { ReminderSettingsComponent } from '@/components/reminder-settings'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('[locale].debug-reminders-enhanced.page.tsx')
@@ -184,7 +184,7 @@ export default function EnhancedReminderDebugPage() {
       </div>
 
       {/* Push Notification Setup */}
-      <PushNotificationSettings />
+      <ReminderSettingsComponent />
 
       {/* Test Task Creation */}
       <Card>
