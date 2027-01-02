@@ -10,6 +10,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 vi.mock('@/lib/ai/assignable-agents', () => ({ findNotConnectedAgentAssignees: vi.fn(async () => []) }))
 import { NextRequest } from 'next/server'
 import { broadcastToUsers } from '@/lib/sse-utils'
+import { prisma8 } from '../helpers/fake-prisma8'
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
@@ -95,10 +96,6 @@ vi.mock('@/lib/prisma', () => ({
     taskList: {
       findUnique: vi.fn(),
       findMany: vi.fn(),
-    },
-    comment: {
-      create: vi.fn(),
-      count: vi.fn().mockResolvedValue(0),
     },
     user: {
       findUnique: vi.fn().mockResolvedValue({ name: 'Test User', email: 'test@test.com' }),
@@ -438,20 +435,16 @@ describe('SSE Event Delivery — PATCH /api/v1/agent/tasks/:id', () => {
 describe('SSE Event Delivery — POST /api/v1/agent/tasks/:id/comments', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    prisma8.reset()
+    prisma8.answer('Comment.aggregate', { comments: 0 }) // how many the agent wrote in the last minute
+    prisma8.answer('User.first', { id: 'agent-1', name: 'AI Agent', email: 'agent@test.com', isAIAgent: true })
+    prisma8.answer('Task.first', {
+      ...mockTask,
+      lists: [{ id: 'list-1', name: 'Work', listMembers: [{ userId: 'member-1' }] }],
+    })
   })
 
   it('should broadcast with AgentComment format', async () => {
-    const { prisma } = await import('@/lib/prisma')
-
-    vi.mocked(prisma.task.findFirst).mockResolvedValue({
-      ...mockTask,
-      lists: [{
-        id: 'list-1',
-        name: 'Work',
-        listMembers: [{ user: { id: 'member-1' } }],
-      }],
-    } as any)
-
     const mockComment = {
       id: 'comment-new',
       content: 'Agent update',
@@ -461,7 +454,7 @@ describe('SSE Event Delivery — POST /api/v1/agent/tasks/:id/comments', () => {
       createdAt: now,
     }
 
-    vi.mocked(prisma.comment.create).mockResolvedValue(mockComment as any)
+    prisma8.answer('Comment.create', mockComment)
 
     const { POST } = await import('@/app/api/v1/agent/tasks/[id]/comments/route')
     const req = new NextRequest('http://localhost/api/v1/agent/tasks/task-1/comments', {
@@ -508,17 +501,6 @@ describe('SSE Event Delivery — POST /api/v1/agent/tasks/:id/comments', () => {
    * asserted below: `author` is the narrow safe select, never the full row.
    */
   it('sends the unified comment payload, with a narrow author and the flattened SDK fields', async () => {
-    const { prisma } = await import('@/lib/prisma')
-
-    vi.mocked(prisma.task.findFirst).mockResolvedValue({
-      ...mockTask,
-      lists: [{
-        id: 'list-1',
-        name: 'Work',
-        listMembers: [{ user: { id: 'member-1' } }],
-      }],
-    } as any)
-
     const mockComment = {
       id: 'comment-2',
       content: 'Test',
@@ -528,7 +510,7 @@ describe('SSE Event Delivery — POST /api/v1/agent/tasks/:id/comments', () => {
       createdAt: now,
     }
 
-    vi.mocked(prisma.comment.create).mockResolvedValue(mockComment as any)
+    prisma8.answer('Comment.create', mockComment)
 
     const { POST } = await import('@/app/api/v1/agent/tasks/[id]/comments/route')
     const req = new NextRequest('http://localhost/api/v1/agent/tasks/task-1/comments', {
@@ -538,20 +520,19 @@ describe('SSE Event Delivery — POST /api/v1/agent/tasks/:id/comments', () => {
 
     await POST(req, { params: Promise.resolve({ id: 'task-1' }) })
 
-    if (vi.mocked(broadcastToUsers).mock.calls.length > 0) {
-      const commentData = (vi.mocked(broadcastToUsers).mock.calls[0][1] as any).data.comment
-      // The flattened fields SDK consumers read are still present.
-      expect(commentData.authorName).toBeDefined()
-      expect(commentData.isAgent).toBeDefined()
-      // And so are the fields the web client needs to render without a re-fetch.
-      expect(commentData).toHaveProperty('type')
-      expect(commentData).toHaveProperty('parentCommentId')
-      // `author` is the narrow select, never the whole user row: no password
-      // hash, no tokens, no internal columns leaking to every list member.
-      expect(Object.keys(commentData.author ?? {}).sort()).toEqual(
-        ['email', 'id', 'isAIAgent', 'name'],
-      )
-    }
+    expect(broadcastToUsers).toHaveBeenCalled()
+    const commentData = (vi.mocked(broadcastToUsers).mock.calls[0][1] as any).data.comment
+    // The flattened fields SDK consumers read are still present.
+    expect(commentData.authorName).toBeDefined()
+    expect(commentData.isAgent).toBeDefined()
+    // And so are the fields the web client needs to render without a re-fetch.
+    expect(commentData).toHaveProperty('type')
+    expect(commentData).toHaveProperty('parentCommentId')
+    // `author` is the narrow select, never the whole user row: no password
+    // hash, no tokens, no internal columns leaking to every list member.
+    expect(Object.keys(commentData.author ?? {}).sort()).toEqual(
+      ['email', 'id', 'isAIAgent', 'name'],
+    )
   })
 })
 

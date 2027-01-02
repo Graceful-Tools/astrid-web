@@ -18,12 +18,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    comment: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
-  },
-}))
-
 vi.mock('@/lib/api-auth-middleware', () => {
   class UnauthorizedError extends Error {
     constructor(msg = 'Unauthorized') { super(msg); this.name = 'UnauthorizedError' }
@@ -56,10 +50,9 @@ vi.mock('@/lib/analytics-events', () => ({
 }))
 
 import { PUT } from '@/app/api/v1/comments/[id]/route'
-import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { prisma8 } from '../helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
 
 const EDITOR = 'user-123'
@@ -104,8 +97,9 @@ const existingComment = {
 beforeEach(() => {
   vi.clearAllMocks()
   mockAuth.mockResolvedValue(auth as never)
-  mockPrisma.comment.findUnique.mockResolvedValue(existingComment as never)
-  mockPrisma.comment.update.mockResolvedValue({
+  prisma8.reset()
+  prisma8.answer('Comment.first', existingComment)
+  prisma8.answer('Comment.updateFirst', {
     id: 'comment-1',
     content: 'edited text',
     type: 'user',
@@ -113,7 +107,7 @@ beforeEach(() => {
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-02'),
     author: { id: EDITOR, name: 'Jon', email: 'jon@example.com', image: null },
-  } as never)
+  })
 })
 
 describe('PUT /api/v1/comments/:id broadcasts the edit (task 130508e3)', () => {
@@ -165,9 +159,7 @@ describe('PUT /api/v1/comments/:id broadcasts the edit (task 130508e3)', () => {
   })
 
   it('does not broadcast when the caller is not the author', async () => {
-    mockPrisma.comment.findUnique.mockResolvedValue(
-      { ...existingComment, authorId: 'someone-else' } as never
-    )
+    prisma8.answer('Comment.first', { ...existingComment, authorId: 'someone-else' })
 
     const res = await PUT(req({ content: 'edited text' }), { params } as never)
 
@@ -181,15 +173,12 @@ describe('PUT /api/v1/comments/:id content handling (task 130508e3)', () => {
     const res = await PUT(req({ content: '   ' }), { params } as never)
 
     expect(res.status).toBe(400)
-    expect(mockPrisma.comment.update).not.toHaveBeenCalled()
+    expect(prisma8.calls('Comment.updateFirst')).toEqual([])
   })
 
   it('trims stored content', async () => {
     await PUT(req({ content: '  edited text  ' }), { params } as never)
 
-    const data = (mockPrisma.comment.update.mock.calls[0][0] as never as {
-      data: { content: string }
-    }).data
-    expect(data.content).toBe('edited text')
+    expect(prisma8.calls('Comment.updateFirst')).toMatchObject([{ args: [{ content: 'edited text' }] }])
   })
 })

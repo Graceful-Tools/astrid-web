@@ -88,6 +88,7 @@
   "chat_computer_server_note": "Antwortet in Sekunden. Nutzt deinen API-Schlüssel.",
   "chat_computer_step_run": "Erstelle Zugangsdaten, führe dann auf diesem Computer den Befehl aus und füge sie ein, wenn er danach fragt.",
   "chat_computer_step_test": "Prüfe, ob dein Computer verbunden ist.",
+  "chat_computer_still_answers": "Dein Computer antwortet noch mit {agent}. Um das zu ändern, führe dort den Befehl unten aus.",
   "chat_computer_waiting": "Warten auf deinen Computer…",
   "chat_computer_which_agent": "Welcher Agent",
   "chat_hide_messages": "Nachrichten ausblenden",

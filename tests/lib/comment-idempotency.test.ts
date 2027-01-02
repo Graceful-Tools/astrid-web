@@ -7,25 +7,17 @@
  * else's comment.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-
-vi.mock('@/lib/prisma', () => ({
-  prisma: { comment: { findUnique: vi.fn() } },
-}))
+import { describe, it, expect, beforeEach } from 'vitest'
 
 import {
   parseClientRequestId,
   findCommentByClientRequestId,
   isDuplicateClientRequestId,
 } from '@/lib/comment-idempotency'
-import { prisma } from '@/lib/prisma'
 import { Prisma } from '@prisma/client'
+import { prisma8 } from '../helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
-
-beforeEach(() => {
-  vi.clearAllMocks()
-})
+beforeEach(() => prisma8.reset())
 
 describe('parseClientRequestId (task e0613ae5)', () => {
   it('accepts a plausible id and trims it', () => {
@@ -65,19 +57,17 @@ describe('findCommentByClientRequestId (task e0613ae5)', () => {
     clientRequestId: 'abcdefgh',
     taskId: 'task-1',
     authorId: 'user-1',
-    include: { author: true },
   }
 
   it('returns the existing comment on a genuine retry', async () => {
-    mockPrisma.comment.findUnique.mockResolvedValue(
-      { id: 'c1', taskId: 'task-1', authorId: 'user-1' } as never
-    )
+    prisma8.answer('Comment.first', { id: 'c1', taskId: 'task-1', authorId: 'user-1' })
 
     expect(await findCommentByClientRequestId(args)).toMatchObject({ id: 'c1' })
+    expect(prisma8.calls('Comment.first')[0].where).toEqual([{ clientRequestId: 'abcdefgh' }])
   })
 
   it('returns null when nothing matches the id', async () => {
-    mockPrisma.comment.findUnique.mockResolvedValue(null as never)
+    prisma8.answer('Comment.first', null)
 
     expect(await findCommentByClientRequestId(args)).toBeNull()
   })
@@ -85,17 +75,13 @@ describe('findCommentByClientRequestId (task e0613ae5)', () => {
   it('refuses a row belonging to a DIFFERENT author', async () => {
     // clientRequestId is globally unique, so without this check a replayed or
     // guessed id would return another user's comment.
-    mockPrisma.comment.findUnique.mockResolvedValue(
-      { id: 'c1', taskId: 'task-1', authorId: 'someone-else' } as never
-    )
+    prisma8.answer('Comment.first', { id: 'c1', taskId: 'task-1', authorId: 'someone-else' })
 
     expect(await findCommentByClientRequestId(args)).toBeNull()
   })
 
   it('refuses a row on a different task', async () => {
-    mockPrisma.comment.findUnique.mockResolvedValue(
-      { id: 'c1', taskId: 'other-task', authorId: 'user-1' } as never
-    )
+    prisma8.answer('Comment.first', { id: 'c1', taskId: 'other-task', authorId: 'user-1' })
 
     expect(await findCommentByClientRequestId(args)).toBeNull()
   })

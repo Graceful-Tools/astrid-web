@@ -20,7 +20,7 @@ import { apiGet, apiPut } from '@/lib/api'
 import { AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
 import { BRAND } from '@/lib/brand/config'
 import { useTranslations } from '@/lib/i18n/client'
-import { CHAT_HARNESSES, DEFAULT_CHAT_HARNESS, type ChatHarnessName } from '@/packages/astrid-sdk/src/chat-harness'
+import { CHAT_HARNESSES, DEFAULT_CHAT_HARNESS, isChatHarness, type ChatHarnessName } from '@/packages/astrid-sdk/src/chat-harness'
 import type { ChatComputerStatus } from '@/types/chat'
 
 // 1.6 can answer with Codex too; a plain @1 could run an older copy already on the computer.
@@ -39,8 +39,23 @@ export function MessagesRunner({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [byService, setByService] = useState(false)
-  // Not saved: the command carries it, and that computer remembers it.
-  const [agent, setAgent] = useState<ChatHarnessName>(DEFAULT_CHAT_HARNESS)
+  // Not saved: the command carries it, and that computer says which one it answers with (ADEV-1761).
+  const [picked, setPicked] = useState<ChatHarnessName | null>(null)
+  /** Undefined until the first read settles, so the picker never starts on the wrong agent and then jumps. */
+  const [computer, setComputer] = useState<ChatComputerStatus['computer'] | null>()
+  const ownComputer = mode === 'polling'
+
+  const readComputer = useCallback(async () => {
+    const response = await apiGet('/api/v1/chat/computer')
+    const status: ChatComputerStatus = await response.json()
+    setComputer(status.computer ?? null)
+  }, [])
+
+  useEffect(() => {
+    // The server names a computer only once "I run it" is saved.
+    if (!ownComputer || saving) return
+    readComputer().catch(() => setComputer(known => known ?? null))
+  }, [ownComputer, saving, readComputer])
 
   useEffect(() => {
     apiGet('/api/v1/users/me/agent-modes')
@@ -78,7 +93,9 @@ export function MessagesRunner({ children }: { children: ReactNode }) {
     }
   }
 
-  const ownComputer = mode === 'polling'
+  const answering = computer?.harness && isChatHarness(computer.harness) ? computer.harness : null
+  const agent = picked ?? answering ?? DEFAULT_CHAT_HARNESS
+  const reading = ownComputer && computer === undefined
   return (
     <div className="space-y-3" data-testid="messages-runner">
       <div className="space-y-2">
@@ -89,7 +106,7 @@ export function MessagesRunner({ children }: { children: ReactNode }) {
           disabled={saving}
           onSelect={choose}
         />
-        {ownComputer && (
+        {ownComputer && !reading && (
           <>
             <p className="text-sm theme-text-primary" aria-hidden="true">{t('chat.computer.whichAgent')}</p>
             <ChoiceControl
@@ -97,15 +114,26 @@ export function MessagesRunner({ children }: { children: ReactNode }) {
               options={CHAT_HARNESSES}
               optionLabel={option => AGENTS[option].program}
               value={agent}
-              onSelect={setAgent}
+              onSelect={setPicked}
             />
+            {/* Picking changes only the command, until it is run on that computer (ADEV-1767). */}
+            {answering && answering !== agent && (
+              <p role="status" className="text-xs theme-text-primary">
+                {t('chat.computer.stillAnswers', { agent: AGENTS[answering].program })}
+              </p>
+            )}
           </>
         )}
-        <p className="text-xs theme-text-muted">
-          {ownComputer ? t('chat.computer.agentNote', { agent: AGENTS[agent].plan }) : t('chat.computer.serverNote')}
-        </p>
+        {reading ? (
+          <Loader2 className="h-4 w-4 animate-spin theme-text-muted" aria-hidden="true" />
+        ) : (
+          <p className="text-xs theme-text-muted">
+            {ownComputer ? t('chat.computer.agentNote', { agent: AGENTS[agent].plan }) : t('chat.computer.serverNote')}
+          </p>
+        )}
       </div>
-      {ownComputer ? <OwnComputerSetup agent={agent} /> : children}
+      {!ownComputer && children}
+      {ownComputer && !reading && <OwnComputerSetup agent={agent} computer={computer ?? null} onTest={readComputer} />}
     </div>
   )
 }
@@ -116,26 +144,22 @@ function TextWithCode({ text }: { text: string }) {
     i % 2 ? <code key={i} className="whitespace-nowrap font-mono">{part}</code> : part)
 }
 
-function OwnComputerSetup({ agent }: { agent: ChatHarnessName }) {
+interface OwnComputerSetupProps {
+  agent: ChatHarnessName
+  computer: ChatComputerStatus['computer'] | null
+  /** Reads `computer` again. */
+  onTest: () => Promise<void>
+}
+
+function OwnComputerSetup({ agent, computer, onTest }: OwnComputerSetupProps) {
   const { t } = useTranslations()
-  const [computer, setComputer] = useState<ChatComputerStatus['computer'] | null>(null)
   const [testing, setTesting] = useState(false)
   const [tested, setTested] = useState(false)
-
-  const read = useCallback(async () => {
-    const response = await apiGet('/api/v1/chat/computer')
-    const status: ChatComputerStatus = await response.json()
-    setComputer(status.computer ?? null)
-  }, [])
-
-  useEffect(() => {
-    read().catch(() => {})
-  }, [read])
 
   const test = async () => {
     setTesting(true)
     try {
-      await read()
+      await onTest()
       setTested(true)
     } catch {
       toast.error(t('settingsPages.aiAgents.hub.loadFailed'))

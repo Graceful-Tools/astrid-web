@@ -16,6 +16,7 @@
 import { describe, it, expect } from 'vitest'
 import { readdirSync, statSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { PRISMA8_CREATES, prisma8Write } from '../helpers/prisma8-writes'
 
 const ROOT = process.cwd()
 const SCANNED = ['app', 'lib', 'mcp']
@@ -25,8 +26,12 @@ const ALLOWED: Record<string, string> = {
   'lib/task-update-handler.ts': 'state-change system comments written inside updateTaskWithSideEffects',
 }
 
-const RAW_COMMENT_CREATE =
+const PRISMA7_CREATE =
   /\b(?:prisma|tx|client|this\.prisma)\.comment\.(?:create|createMany)\(|\bcomments\s*:\s*\{\s*create\b/
+const PRISMA8_CREATE = prisma8Write(['Comment'], PRISMA8_CREATES)
+const PRISMA8_NESTED_CREATE = /\bcomments\s*:\s*\(?\w+\)?\s*=>\s*\w+\.create/
+const createsComment = (source: string) =>
+  [PRISMA7_CREATE, PRISMA8_CREATE, PRISMA8_NESTED_CREATE].some(pattern => pattern.test(source))
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
   let entries: string[]
@@ -46,17 +51,31 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 
 describe('comment writes go through the comment service', () => {
   it('recognises a raw create — the scan is not vacuously green', () => {
-    expect(RAW_COMMENT_CREATE.test(`await prisma.comment.create({ data })`)).toBe(true)
-    expect(RAW_COMMENT_CREATE.test(`await tx.comment.createMany({ data: rows })`)).toBe(true)
-    expect(RAW_COMMENT_CREATE.test(`prisma.task.update({ data: { comments: { create: { content } } } })`)).toBe(true)
-    expect(RAW_COMMENT_CREATE.test(`await prisma.comment.findMany({ where })`)).toBe(false)
+    for (const planted of [
+      `await prisma.comment.create({ data })`,
+      `await tx.comment.createMany({ data: rows })`,
+      `prisma.task.update({ data: { comments: { create: { content } } } })`,
+      `await db.orm.public.Comment.create({ content })`,
+      `await tx.orm.public.Comment\n  .select('id')\n  .createAll(rows)`,
+      `await commentWithAuthor(db.orm.public)\n      .create({ content })`,
+      `await db.orm.public.Task.where({ id }).updateFirst({ comments: comments => comments.create([{ content }]) })`,
+    ]) {
+      expect(createsComment(planted), planted).toBe(true)
+    }
+    for (const innocent of [
+      `await prisma.comment.findMany({ where })`,
+      `await db.orm.public.Comment.where({ taskId }).all()`,
+      `const comment = await commentWithAuthor(db.orm.public).where({ id }).first()\n  await db.orm.public.TaskEvent.create({ taskId })`,
+    ]) {
+      expect(createsComment(innocent), innocent).toBe(false)
+    }
   })
 
   it('has no raw comment create outside services/', () => {
     const offenders = SCANNED.flatMap(dir => sourceFiles(join(ROOT, dir)))
       .map(file => relative(ROOT, file))
       .filter(file => !(file in ALLOWED))
-      .filter(file => RAW_COMMENT_CREATE.test(readFileSync(join(ROOT, file), 'utf8')))
+      .filter(file => createsComment(readFileSync(join(ROOT, file), 'utf8')))
 
     expect(
       offenders,
@@ -68,7 +87,7 @@ describe('comment writes go through the comment service', () => {
 
   it('keeps every allow-list entry honest', () => {
     for (const file of Object.keys(ALLOWED)) {
-      expect(RAW_COMMENT_CREATE.test(readFileSync(join(ROOT, file), 'utf8')), file).toBe(true)
+      expect(createsComment(readFileSync(join(ROOT, file), 'utf8')), file).toBe(true)
     }
   })
 })

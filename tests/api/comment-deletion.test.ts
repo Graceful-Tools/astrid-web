@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server'
 import { DELETE } from '@/app/api/v1/comments/[id]/route'
 import { authenticateAPI, UnauthorizedError } from '@/lib/api-auth-middleware'
 import { mockPrisma } from '../setup'
+import { prisma8 } from '../helpers/fake-prisma8'
 
 // Mock NextRequest for DELETE requests
 const createMockDeleteRequest = () => {
@@ -99,6 +100,7 @@ describe('Comment Deletion API', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks()
+    prisma8.reset()
 
     // Mock authenticated session by default
     mockAuth.mockResolvedValue({
@@ -124,8 +126,8 @@ describe('Comment Deletion API', () => {
   describe('DELETE /api/v1/comments/[id]', () => {
     it('should successfully delete comment when user is the author', async () => {
       // Setup
-      mockPrisma.comment.findUnique.mockResolvedValue(mockComment)
-      mockPrisma.comment.delete.mockResolvedValue(mockComment)
+      prisma8.answer('Comment.first',mockComment)
+      prisma8.answer('Comment.deleteFirst',mockComment)
 
       const request = createMockDeleteRequest()
       const params = Promise.resolve({ id: 'test-comment-id' })
@@ -137,21 +139,17 @@ describe('Comment Deletion API', () => {
       // Verify
       expect(response.status).toBe(200)
       expect(result.success).toBe(true)
-      // v1 selects narrower author/list fields than the legacy route's `include`;
-      // what matters is that the comment is looked up by its id with its task.
-      expect(mockPrisma.comment.findUnique).toHaveBeenCalledWith(expect.objectContaining({
-        where: { id: 'test-comment-id' },
-        include: expect.objectContaining({ task: expect.anything() }),
-      }))
-      expect(mockPrisma.comment.delete).toHaveBeenCalledWith({
-        where: { id: 'test-comment-id' }
-      })
+      // What matters is that the comment is looked up by its id with its task.
+      expect(prisma8.calls('Comment.first')).toMatchObject([
+        { where: [{ id: 'test-comment-id' }], include: { task: expect.anything() } },
+      ])
+      expect(prisma8.calls('Comment.deleteFirst')).toMatchObject([{ where: [{ id: 'test-comment-id' }] }])
     })
 
     it('should successfully delete reply when user is the author', async () => {
       // Setup
-      mockPrisma.comment.findUnique.mockResolvedValue(mockReply)
-      mockPrisma.comment.delete.mockResolvedValue(mockReply)
+      prisma8.answer('Comment.first',mockReply)
+      prisma8.answer('Comment.deleteFirst',mockReply)
 
       const request = createMockDeleteRequest()
       const params = Promise.resolve({ id: 'test-reply-id' })
@@ -163,9 +161,7 @@ describe('Comment Deletion API', () => {
       // Verify
       expect(response.status).toBe(200)
       expect(result.success).toBe(true)
-      expect(mockPrisma.comment.delete).toHaveBeenCalledWith({
-        where: { id: 'test-reply-id' }
-      })
+      expect(prisma8.calls('Comment.deleteFirst')).toMatchObject([{ where: [{ id: 'test-reply-id' }] }])
     })
 
     it('should allow list owner to delete any comment on their list', async () => {
@@ -181,8 +177,8 @@ describe('Comment Deletion API', () => {
         }
       }
 
-      mockPrisma.comment.findUnique.mockResolvedValue(otherUserComment)
-      mockPrisma.comment.delete.mockResolvedValue(otherUserComment)
+      prisma8.answer('Comment.first',otherUserComment)
+      prisma8.answer('Comment.deleteFirst',otherUserComment)
 
       const request = createMockDeleteRequest()
       const params = Promise.resolve({ id: 'test-comment-id' })
@@ -217,8 +213,8 @@ describe('Comment Deletion API', () => {
         }
       }
 
-      mockPrisma.comment.findUnique.mockResolvedValue(otherUserComment)
-      mockPrisma.comment.delete.mockResolvedValue(otherUserComment)
+      prisma8.answer('Comment.first',otherUserComment)
+      prisma8.answer('Comment.deleteFirst',otherUserComment)
 
       const request = createMockDeleteRequest()
       const params = Promise.resolve({ id: 'test-comment-id' })
@@ -250,7 +246,7 @@ describe('Comment Deletion API', () => {
 
     it('should return 404 when comment does not exist', async () => {
       // Setup
-      mockPrisma.comment.findUnique.mockResolvedValue(null)
+      prisma8.answer('Comment.first',null)
 
       const request = createMockDeleteRequest()
       const params = Promise.resolve({ id: 'non-existent-comment' })
@@ -294,7 +290,7 @@ describe('Comment Deletion API', () => {
         }
       }
 
-      mockPrisma.comment.findUnique.mockResolvedValue(unauthorizedComment)
+      prisma8.answer('Comment.first',unauthorizedComment)
 
       const request = createMockDeleteRequest()
       const params = Promise.resolve({ id: 'test-comment-id' })
@@ -310,7 +306,7 @@ describe('Comment Deletion API', () => {
 
     it('should handle database errors gracefully', async () => {
       // Setup
-      mockPrisma.comment.findUnique.mockRejectedValue(new Error('Database error'))
+      prisma8.answer('Comment.first', () => { throw new Error('Database error') })
 
       const request = createMockDeleteRequest()
       const params = Promise.resolve({ id: 'test-comment-id' })
