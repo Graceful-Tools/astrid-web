@@ -5,12 +5,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    task: { findUnique: vi.fn(), update: vi.fn() },
-    taskEstimate: { create: vi.fn(), findMany: vi.fn() },
-  },
-}))
 vi.mock('@/lib/brand/capabilities', async () => {
   const actual = await vi.importActual<typeof import('@/lib/brand/capabilities')>('@/lib/brand/capabilities')
   return { ...actual, CAPABILITIES: { ...actual.CAPABILITIES, goalSignals: true } }
@@ -19,7 +13,7 @@ vi.mock('@/lib/jobs/queue', () => ({ enqueueJob: vi.fn() }))
 vi.mock('@/lib/ai/builtin-estimator', () => ({ runBuiltinEstimator: vi.fn() }))
 vi.mock('@/services/orchestration-policy.service', () => ({ agentMayOnList: vi.fn() }))
 
-import { prisma } from '@/lib/prisma'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { runBuiltinEstimator } from '@/lib/ai/builtin-estimator'
 import { agentMayOnList } from '@/services/orchestration-policy.service'
 import { requestTaskEstimate } from '@/services/task-estimate.service'
@@ -91,7 +85,8 @@ describe('requestTaskEstimate: an agent needs spend for the built-in estimator (
     vi.clearAllMocks()
     delete process.env.ASTRID_SIGNAL_SERVICES
     delete process.env.ASTRID_SIGNALS_BUILTIN_ESTIMATOR
-    vi.mocked(prisma.task.findUnique).mockResolvedValue(task as never)
+    prisma8.reset()
+    prisma8.answer('Task.first', task)
   })
 
   it.each(['ask', 'never'] as const)('refuses with 403 when spend is %s, and never calls the model', async decision => {

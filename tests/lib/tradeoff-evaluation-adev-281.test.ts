@@ -3,15 +3,13 @@
  * ADEV-281 — the trade-off policy is evaluated on the server, on write, and the answer is stored on
  * the estimate row. No policy stated: no label. A policy edit enqueues a bounded re-evaluation of the
  * rows whose digest differs. Every test here asks the real vendored core build; only the database is mocked.
+ * The evaluation is on Prisma 8 and the policy service still on Prisma 7, so both clients are faked.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     project: { findUnique: vi.fn(), update: vi.fn() },
-    task: { findUnique: vi.fn() },
-    taskList: { findUnique: vi.fn(), update: vi.fn() },
-    taskEstimate: { update: vi.fn(), findMany: vi.fn() },
   },
 }))
 vi.mock('@/lib/jobs/queue', () => ({ enqueueJob: vi.fn().mockResolvedValue('queued') }))
@@ -24,8 +22,8 @@ vi.mock('@/lib/list-permissions', async () => {
   }
 })
 
-import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 import { enqueueJob } from '@/lib/jobs/queue'
 import { setProjectOrchestrationPolicy } from '@/services/orchestration-policy.service'
 import {
@@ -58,16 +56,20 @@ function row(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(prisma.task.findUnique).mockResolvedValue({ lists: [{ id: 'l1', projectId: 'p1', orchestrationPolicy: null }] } as never)
-  vi.mocked(prisma.taskEstimate.update).mockImplementation((async (args: { data: Record<string, unknown> }) => ({ ...row(), ...args.data })) as never)
+  prisma8.reset()
+  prisma8.answer('Task.first', { lists: [{ id: 'l1', projectId: 'p1', orchestrationPolicy: null }] })
+  prisma8.answer('TaskEstimate.updateFirst', (call: FakeCall) => ({ ...row(), ...(call.args[0] as object) }))
 })
+
+/** What the first estimate written to was given. */
+const labelled = () => prisma8.calls('TaskEstimate.updateFirst')[0].args[0] as Record<string, unknown>
 
 describe('evaluateEstimateRow (ADEV-281)', () => {
   it('labels an estimate under the project\'s policy and stores label, reasons, key and digest', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(project({ tradeoff: { goalOrder: ['g1'] } }) as never)
+    prisma8.answer('Project.first', project({ tradeoff: { goalOrder: ['g1'] } }))
     const stored = await evaluateEstimateRow(row() as never)
 
-    const data = vi.mocked(prisma.taskEstimate.update).mock.calls[0][0].data as Record<string, unknown>
+    const data = labelled()
     expect(data.label).toBe('do-now')
     expect(data.labelReasons).toEqual([{ code: 'goalImproves', goalId: 'g1', delta: 5 }])
     expect(data.sortKey).toEqual(expect.arrayContaining([0]))
@@ -77,52 +79,52 @@ describe('evaluateEstimateRow (ADEV-281)', () => {
   })
 
   it('stores no label when no policy is stated, and says so in the digest so a later policy re-labels it', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(project(null) as never)
+    prisma8.answer('Project.first', project(null))
     await evaluateEstimateRow(row() as never)
 
-    const data = vi.mocked(prisma.taskEstimate.update).mock.calls[0][0].data as Record<string, unknown>
+    const data = labelled()
     expect(data.label).toBeNull()
-    expect(data.labelReasons).toBe(Prisma.DbNull)
-    expect(data.sortKey).toBe(Prisma.DbNull)
+    expect(data.labelReasons).toBeNull()
+    expect(data.sortKey).toBeNull()
     const digest = policyDigestOf(null, { guardrailsStated: true, directions: new Map([['g1', 'up' as const]]) })
     expect(data.policyDigest).toBe(digest)
   })
 
   it('lets a list override one threshold of the project\'s policy', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(project({ tradeoff: {} }) as never)
-    vi.mocked(prisma.task.findUnique).mockResolvedValue({
+    prisma8.answer('Project.first', project({ tradeoff: {} }))
+    prisma8.answer('Task.first', {
       lists: [{ id: 'l1', projectId: 'p1', orchestrationPolicy: { tradeoff: { risk: { reviewAt: 'low' } } } }],
-    } as never)
+    })
     await evaluateEstimateRow(row() as never)
 
-    const data = vi.mocked(prisma.taskEstimate.update).mock.calls[0][0].data as Record<string, unknown>
+    const data = labelled()
     expect(data.label).toBe('needs-review')
     expect(data.labelReasons).toEqual([{ code: 'riskAtReview', level: 'low', threshold: 'low' }])
   })
 
   it('treats a guardrail impact with no probability as unknown, never a pass', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(project({ tradeoff: {} }) as never)
+    prisma8.answer('Project.first', project({ tradeoff: {} }))
     await evaluateEstimateRow(row({ guardrailImpacts: [{ guardrailId: 'r1', delta: 0, low: 0, high: 0 }] }) as never)
 
-    const data = vi.mocked(prisma.taskEstimate.update).mock.calls[0][0].data as Record<string, unknown>
+    const data = labelled()
     expect(data.label).toBe('needs-review')
     expect(data.labelReasons).toEqual([{ code: 'guardrailsUnknown' }])
   })
 
   it('caps a built-in estimate at experiment-first', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(project({ tradeoff: {} }) as never)
+    prisma8.answer('Project.first', project({ tradeoff: {} }))
     await evaluateEstimateRow(row({ source: 'builtin_llm' }) as never)
-    expect(vi.mocked(prisma.taskEstimate.update).mock.calls[0][0].data).toMatchObject({ label: 'experiment-first' })
+    expect(labelled()).toMatchObject({ label: 'experiment-first' })
   })
 
   it('passes an old estimate as stale, so it needs review', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(project({ tradeoff: {} }) as never)
+    prisma8.answer('Project.first', project({ tradeoff: {} }))
     await evaluateEstimateRow(row({ createdAt: new Date(Date.now() - 45 * 24 * 60 * 60_000) }) as never)
-    expect(vi.mocked(prisma.taskEstimate.update).mock.calls[0][0].data).toMatchObject({ label: 'needs-review' })
+    expect(labelled()).toMatchObject({ label: 'needs-review' })
   })
 
   it('never throws: a database failure leaves the estimate as written', async () => {
-    vi.mocked(prisma.project.findUnique).mockRejectedValue(new Error('db down'))
+    prisma8.answer('Project.first', () => { throw new Error('db down') })
     const original = row()
     await expect(evaluateEstimateRow(original as never)).resolves.toBe(original)
   })
@@ -132,46 +134,46 @@ describe('runTradeoffReevaluationJob (ADEV-281)', () => {
   const withTask = (r: ReturnType<typeof row>) => ({ ...r, task: { lists: [{ id: 'l1', projectId: 'p1', orchestrationPolicy: null }] } })
 
   it('re-labels only the rows whose digest differs', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(project({ tradeoff: {} }) as never)
+    prisma8.answer('Project.first', project({ tradeoff: {} }))
     const current = policyDigestOf(
       { goalOrder: [], risk: { reviewAt: 'medium', refuseAt: 'high' }, guardrail: { reviewAtBreachProbability: 0.1, refuseAtBreachProbability: 0.5 }, experimentFirst: { confidenceBelow: 'medium', riskAtLeast: 'medium' }, minConfidenceToAct: 'medium' },
       { guardrailsStated: true, directions: new Map([['g1', 'up' as const]]) },
     )
-    vi.mocked(prisma.taskEstimate.findMany).mockResolvedValue([
+    prisma8.answer('TaskEstimate.all', [
       withTask(row({ id: 'fresh', taskId: 'a', policyDigest: current })),
       withTask(row({ id: 'stale', taskId: 'b', policyDigest: 'old' })),
       withTask(row({ id: 'never', taskId: 'c', policyDigest: null })),
-    ] as never)
+    ])
 
     await runTradeoffReevaluationJob({ projectId: 'p1', listId: null, afterTaskId: null })
 
-    expect(vi.mocked(prisma.taskEstimate.update).mock.calls.map(call => call[0].where)).toEqual([{ id: 'stale' }, { id: 'never' }])
+    expect(prisma8.calls('TaskEstimate.updateFirst').map(call => call.where)).toEqual([[{ id: 'stale' }], [{ id: 'never' }]])
     expect(enqueueJob).not.toHaveBeenCalled()
   })
 
   it('clears the label of a row when the policy was taken away', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(project(null) as never)
-    vi.mocked(prisma.taskEstimate.findMany).mockResolvedValue([
+    prisma8.answer('Project.first', project(null))
+    prisma8.answer('TaskEstimate.all', [
       withTask(row({ id: 'e1', taskId: 'a', label: 'do-now', sortKey: [0], policyDigest: 'under-the-old-policy' })),
-    ] as never)
+    ])
 
     await runTradeoffReevaluationJob({ projectId: 'p1', listId: null, afterTaskId: null })
 
-    expect(vi.mocked(prisma.taskEstimate.update).mock.calls[0][0].data).toMatchObject({ label: null, sortKey: Prisma.DbNull })
+    expect(labelled()).toMatchObject({ label: null, sortKey: null })
   })
 
   it('queues the next page when a page fills, from where this one stopped, and not otherwise', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(project(null) as never)
+    prisma8.answer('Project.first', project(null))
     const full = Array.from({ length: REEVALUATE_PAGE_SIZE }, (_, i) => withTask(row({ id: `e${i}`, taskId: `t${String(i).padStart(3, '0')}`, policyDigest: 'x' })))
-    vi.mocked(prisma.taskEstimate.findMany).mockResolvedValue(full as never)
+    prisma8.answer('TaskEstimate.all', full)
 
     await runTradeoffReevaluationJob({ projectId: 'p1', listId: 'l1', afterTaskId: null })
 
     expect(enqueueJob).toHaveBeenCalledWith('tradeoff-reevaluate', { projectId: 'p1', listId: 'l1', afterTaskId: `t${String(REEVALUATE_PAGE_SIZE - 1).padStart(3, '0')}` })
-    const query = vi.mocked(prisma.taskEstimate.findMany).mock.calls[0][0]!
-    expect(query.take).toBe(REEVALUATE_PAGE_SIZE)
-    expect(query.distinct).toEqual(['taskId'])
-    expect(query.where).toMatchObject({ projectId: 'p1', task: { lists: { some: { id: 'l1' } } } })
+    const [query] = prisma8.calls('TaskEstimate.all')
+    expect(query.limit).toBe(REEVALUATE_PAGE_SIZE)
+    expect(query.distinctOn).toEqual(['taskId'])
+    expect(query.where).toEqual([{ projectId: 'p1' }, { task: { some: { lists: { some: { id: 'l1' } } } } }])
   })
 })
 

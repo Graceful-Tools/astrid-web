@@ -7,19 +7,12 @@
  * floats, no double-counted retries.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskCostEvent: { create: vi.fn(), findFirst: vi.fn(), aggregate: vi.fn() },
-  },
-}))
-
+import { describe, it, expect, beforeEach } from 'vitest'
 import { recordTaskCost, getTaskActualCostMicrocents } from '@/lib/task-cost-events'
-import { prisma } from '@/lib/prisma'
-import { Prisma } from '@prisma/client'
+import { duplicateError, prisma8 } from '@/tests/helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
+const created = () => prisma8.calls('TaskCostEvent.create')
+const failCreate = (error: Error) => prisma8.answer('TaskCostEvent.create', () => { throw error })
 
 const valid = {
   taskId: 'task-1',
@@ -31,8 +24,8 @@ const valid = {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks()
-  mockPrisma.taskCostEvent.create.mockResolvedValue({ id: 'evt-1', ...valid } as never)
+  prisma8.reset()
+  prisma8.answer('TaskCostEvent.create', { id: 'evt-1', ...valid })
 })
 
 describe('recordTaskCost (task 315949e1)', () => {
@@ -40,13 +33,13 @@ describe('recordTaskCost (task 315949e1)', () => {
     const result = await recordTaskCost(valid)
 
     expect(result).toMatchObject({ ok: true, duplicate: false })
-    expect(mockPrisma.taskCostEvent.create).toHaveBeenCalled()
+    expect(created()).toHaveLength(1)
   })
 
   it('requires provider and model', async () => {
     expect(await recordTaskCost({ ...valid, provider: '' })).toMatchObject({ ok: false, status: 400 })
     expect(await recordTaskCost({ ...valid, model: undefined })).toMatchObject({ ok: false, status: 400 })
-    expect(mockPrisma.taskCostEvent.create).not.toHaveBeenCalled()
+    expect(created()).toEqual([])
   })
 
   it('rejects token counts that are not non-negative integers', async () => {
@@ -56,7 +49,7 @@ describe('recordTaskCost (task 315949e1)', () => {
       expect(await recordTaskCost({ ...valid, inputTokens: bad })).toMatchObject({ ok: false, status: 400 })
       expect(await recordTaskCost({ ...valid, outputTokens: bad })).toMatchObject({ ok: false, status: 400 })
     }
-    expect(mockPrisma.taskCostEvent.create).not.toHaveBeenCalled()
+    expect(created()).toEqual([])
   })
 
   it('rejects a fractional costMicrocents', async () => {
@@ -80,22 +73,13 @@ describe('recordTaskCost (task 315949e1)', () => {
   it('trims provider and model before storing', async () => {
     await recordTaskCost({ ...valid, provider: '  anthropic  ', model: '  claude-opus-5  ' })
 
-    const data = (mockPrisma.taskCostEvent.create.mock.calls[0][0] as never as {
-      data: { provider: string; model: string }
-    }).data
-    expect(data.provider).toBe('anthropic')
-    expect(data.model).toBe('claude-opus-5')
+    expect(created()[0].args[0]).toMatchObject({ provider: 'anthropic', model: 'claude-opus-5' })
   })
 
   describe('idempotency', () => {
-    const duplicateError = new Prisma.PrismaClientKnownRequestError('dup', {
-      code: 'P2002',
-      clientVersion: 'test',
-    })
-
     it('returns the existing event when a report is retried', async () => {
-      mockPrisma.taskCostEvent.create.mockRejectedValue(duplicateError)
-      mockPrisma.taskCostEvent.findFirst.mockResolvedValue({ id: 'evt-first' } as never)
+      failCreate(duplicateError())
+      prisma8.answer('TaskCostEvent.first', { id: 'evt-first' })
 
       const result = await recordTaskCost({ ...valid, externalId: 'run-123' })
 
@@ -105,43 +89,40 @@ describe('recordTaskCost (task 315949e1)', () => {
 
     it('looks the duplicate up scoped to the task, not globally', async () => {
       // Two different tasks may legitimately be reported under the same run id.
-      mockPrisma.taskCostEvent.create.mockRejectedValue(duplicateError)
-      mockPrisma.taskCostEvent.findFirst.mockResolvedValue({ id: 'evt-first' } as never)
+      failCreate(duplicateError())
+      prisma8.answer('TaskCostEvent.first', { id: 'evt-first' })
 
       await recordTaskCost({ ...valid, externalId: 'run-123' })
 
-      expect(mockPrisma.taskCostEvent.findFirst).toHaveBeenCalledWith({
-        where: { taskId: 'task-1', externalId: 'run-123' },
-      })
+      expect(prisma8.calls('TaskCostEvent.first')[0].where).toEqual([{ taskId: 'task-1', externalId: 'run-123' }])
     })
 
     it('does not swallow a constraint error when no externalId was supplied', async () => {
       // A reporter that sends no idempotency key has not asked for one, so a
-      // P2002 here means something else went wrong and must surface.
-      mockPrisma.taskCostEvent.create.mockRejectedValue(duplicateError)
+      // duplicate here means something else went wrong and must surface.
+      failCreate(duplicateError())
 
       await expect(recordTaskCost(valid)).rejects.toThrow()
     })
 
     it('does not swallow other Prisma errors', async () => {
-      mockPrisma.taskCostEvent.create.mockRejectedValue(
-        new Prisma.PrismaClientKnownRequestError('nope', { code: 'P2003', clientVersion: 'test' })
-      )
+      // 23503 is a foreign key violation: the task is gone.
+      failCreate(Object.assign(new Error('nope'), { name: 'SqlQueryError', sqlState: '23503' }))
 
-      await expect(recordTaskCost({ ...valid, externalId: 'run-123' })).rejects.toThrow()
+      await expect(recordTaskCost({ ...valid, externalId: 'run-123' })).rejects.toThrow('nope')
     })
   })
 })
 
 describe('getTaskActualCostMicrocents (task 315949e1)', () => {
   it('sums the ledger', async () => {
-    mockPrisma.taskCostEvent.aggregate.mockResolvedValue({ _sum: { costMicrocents: 137 } } as never)
+    prisma8.answer('TaskCostEvent.aggregate', { total: 137 })
 
     expect(await getTaskActualCostMicrocents('task-1')).toBe(137)
   })
 
   it('reports zero for a task with no events', async () => {
-    mockPrisma.taskCostEvent.aggregate.mockResolvedValue({ _sum: { costMicrocents: null } } as never)
+    prisma8.answer('TaskCostEvent.aggregate', { total: null })
 
     expect(await getTaskActualCostMicrocents('task-1')).toBe(0)
   })
@@ -157,8 +138,6 @@ describe("Jon's two phase-1 storage decisions (task 315949e1)", () => {
     // input and cache writes at a premium above it, so folding either into
     // inputTokens would misprice exactly the long, heavily-cached agent runs
     // this feature exists to measure.
-    mockPrisma.taskCostEvent.create.mockResolvedValue({ id: 'evt-1' } as never)
-
     await recordTaskCost({
       ...valid,
       inputTokens: 100,
@@ -166,28 +145,14 @@ describe("Jon's two phase-1 storage decisions (task 315949e1)", () => {
       cacheWriteTokens: 500,
     })
 
-    expect(mockPrisma.taskCostEvent.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          inputTokens: 100,
-          cacheReadTokens: 9000,
-          cacheWriteTokens: 500,
-        }),
-      }),
-    )
+    expect(created()[0].args[0]).toMatchObject({ inputTokens: 100, cacheReadTokens: 9000, cacheWriteTokens: 500 })
   })
 
   it('treats absent cache counts as a real zero, not missing data', async () => {
     // A provider that reports no cache usage has told us something true.
-    mockPrisma.taskCostEvent.create.mockResolvedValue({ id: 'evt-1' } as never)
-
     await recordTaskCost({ ...valid })
 
-    expect(mockPrisma.taskCostEvent.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ cacheReadTokens: 0, cacheWriteTokens: 0 }),
-      }),
-    )
+    expect(created()[0].args[0]).toMatchObject({ cacheReadTokens: 0, cacheWriteTokens: 0 })
   })
 
   it('rejects a malformed cache count rather than coercing it', async () => {
@@ -199,12 +164,8 @@ describe("Jon's two phase-1 storage decisions (task 315949e1)", () => {
     // At current model prices a single call routinely costs a fraction of a
     // cent. In cents this row would have rounded to zero and the ledger would
     // have recorded that the work was free.
-    mockPrisma.taskCostEvent.create.mockResolvedValue({ id: 'evt-1' } as never)
-
     await recordTaskCost({ ...valid, costMicrocents: 3_000 }) // $0.00003
 
-    expect(mockPrisma.taskCostEvent.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ costMicrocents: 3_000 }) }),
-    )
+    expect(created()[0].args[0]).toMatchObject({ costMicrocents: 3_000 })
   })
 })

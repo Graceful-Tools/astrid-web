@@ -176,7 +176,7 @@ expect(await rowsFor(token)).toMatchObject([
 | 1 | Run Prisma 8 beside Prisma 7, move one read, measure it, then go or stop | none | [ADEV-1720](https://astrid.cc/t/ADEV-1720) |
 | 2 | Find queries that pass `undefined` as a filter, still on Prisma 7 | none | [ADEV-1721](https://astrid.cc/t/ADEV-1721) |
 | 3 | Shared pieces: errors, ids, transactions, query types, test support, ratchet | 1 | [ADEV-1722](https://astrid.cc/t/ADEV-1722) |
-| 4 | Move tasks and comments | 2, 3 | Comments: [ADEV-1723](https://astrid.cc/t/ADEV-1723). Tasks, search, reminders and repeating tasks: [ADEV-1768](https://astrid.cc/t/ADEV-1768) |
+| 4 | Move tasks and comments | 2, 3 | Comments: [ADEV-1723](https://astrid.cc/t/ADEV-1723). Reminders: [ADEV-1768](https://astrid.cc/t/ADEV-1768). Repeating tasks, estimates, costs and experiments: [ADEV-1773](https://astrid.cc/t/ADEV-1773). The task service, search and blockers: [ADEV-1776](https://astrid.cc/t/ADEV-1776) |
 | 5 | Move lists, projects and members | 2, 3 | [ADEV-1724](https://astrid.cc/t/ADEV-1724) |
 | 6 | Move GitHub and Google sync, webhooks and jobs | 2, 3 | [ADEV-1725](https://astrid.cc/t/ADEV-1725) |
 | 7 | Move agents, chat, notifications and everything left in `app`, `lib`, `services` | 2, 3 | [ADEV-1726](https://astrid.cc/t/ADEV-1726) |

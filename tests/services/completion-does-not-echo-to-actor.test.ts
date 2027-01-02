@@ -29,11 +29,10 @@ const sse = vi.hoisted(() => ({ broadcastToUsers: vi.fn() }))
 vi.mock('@/lib/sse-utils', () => sse)
 vi.mock('@/lib/tasks/v1-task-shape', () => ({ loadV1TaskForEvent: vi.fn(async () => ({ id: 't1' })) }))
 vi.mock('@/lib/agent-protocol', () => ({ enrichTaskForAgent: (t: unknown) => t }))
-const db = vi.hoisted(() => ({ user: { findUnique: vi.fn() } }))
-vi.mock('@/lib/prisma', () => ({ prisma: db }))
 
 import { broadcastTaskUpdated, updateEventRecipients } from '@/services/task-update-broadcast'
 import { resetActorKindCache } from '@/services/task-event-audience'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const ACTOR = 'user-actor'
 const MATE = 'user-mate'
@@ -59,7 +58,8 @@ describe('a task update never echoes to the client that made it (8ef93fb9, AWTD-
   beforeEach(() => {
     vi.clearAllMocks()
     resetActorKindCache()
-    db.user.findUnique.mockResolvedValue({ isAIAgent: false })
+    prisma8.reset()
+    prisma8.answer('User.first',{ isAIAgent: false })
   })
 
   it('without a client id the actor is left out entirely, as before', async () => {
@@ -86,13 +86,13 @@ describe('a task update never echoes to the client that made it (8ef93fb9, AWTD-
   })
 
   it('an AI-agent actor never hears its own update, client id or not', async () => {
-    db.user.findUnique.mockResolvedValue({ isAIAgent: true })
+    prisma8.answer('User.first',{ isAIAgent: true })
     expect(await updateEventRecipients({ audience: [ACTOR, MATE], actorId: ACTOR, originClientId: TAB })).toEqual([MATE])
   })
 
   it('an agent the route resolved as one is left out even when its row is not flagged (review on #637)', async () => {
     // resolveAgentAuthor accepts agent mailboxes whose isAIAgent flag is false.
-    db.user.findUnique.mockResolvedValue({ isAIAgent: false })
+    prisma8.answer('User.first',{ isAIAgent: false })
     await completion(TAB, 'agent')
     const [ids, , opts] = sse.broadcastToUsers.mock.calls[0]
     expect(ids).toEqual([MATE])

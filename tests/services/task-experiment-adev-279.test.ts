@@ -6,13 +6,8 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const prismaMock = vi.hoisted(() => ({
-  task: { findUnique: vi.fn(), findMany: vi.fn() },
-  project: { findUnique: vi.fn() },
-  projectConnector: { findFirst: vi.fn(), update: vi.fn() },
-  taskExperiment: { findMany: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
-  comment: { create: vi.fn() },
-}))
+// services/project-connectors.service.ts records the connector's outcome on Prisma 7 still.
+const prismaMock = vi.hoisted(() => ({ projectConnector: { update: vi.fn() } }))
 const canUseGoalSignals = vi.hoisted(() => vi.fn())
 const completeTask = vi.hoisted(() => vi.fn())
 const updateTaskWithSideEffects = vi.hoisted(() => vi.fn())
@@ -35,6 +30,7 @@ import {
   runResultsSettlePass,
   settleResultsTask,
 } from '@/services/task-experiment.service'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
 const NOW = new Date('2026-11-26T12:00:00Z')
 const iso = (hoursAgo: number) => new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString()
@@ -93,25 +89,28 @@ beforeEach(() => {
   process.env.EXP_KEY = 'k'
   rows = [row()]
   canUseGoalSignals.mockResolvedValue(true)
-  prismaMock.task.findUnique.mockResolvedValue(task())
-  prismaMock.project.findUnique.mockResolvedValue({ id: 'p1', ownerId: 'owner', goalsAndGuardrails: goals() })
-  prismaMock.projectConnector.findFirst.mockResolvedValue({ id: 'c1', projectId: 'p1', kind: 'experiment', serviceKey: 'exp', endpointUrl: null, credentialEnc: null })
+  prisma8.reset()
+  prisma8.answer('Task.first', task())
+  prisma8.answer('Project.first', { id: 'p1', ownerId: 'owner', goalsAndGuardrails: goals() })
+  prisma8.answer('ProjectConnector.first', { id: 'c1', projectId: 'p1', kind: 'experiment', serviceKey: 'exp', endpointUrl: null, credentialEnc: null })
   prismaMock.projectConnector.update.mockResolvedValue({})
-  prismaMock.taskExperiment.findMany.mockImplementation(async () => rows)
-  prismaMock.taskExperiment.update.mockImplementation(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-    const i = rows.findIndex(r => r.id === where.id)
-    rows[i] = { ...rows[i], ...data }
+  prisma8.answer('TaskExperiment.all', () => rows)
+  prisma8.answer('TaskExperiment.aggregate', () => ({ total: rows.length }))
+  prisma8.answer('TaskExperiment.updateFirst', ({ where, args }: FakeCall) => {
+    const i = rows.findIndex(r => r.id === (where[0] as { id: string }).id)
+    if (i < 0) return null
+    rows[i] = { ...rows[i], ...(args[0] as object) }
     return rows[i]
   })
-  prismaMock.comment.create.mockResolvedValue({})
-  prismaMock.task.findMany.mockResolvedValue([])
+  prisma8.answer('Comment.create', {})
+  prisma8.answer('Task.all', [])
   completeTask.mockResolvedValue({ ok: true })
   updateTaskWithSideEffects.mockResolvedValue({ ok: true })
   recordGoalMeasurement.mockResolvedValue({ ok: true })
   pollGoalMetrics.mockResolvedValue({})
 })
 
-const systemComments = () => prismaMock.comment.create.mock.calls.map(([arg]) => arg.data as { content: string; systemEventType: string; authorId: null })
+const systemComments = () => prisma8.calls('Comment.create').map(call => call.args[0] as { content: string; systemEventType: string; authorId: null })
 
 describe('a board without the Pending results column still gets results (ADEV-279)', () => {
   it('records the verdict and reports it on the task, and changes nothing else', async () => {
@@ -128,7 +127,7 @@ describe('a board without the Pending results column still gets results (ADEV-27
     expect(comments[0].content).toContain('conv: 6 → 6.4, +6.7%, significant')
 
     // The task is in Doing: the lane rules do not run, so nothing completes or moves it.
-    prismaMock.task.findUnique.mockResolvedValue(task({ statusRole: 'doing' }))
+    prisma8.answer('Task.first',task({ statusRole: 'doing' }))
     expect(await settleResultsTask('t1', NOW)).toBe('not-in-column')
     expect(completeTask).not.toHaveBeenCalled()
     expect(updateTaskWithSideEffects).not.toHaveBeenCalled()
@@ -165,17 +164,17 @@ describe('a board without the Pending results column still gets results (ADEV-27
     const out = await refreshExperimentRow(rows[0] as never, { now: NOW, fetchImpl: fetchImpl as never })
     expect(out.concluded).toBe(false)
     expect(fetchImpl).not.toHaveBeenCalled()
-    expect(prismaMock.comment.create).not.toHaveBeenCalled()
+    expect(systemComments()).toEqual([])
   })
 })
 
 describe('a task in the Pending results column follows the lane rules (ADEV-279)', () => {
   beforeEach(() => {
-    prismaMock.task.findUnique.mockResolvedValue(task({ statusRole: 'results' }))
+    prisma8.answer('Task.first',task({ statusRole: 'results' }))
   })
 
   it('passed: completes the task, says so, and records a goal measurement that names it', async () => {
-    prismaMock.project.findUnique.mockResolvedValue({ id: 'p1', ownerId: 'owner', goalsAndGuardrails: goals({ current: 6.4, at: iso(1) }) })
+    prisma8.answer('Project.first',{ id: 'p1', ownerId: 'owner', goalsAndGuardrails: goals({ current: 6.4, at: iso(1) }) })
     rows = [row({ state: 'concluded', verdict: 'improving', snapshot: { metrics: [{ metricKey: 'conv', goalId: 'g1' }] } })]
     expect(await settleResultsTask('t1', NOW)).toBe('completed')
     expect(completeTask).toHaveBeenCalledWith(expect.objectContaining({ taskId: 't1', completedSource: 'results' }))
@@ -220,14 +219,14 @@ describe('a task in the Pending results column follows the lane rules (ADEV-279)
   })
 
   it('the scheduled pass settles it after refreshing the link', async () => {
-    prismaMock.task.findMany.mockResolvedValue([{ id: 't1' }])
+    prisma8.answer('Task.all', [{ id: 't1' }])
     const summary = await runResultsSettlePass({ now: NOW, fetchImpl: serviceSays({ verdict: 'improving' }) })
     expect(summary).toMatchObject({ refreshed: 1, concluded: 1, completed: 1, handedBack: 0 })
     expect(completeTask).toHaveBeenCalledTimes(1)
   })
 
   it('a task that is already completed is not touched', async () => {
-    prismaMock.task.findUnique.mockResolvedValue(task({ statusRole: 'results', completed: true }))
+    prisma8.answer('Task.first',task({ statusRole: 'results', completed: true }))
     expect(await settleResultsTask('t1', NOW)).toBe('not-in-column')
     expect(completeTask).not.toHaveBeenCalled()
   })
@@ -242,7 +241,7 @@ describe('refreshing a link (ADEV-279)', () => {
     expect(out.concluded).toBe(false)
     expect(rows[0]).toMatchObject({ state: 'running', lastError: 'The service answered 503' })
     expect(rows[0].fetchedAt).toEqual(new Date(NOW.getTime() - 3_600_000))
-    expect(prismaMock.comment.create).not.toHaveBeenCalled()
+    expect(systemComments()).toEqual([])
   })
 
   it('costs a project that lost the feature no request', async () => {
@@ -259,7 +258,7 @@ describe('refreshing a link (ADEV-279)', () => {
     expect(out.concluded).toBe(false)
     expect(rows[0]).toMatchObject({ state: 'running', verdict: null })
     expect(pollGoalMetrics).not.toHaveBeenCalled()
-    expect(prismaMock.comment.create).not.toHaveBeenCalled()
+    expect(systemComments()).toEqual([])
   })
 
   it('a verification at decideBy reads the project’s sources, compares with the baseline and reports', async () => {
@@ -273,7 +272,7 @@ describe('refreshing a link (ADEV-279)', () => {
         baseline: { at: iso(24 * 7), goals: [{ id: 'g1', value: 6, at: iso(24 * 7) }], guardrails: [] },
       }),
     ]
-    prismaMock.project.findUnique.mockResolvedValue({ id: 'p1', ownerId: 'owner', goalsAndGuardrails: goals({ current: 6.5, at: iso(0.2) }) })
+    prisma8.answer('Project.first',{ id: 'p1', ownerId: 'owner', goalsAndGuardrails: goals({ current: 6.5, at: iso(0.2) }) })
     const out = await refreshExperimentRow(rows[0] as never, { now: NOW })
     expect(pollGoalMetrics).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1' }))
     expect(out.concluded).toBe(true)
@@ -284,7 +283,7 @@ describe('refreshing a link (ADEV-279)', () => {
 
   it('a verification whose goal regressed is regressing', async () => {
     rows = [row({ kind: 'verification', state: 'running', connectorId: null, externalKey: null, decideBy: new Date(NOW.getTime() - 60_000), baseline: { at: iso(24 * 7), goals: [{ id: 'g1', value: 6, at: iso(24 * 7) }], guardrails: [] } })]
-    prismaMock.project.findUnique.mockResolvedValue({ id: 'p1', ownerId: 'owner', goalsAndGuardrails: goals({ current: 5, at: iso(0.2) }) })
+    prisma8.answer('Project.first',{ id: 'p1', ownerId: 'owner', goalsAndGuardrails: goals({ current: 5, at: iso(0.2) }) })
     await refreshExperimentRow(rows[0] as never, { now: NOW })
     expect(rows[0]).toMatchObject({ state: 'concluded', verdict: 'regressing' })
   })
@@ -292,29 +291,30 @@ describe('refreshing a link (ADEV-279)', () => {
 
 describe('linking (ADEV-279)', () => {
   beforeEach(() => {
-    prismaMock.taskExperiment.count.mockResolvedValue(0)
-    prismaMock.taskExperiment.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => row({ id: 'new', ...data }))
+    prisma8.answer('TaskExperiment.aggregate', { linked: 0 })
+    prisma8.answer('TaskExperiment.create', (call: FakeCall) => row({ id: 'new', ...(call.args[0] as object) }))
   })
 
   it('a verification records the project’s fresh goal values as its baseline, now', async () => {
-    prismaMock.task.findUnique.mockResolvedValue(task({ lists: [{ id: 'l1', ownerId: 'owner', orchestrationPolicy: null, project: { id: 'p1', ownerId: 'owner', goalsAndGuardrails: goals({ current: 6, at: iso(2) }), orchestrationPolicy: null } }] }))
+    prisma8.answer('Task.first',task({ lists: [{ id: 'l1', ownerId: 'owner', orchestrationPolicy: null, project: { id: 'p1', ownerId: 'owner', goalsAndGuardrails: goals({ current: 6, at: iso(2) }), orchestrationPolicy: null } }] }))
     const out = await linkTaskExperiment('t1', { kind: 'verification', days: 7 }, NOW)
     expect(out).toMatchObject({ ok: true, value: { kind: 'verification', state: 'running', decideBy: '2026-12-03T12:00:00.000Z' } })
-    const data = prismaMock.taskExperiment.create.mock.calls[0][0].data
-    expect(data.baseline).toMatchObject({ at: NOW.toISOString(), goals: [{ id: 'g1', value: 6 }] })
+    expect(prisma8.calls('TaskExperiment.create')[0].args[0]).toMatchObject({
+      baseline: { at: NOW.toISOString(), goals: [{ id: 'g1', value: 6 }] },
+    })
   })
 
   it('refuses a window with no end, or one already past', async () => {
     expect(await linkTaskExperiment('t1', { kind: 'verification' }, NOW)).toMatchObject({ ok: false, status: 400 })
     expect(await linkTaskExperiment('t1', { kind: 'verification', decideBy: iso(1) }, NOW)).toMatchObject({ ok: false, status: 400 })
-    expect(prismaMock.taskExperiment.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('TaskExperiment.create')).toEqual([])
   })
 
   it('links an experiment only through one of the project’s experiment connectors', async () => {
-    prismaMock.projectConnector.findFirst.mockResolvedValue(null)
+    prisma8.answer('ProjectConnector.first', null)
     expect(await linkTaskExperiment('t1', { kind: 'experiment', connectorId: 'metric-one', externalKey: 'e' }, NOW)).toMatchObject({ ok: false, status: 404 })
-    expect(prismaMock.projectConnector.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ kind: 'experiment', projectId: 'p1' }) }))
-    prismaMock.projectConnector.findFirst.mockResolvedValue({ id: 'c1' })
+    expect(prisma8.calls('ProjectConnector.first')[0].where).toEqual([{ id: 'metric-one', projectId: 'p1', kind: 'experiment' }])
+    prisma8.answer('ProjectConnector.first', { id: 'c1' })
     expect(await linkTaskExperiment('t1', { kind: 'experiment', connectorId: 'c1', externalKey: 'exp-412', url: 'https://exp.example.com/412' }, NOW)).toMatchObject({
       ok: true,
       value: { kind: 'experiment', externalKey: 'exp-412', state: 'running' },
@@ -327,13 +327,13 @@ describe('linking (ADEV-279)', () => {
     canUseGoalSignals.mockResolvedValue(false)
     expect(await linkTaskExperiment('t1', { kind: 'verification', days: 3 }, NOW)).toMatchObject({ ok: false, status: 404 })
     canUseGoalSignals.mockResolvedValue(true)
-    prismaMock.taskExperiment.count.mockResolvedValue(10)
+    prisma8.answer('TaskExperiment.aggregate', { linked: 10 })
     expect(await linkTaskExperiment('t1', { kind: 'verification', days: 3 }, NOW)).toMatchObject({ ok: false, status: 400 })
   })
 
   it('reads the task’s links and whether it is in the column', async () => {
     rows = [row({ state: 'concluded', verdict: 'flat' })]
-    prismaMock.task.findUnique.mockResolvedValue(task({ statusRole: 'results' }))
+    prisma8.answer('Task.first',task({ statusRole: 'results' }))
     expect(await getTaskExperiments('t1')).toMatchObject({ ok: true, value: { inResultsColumn: true, experiments: [{ verdict: 'flat', state: 'concluded' }] } })
   })
 })

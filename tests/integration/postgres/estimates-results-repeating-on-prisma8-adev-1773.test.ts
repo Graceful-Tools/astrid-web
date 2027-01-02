@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from '@prisma/client'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { buildListCreate, buildTaskCreate, buildUserCreate } from '@/tests/fixtures/prisma'
 import '@/tests/support/install-repeating-core'
@@ -70,6 +70,14 @@ describe('repeating tasks (ADEV-1773)', () => {
   const DUE = new Date('2026-03-10T12:00:00.000Z')
   const weekly = { type: 'custom', unit: 'weeks', interval: 1, endCondition: 'never', weekdays: ['tuesday'] }
 
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(DUE)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('roll forward: the next date, a fresh start, and the lane the caller names', async () => {
     const { handleRepeatingTaskCompletion, applyRepeatingTaskRollForward } = await import('@/lib/repeating-task-handler')
     const task = await newTask({
@@ -81,6 +89,7 @@ describe('repeating tasks (ADEV-1773)', () => {
       shouldRollForward: true, shouldTerminate: false, nextDueDate: new Date('2026-03-17T12:00:00.000Z'), newOccurrenceCount: 3,
     })
 
+    vi.setSystemTime(DUE.getTime() + HOUR)
     await applyRepeatingTaskRollForward(task.id, next!, 'ready')
     const row = await prisma.task.findUniqueOrThrow({ where: { id: task.id } })
     expect(row).toMatchObject({

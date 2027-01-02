@@ -139,8 +139,16 @@ vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers: vi.fn() }))
 vi.mock('@/lib/ai-agent-webhook-service', () => ({ aiAgentWebhookService: { notifyTaskAssignment: vi.fn() } }))
 
 import { updateTaskWithSideEffects } from '@/services/task.service'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 beforeEach(() => {
+  // The queries that have moved to Prisma 8 (ADEV-1773) are counted the same way.
+  prisma8.reset()
+  prisma8.answer('Task.first', () => counting('task', 'findUnique', undefined))
+  prisma8.answer('User.first', () => counting('user', 'findUnique', undefined))
+  prisma8.answer('User.all', () => counting('user', 'findMany', undefined))
+  prisma8.answer('TaskEvent.all', () => counting('taskEvent', 'findMany', undefined))
+  prisma8.answer('CodingTaskWorkflow.first', () => counting('codingTaskWorkflow', 'findUnique', undefined))
   calls.request.length = 0
   calls.after.length = 0
   calls.deferredWork.length = 0

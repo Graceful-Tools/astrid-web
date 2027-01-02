@@ -1,28 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
-
-// Mock Prisma before importing the handler
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    task: {
-      findUnique: vi.fn(),
-      update: vi.fn(),
-    },
-  },
-}))
-
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { handleRepeatingTaskCompletion } from '@/lib/repeating-task-handler'
-import { prisma } from '@/lib/prisma'
-
-const mockPrisma = prisma as unknown as {
-  task: {
-    findUnique: Mock
-    update: Mock
-  }
-}
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 describe('Repeating Task Handler', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    prisma8.reset()
   })
 
   describe('Timed tasks with COMPLETION_DATE mode', () => {
@@ -40,7 +22,7 @@ describe('Repeating Task Handler', () => {
         isAllDay: false,
       }
 
-      mockPrisma.task.findUnique.mockResolvedValue(mockTask)
+      prisma8.answer('Task.first',mockTask)
 
       // Complete 2 days late: Jan 12, 6pm UTC
       const originalDate = Date
@@ -90,7 +72,7 @@ describe('Repeating Task Handler', () => {
         isAllDay: false,
       }
 
-      mockPrisma.task.findUnique.mockResolvedValue(mockTask)
+      prisma8.answer('Task.first',mockTask)
 
       // Complete 2 days late
       const originalDate = Date
@@ -139,7 +121,7 @@ describe('Repeating Task Handler', () => {
         isAllDay: true,
       }
 
-      mockPrisma.task.findUnique.mockResolvedValue(mockTask)
+      prisma8.answer('Task.first',mockTask)
 
       const originalDate = Date
       const completionTime = new Date('2026-01-06T05:00:00.000Z').getTime()
@@ -193,7 +175,7 @@ describe('Repeating Task Handler', () => {
         isAllDay: true,
       }
 
-      mockPrisma.task.findUnique.mockResolvedValue(mockTask)
+      prisma8.answer('Task.first',mockTask)
 
       // User completes at Jan 5, 9pm PST = Jan 6, 5am UTC
       // But the client sends localCompletionDate = "2026-01-05" (the user's local date)
@@ -227,7 +209,7 @@ describe('Repeating Task Handler', () => {
         isAllDay: true,
       }
 
-      mockPrisma.task.findUnique.mockResolvedValue(mockTask)
+      prisma8.answer('Task.first',mockTask)
 
       // Simulate server time being Jan 6, 5am UTC (user completed at 9pm PST Jan 5)
       const originalDate = Date
@@ -275,7 +257,7 @@ describe('Repeating Task Handler', () => {
         isAllDay: true,
       }
 
-      mockPrisma.task.findUnique.mockResolvedValue(mockTask)
+      prisma8.answer('Task.first',mockTask)
 
       // Even though localCompletionDate is provided, DUE_DATE mode should use due date
       const result = await handleRepeatingTaskCompletion(
@@ -315,7 +297,7 @@ describe('Repeating Task Handler', () => {
     it('anchors an evening completion on the person\'s day when the zone is sent', async () => {
       // 6pm on 5 January in Los Angeles is 02:00 UTC on the 6th.
       vi.useFakeTimers({ now: new Date('2026-01-06T02:00:00.000Z'), toFake: ['Date'] })
-      mockPrisma.task.findUnique.mockResolvedValue(timedDaily)
+      prisma8.answer('Task.first',timedDaily)
 
       const zoned = await handleRepeatingTaskCompletion('test-task', false, true, '2026-01-05', 'America/Los_Angeles')
       expect(zoned?.nextDueDate?.toISOString()).toBe('2026-01-06T17:00:00.000Z')
@@ -327,7 +309,7 @@ describe('Repeating Task Handler', () => {
 
     it('reads a zone it does not know as no zone, rather than failing the completion', async () => {
       vi.useFakeTimers({ now: new Date('2026-01-06T02:00:00.000Z'), toFake: ['Date'] })
-      mockPrisma.task.findUnique.mockResolvedValue(timedDaily)
+      prisma8.answer('Task.first',timedDaily)
       const result = await handleRepeatingTaskCompletion('test-task', false, true, undefined, 'Mars/Olympus_Mons')
       expect(result?.nextDueDate?.toISOString()).toBe('2026-01-07T17:00:00.000Z')
     })
@@ -335,7 +317,7 @@ describe('Repeating Task Handler', () => {
     it('keeps the client\'s calendar day for an all-day task, even when it syncs a day later', async () => {
       // Completed offline on 5 January in Los Angeles; the request reaches the server on the 7th.
       vi.useFakeTimers({ now: new Date('2026-01-07T20:00:00.000Z'), toFake: ['Date'] })
-      mockPrisma.task.findUnique.mockResolvedValue({ ...timedDaily, isAllDay: true, dueDateTime: new Date('2026-01-05T00:00:00.000Z') })
+      prisma8.answer('Task.first',{ ...timedDaily, isAllDay: true, dueDateTime: new Date('2026-01-05T00:00:00.000Z') })
       const result = await handleRepeatingTaskCompletion('test-task', false, true, '2026-01-05', 'America/Los_Angeles')
       expect(result?.nextDueDate?.toISOString()).toBe('2026-01-06T00:00:00.000Z')
     })
@@ -343,13 +325,13 @@ describe('Repeating Task Handler', () => {
     it('reads an all-day task\'s day in the person\'s zone when no day is sent', async () => {
       // 9pm on 5 January in Los Angeles: UTC is already on the 6th.
       vi.useFakeTimers({ now: new Date('2026-01-06T05:00:00.000Z'), toFake: ['Date'] })
-      mockPrisma.task.findUnique.mockResolvedValue({ ...timedDaily, isAllDay: true, dueDateTime: new Date('2026-01-05T00:00:00.000Z') })
+      prisma8.answer('Task.first',{ ...timedDaily, isAllDay: true, dueDateTime: new Date('2026-01-05T00:00:00.000Z') })
       const result = await handleRepeatingTaskCompletion('test-task', false, true, undefined, 'America/Los_Angeles')
       expect(result?.nextDueDate?.toISOString()).toBe('2026-01-06T00:00:00.000Z')
     })
 
     it('does not roll a custom task with no stored pattern', async () => {
-      mockPrisma.task.findUnique.mockResolvedValue({ ...timedDaily, repeating: 'custom', repeatingData: null })
+      prisma8.answer('Task.first',{ ...timedDaily, repeating: 'custom', repeatingData: null })
       expect(await handleRepeatingTaskCompletion('test-task', false, true, undefined, 'America/Los_Angeles')).toBeNull()
     })
   })

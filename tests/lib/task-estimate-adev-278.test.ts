@@ -5,12 +5,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    task: { findUnique: vi.fn(), update: vi.fn() },
-    taskEstimate: { create: vi.fn(), findMany: vi.fn() },
-  },
-}))
 vi.mock('@/lib/brand/capabilities', async () => {
   const actual = await vi.importActual<typeof import('@/lib/brand/capabilities')>('@/lib/brand/capabilities')
   return { ...actual, CAPABILITIES: { ...actual.CAPABILITIES, goalSignals: true } }
@@ -22,7 +16,7 @@ vi.mock('@/lib/estimator-client', async () => {
   return { ...actual, requestEstimate: vi.fn(), pollEstimate: vi.fn() }
 })
 
-import { prisma } from '@/lib/prisma'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 import { enqueueJob } from '@/lib/jobs/queue'
 import { runBuiltinEstimator } from '@/lib/ai/builtin-estimator'
 import { EstimatorError, pollEstimate, requestEstimate } from '@/lib/estimator-client'
@@ -69,8 +63,13 @@ beforeEach(() => {
   vi.clearAllMocks()
   delete process.env.ASTRID_SIGNAL_SERVICES
   delete process.env.ASTRID_SIGNALS_BUILTIN_ESTIMATOR
-  vi.mocked(prisma.taskEstimate.create).mockImplementation((async (args: { data: Record<string, unknown> }) => row(args.data)) as never)
+  prisma8.reset()
+  prisma8.answer('TaskEstimate.create', (call: FakeCall) => row(call.args[0] as Record<string, unknown>))
+  prisma8.answer('Task.updateFirst', { id: 't1' })
 })
+
+const estimateWritten = () => prisma8.calls('TaskEstimate.create')[0].args[0] as Record<string, unknown>
+const costWritten = () => prisma8.calls('Task.updateFirst')[0].args[0]
 
 describe('sanitizeEstimate: estimator output is untrusted (ADEV-278)', () => {
   it('drops unknown ids, clamps numbers, orders ranges, and caps strings', () => {
@@ -112,39 +111,40 @@ describe('sanitizeEstimate: estimator output is untrusted (ADEV-278)', () => {
 
 describe('requestTaskEstimate: built-in estimator (ADEV-278)', () => {
   it('forces confidence low and source builtin_llm whatever the model says, and writes model cost', async () => {
-    vi.mocked(prisma.task.findUnique).mockResolvedValue(task() as never)
+    prisma8.answer('Task.first', task())
     vi.mocked(runBuiltinEstimator).mockResolvedValue({
       ok: true,
       result: { goalImpacts: [{ goalId: 'g1', delta: 1, low: 0, high: 2 }], confidence: 'high', costMicrocents: 5_000_000_000 },
     })
     const result = await requestTaskEstimate('t1', 'u1')
     expect(result.ok && result.value.state === 'ready' && result.value.estimate.rough).toBe(true)
-    const data = vi.mocked(prisma.taskEstimate.create).mock.calls[0][0].data
+    const data = estimateWritten()
     expect(data.source).toBe('builtin_llm')
     expect(data.confidence).toBe('low')
-    expect(vi.mocked(prisma.task.update).mock.calls[0][0].data).toEqual({
+    expect(costWritten()).toEqual({
       costEstimateMicrocents: 2_147_483_647,
       costEstimateSource: 'model',
     })
   })
 
   it('never overwrites a human cost', async () => {
-    vi.mocked(prisma.task.findUnique).mockResolvedValue(task('human') as never)
+    prisma8.answer('Task.first', task('human'))
     vi.mocked(runBuiltinEstimator).mockResolvedValue({ ok: true, result: { effortHours: 3, costMicrocents: 100 } })
     await requestTaskEstimate('t1', 'u1')
-    expect(prisma.task.update).not.toHaveBeenCalled()
+    expect(prisma8.calls('TaskEstimate.create')).toHaveLength(1)
+    expect(prisma8.calls('Task.updateFirst')).toEqual([])
   })
 
   it('answers 409 with guidance when the requester has no key', async () => {
-    vi.mocked(prisma.task.findUnique).mockResolvedValue(task() as never)
+    prisma8.answer('Task.first', task())
     vi.mocked(runBuiltinEstimator).mockResolvedValue({ ok: false, reason: 'no_api_key', message: 'Add a key' })
     const result = await requestTaskEstimate('t1', 'u1')
     expect(result).toMatchObject({ ok: false, status: 409, reason: 'no_api_key' })
-    expect(prisma.taskEstimate.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('TaskEstimate.create')).toEqual([])
   })
 
   it('refuses a model reply that estimates nothing the project states', async () => {
-    vi.mocked(prisma.task.findUnique).mockResolvedValue(task() as never)
+    prisma8.answer('Task.first', task())
     vi.mocked(runBuiltinEstimator).mockResolvedValue({ ok: true, result: { goalImpacts: [{ goalId: 'evil', delta: 1, low: 0, high: 1 }] } })
     const result = await requestTaskEstimate('t1', 'u1')
     expect(result).toMatchObject({ ok: false, status: 422 })
@@ -156,7 +156,7 @@ describe('requestTaskEstimate: estimator service (ADEV-278)', () => {
     process.env.ASTRID_SIGNAL_SERVICES = JSON.stringify([
       { key: 'acme', kind: 'estimator', name: 'Acme', baseUrl: 'https://est.example.com', secretEnv: 'ACME_SECRET' },
     ])
-    vi.mocked(prisma.task.findUnique).mockResolvedValue(task() as never)
+    prisma8.answer('Task.first', task())
   })
 
   it('writes a service: row at the service confidence on a 200', async () => {
@@ -165,7 +165,7 @@ describe('requestTaskEstimate: estimator service (ADEV-278)', () => {
       result: { goalImpacts: [{ goalId: 'g1', delta: 1, low: 0, high: 2 }], confidence: 'medium' },
     })
     await requestTaskEstimate('t1', 'u1')
-    const data = vi.mocked(prisma.taskEstimate.create).mock.calls[0][0].data
+    const data = estimateWritten()
     expect(data.source).toBe('service:acme')
     expect(data.confidence).toBe('medium')
   })
@@ -175,7 +175,7 @@ describe('requestTaskEstimate: estimator service (ADEV-278)', () => {
     const result = await requestTaskEstimate('t1', 'u1')
     expect(result).toEqual({ ok: true, value: { state: 'pending', service: 'acme' } })
     expect(vi.mocked(enqueueJob).mock.calls[0][0]).toBe('estimator-poll')
-    expect(prisma.taskEstimate.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('TaskEstimate.create')).toEqual([])
   })
 
   it('poll job: still running throws for backoff; a result writes the row; a 4xx stops quietly', async () => {
@@ -186,13 +186,11 @@ describe('requestTaskEstimate: estimator service (ADEV-278)', () => {
     vi.mocked(pollEstimate).mockResolvedValueOnce({ kind: 'pending', estimateId: 'x1', pollAfterSeconds: 30 })
     await expect(runEstimatorPollJob(payload)).rejects.toThrow('still running')
 
-    vi.mocked(prisma.task.findUnique).mockResolvedValue({ id: 't1', costEstimateSource: null } as never)
-    ;(prisma as unknown as { project: { findUnique: ReturnType<typeof vi.fn> } }).project = {
-      findUnique: vi.fn().mockResolvedValue({ goalsAndGuardrails: { goals: [{ id: 'g1', statement: 'x' }], guardrails: [] } }),
-    }
+    prisma8.answer('Task.first', { id: 't1', costEstimateSource: null, lists: [] })
+    prisma8.answer('Project.first', { goalsAndGuardrails: { goals: [{ id: 'g1', statement: 'x' }], guardrails: [] } })
     vi.mocked(pollEstimate).mockResolvedValueOnce({ kind: 'result', result: { effortHours: 2 } })
     await runEstimatorPollJob(payload)
-    expect(vi.mocked(prisma.taskEstimate.create).mock.calls[0][0].data.source).toBe('service:acme')
+    expect(estimateWritten().source).toBe('service:acme')
 
     vi.mocked(pollEstimate).mockRejectedValueOnce(new EstimatorError('Estimator answered 404', false))
     await expect(runEstimatorPollJob(payload)).resolves.toBeUndefined()
@@ -201,12 +199,12 @@ describe('requestTaskEstimate: estimator service (ADEV-278)', () => {
 
 describe('recordHumanEstimate (ADEV-278)', () => {
   it('records source human, validated, and sets a human cost', async () => {
-    vi.mocked(prisma.task.findUnique).mockResolvedValue(task('model') as never)
+    prisma8.answer('Task.first', task('model'))
     const result = await recordHumanEstimate('t1', 'u1', { source: 'human', costMicrocents: 1000, goalImpacts: [{ goalId: 'zz', delta: 1, low: 0, high: 1 }] })
     expect(result.ok).toBe(true)
-    const data = vi.mocked(prisma.taskEstimate.create).mock.calls[0][0].data
+    const data = estimateWritten()
     expect(data.source).toBe('human')
     expect(data.goalImpacts).toEqual([])
-    expect(vi.mocked(prisma.task.update).mock.calls[0][0].data).toMatchObject({ costEstimateSource: 'human' })
+    expect(costWritten()).toMatchObject({ costEstimateSource: 'human' })
   })
 })

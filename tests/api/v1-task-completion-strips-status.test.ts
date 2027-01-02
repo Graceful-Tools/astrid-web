@@ -58,6 +58,7 @@ vi.mock('@/lib/deletion-log', () => ({ audienceForTask: vi.fn(async () => []), r
 
 import { PUT } from '@/app/api/v1/tasks/[id]/route'
 import { prisma } from '@/lib/prisma'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { authenticateAPI, requireScopes, requireTaskAccess } from '@/lib/api-auth-middleware'
 
 const mockPrisma = vi.mocked(prisma, true)
@@ -109,6 +110,8 @@ function updateData() {
 describe('PUT /api/v1/tasks/[id] — completion strips status membership (task db7c6670)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    prisma8.reset()
+    prisma8.answer('Task.first', existing([WORK]))
     mockAuth.mockResolvedValue(auth as never)
     mockRequireScopes.mockReturnValue(undefined as never)
     mockRequireTaskAccess.mockResolvedValue(undefined as never)
