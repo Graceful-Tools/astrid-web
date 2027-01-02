@@ -13,11 +13,9 @@
 import type { CollectionRowOf } from '@prisma/orm-postgres/orm-client'
 import type { Prisma8Client } from '@/lib/prisma8'
 import { TASK_COMMENTS_RESPONSE_LIMIT } from '@/lib/task-query-utils'
+import { TASK_USER_COLUMNS } from '@/lib/user-select'
 
 type Models = Prisma8Client['orm']['public']
-
-/** `taskUserSelect` in lib/user-select.ts. Never include a user without it: the rest is private. */
-export const TASK_USER_COLUMNS = ['id', 'name', 'email', 'image', 'isAIAgent', 'aiAgentType'] as const
 
 /** `SAFE_USER_SELECT`. */
 export const SAFE_USER_COLUMNS = [...TASK_USER_COLUMNS, 'createdAt'] as const

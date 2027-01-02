@@ -2,8 +2,8 @@
 
 import { getPrisma8 } from '@/lib/prisma8'
 import { isUniqueConstraintError } from '@/lib/prisma-errors'
-import { TASK_USER_COLUMNS } from '@/lib/prisma8-shapes'
 import { definedOnly } from '@/lib/prisma-values'
+import { TASK_USER_COLUMNS } from '@/lib/user-select'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { createLogger } from '@/lib/logger'
 

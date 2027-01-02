@@ -223,9 +223,9 @@ describe('shared shapes (ADEV-1722)', () => {
   })
 
   it('name the user columns the Prisma 7 selects name', async () => {
-    const { SAFE_USER_COLUMNS, TASK_USER_COLUMNS } = await import('@/lib/prisma8-shapes')
+    const { SAFE_USER_COLUMNS } = await import('@/lib/prisma8-shapes')
     const { SAFE_USER_SELECT } = await import('@/lib/task-query-utils')
-    const { taskUserSelect } = await import('@/lib/user-select')
+    const { TASK_USER_COLUMNS, taskUserSelect } = await import('@/lib/user-select')
     expect([...TASK_USER_COLUMNS].sort()).toEqual(Object.keys(taskUserSelect).sort())
     expect([...SAFE_USER_COLUMNS].sort()).toEqual(Object.keys(SAFE_USER_SELECT).sort())
   })
