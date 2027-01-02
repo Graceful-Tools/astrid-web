@@ -18,23 +18,18 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskList: { findFirst: vi.fn(), findUnique: vi.fn() },
-    user: { findUnique: vi.fn() },
-  },
-}))
-
 vi.mock('@/lib/favorites', () => ({
   toggleFavorite: vi.fn(),
   hydrateSingleListFavorite: vi.fn(),
 }))
 
 import { setListFavorite } from '@/lib/list-favorite'
-import { prisma } from '@/lib/prisma'
 import { toggleFavorite, hydrateSingleListFavorite } from '@/lib/favorites'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
+/** The access check, which reads only the id, and then the list as it is sent back. */
+const accessCheck = vi.fn()
+const refreshedList = vi.fn()
 const mockToggle = vi.mocked(toggleFavorite)
 const mockHydrate = vi.mocked(hydrateSingleListFavorite)
 
@@ -42,8 +37,10 @@ const LIST = { id: 'list-1', name: 'Work', ownerId: 'owner-1', defaultAssigneeId
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mockPrisma.taskList.findFirst.mockResolvedValue({ ...LIST } as never)
-  mockPrisma.taskList.findUnique.mockResolvedValue({ ...LIST } as never)
+  prisma8.reset()
+  prisma8.answer('TaskList.first', (call: FakeCall) => call.select ? accessCheck(call) : refreshedList(call))
+  accessCheck.mockReturnValue({ id: LIST.id })
+  refreshedList.mockReturnValue({ ...LIST })
 })
 
 describe('setListFavorite (task e0613ae5)', () => {
@@ -58,7 +55,7 @@ describe('setListFavorite (task e0613ae5)', () => {
   })
 
   it('404s a list the user can neither own nor see, without toggling anything', async () => {
-    mockPrisma.taskList.findFirst.mockResolvedValue(null as never)
+    accessCheck.mockReturnValue(null)
 
     const result = await setListFavorite({ userId: 'stranger', listId: 'list-1', isFavorite: true })
 
@@ -69,21 +66,20 @@ describe('setListFavorite (task e0613ae5)', () => {
   it('checks access as owner OR member, of the list or its project', async () => {
     await setListFavorite({ userId: 'u-9', listId: 'list-1', isFavorite: false })
 
-    const where = (mockPrisma.taskList.findFirst.mock.calls[0][0] as never as {
-      where: { id: string; OR: Record<string, unknown>[] }
-    }).where
-    expect(where.id).toBe('list-1')
-    expect(where.OR).toEqual([
-      { ownerId: 'u-9' },
-      { listMembers: { some: { userId: 'u-9' } } },
-      { project: { ownerId: 'u-9' } },
-      { project: { members: { some: { userId: 'u-9' } } } },
+    expect(accessCheck.mock.calls[0][0].where).toEqual([
+      { id: 'list-1' },
+      { or: [
+        { ownerId: { eq: 'u-9' } },
+        { listMembers: { some: { userId: 'u-9' } } },
+        { project: { some: { ownerId: 'u-9' } } },
+        { project: { some: { members: { some: { userId: 'u-9' } } } } },
+      ] },
     ])
   })
 
   it('resolves a real defaultAssignee', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue({ ...LIST, defaultAssigneeId: 'user-7' } as never)
-    mockPrisma.user.findUnique.mockResolvedValue({ id: 'user-7', name: 'Sam' } as never)
+    refreshedList.mockReturnValue({ ...LIST, defaultAssigneeId: 'user-7' })
+    prisma8.answer('User.first', { id: 'user-7', name: 'Sam' })
 
     const result = await setListFavorite({ userId: 'owner-1', listId: 'list-1', isFavorite: true })
 
@@ -95,20 +91,18 @@ describe('setListFavorite (task e0613ae5)', () => {
   it('does NOT look up the "unassigned" sentinel as a user id', async () => {
     // "unassigned" is a sentinel, not an id. Querying it is a guaranteed miss
     // and an avoidable round trip on every list that uses it.
-    mockPrisma.taskList.findUnique.mockResolvedValue({
-      ...LIST, defaultAssigneeId: 'unassigned',
-    } as never)
+    refreshedList.mockReturnValue({ ...LIST, defaultAssigneeId: 'unassigned' })
 
     const result = await setListFavorite({ userId: 'owner-1', listId: 'list-1', isFavorite: true })
 
-    expect(mockPrisma.user.findUnique).not.toHaveBeenCalled()
+    expect(prisma8.calls('User.first')).toEqual([])
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect((result.list as { defaultAssignee: unknown }).defaultAssignee).toBeNull()
   })
 
   it('reports a 500 rather than throwing when the refetch comes back empty', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(null as never)
+    refreshedList.mockReturnValue(null)
 
     const result = await setListFavorite({ userId: 'owner-1', listId: 'list-1', isFavorite: true })
 

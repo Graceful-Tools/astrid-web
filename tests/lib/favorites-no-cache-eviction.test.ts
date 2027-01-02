@@ -11,31 +11,22 @@ const redis = vi.hoisted(() => ({
   RedisCache: { invalidate: { userLists: vi.fn(), userListsAllVersions: vi.fn() }, delPattern: vi.fn(), del: vi.fn() },
 }))
 vi.mock('@/lib/redis', () => redis)
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    userListFavorite: {
-      findFirst: vi.fn(async () => null),
-      upsert: vi.fn(async () => ({})),
-      create: vi.fn(async () => ({})),
-      deleteMany: vi.fn(async () => ({ count: 1 })),
-    },
-  },
-}))
 
 const { toggleFavorite } = await import('@/lib/favorites')
-const { prisma } = await import('@/lib/prisma')
+const { prisma8 } = await import('@/tests/helpers/fake-prisma8')
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  prisma8.reset()
+  prisma8.answer('UserListFavorite.upsert', {})
+  prisma8.answer('UserListFavorite.deleteAndCount', 1)
+})
 
 describe('toggleFavorite cache (AWTD-1320)', () => {
   it.each([true, false])('favourite=%s writes the row and evicts nothing', async isFavorite => {
     await toggleFavorite('u1', 'l1', isFavorite)
 
-    const fav = vi.mocked(prisma.userListFavorite)
-    const wrote = isFavorite
-      ? fav.upsert.mock.calls.length + fav.create.mock.calls.length
-      : fav.deleteMany.mock.calls.length
-    expect(wrote).toBe(1)
+    expect(prisma8.calls(isFavorite ? 'UserListFavorite.upsert' : 'UserListFavorite.deleteAndCount')).toHaveLength(1)
     expect(redis.RedisCache.invalidate.userLists).not.toHaveBeenCalled()
     expect(redis.RedisCache.invalidate.userListsAllVersions).not.toHaveBeenCalled()
     expect(redis.RedisCache.delPattern).not.toHaveBeenCalled()

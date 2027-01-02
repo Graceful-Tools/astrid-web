@@ -9,11 +9,11 @@
  * (Task e0613ae5.)
  */
 
-import { prisma } from '@/lib/prisma'
 import { toggleFavorite, hydrateSingleListFavorite } from '@/lib/favorites'
-import { onListWhere } from '@/lib/list-people'
 import { hydrateSingleListViewPreferences } from '@/lib/list-view-preferences'
-import { safeUserSelect } from '@/lib/user-select'
+import { getPrisma8 } from '@/lib/prisma8'
+import { onList } from '@/lib/prisma8-filters'
+import { PERSON_COLUMNS } from '@/lib/user-select'
 
 /** `defaultAssigneeId` may hold this sentinel instead of a user id. */
 const UNASSIGNED = 'unassigned'
@@ -30,9 +30,8 @@ export async function setListFavorite(args: {
   const { userId, listId, isFavorite } = args
 
   // Somebody on the list — a list the caller cannot see must not gain a favorite row.
-  const list = await prisma.taskList.findFirst({
-    where: { id: listId, ...onListWhere(userId) },
-  })
+  const { orm: { public: models } } = await getPrisma8()
+  const list = await models.TaskList.where({ id: listId }).where(await onList(userId)).select('id').first()
 
   if (!list) {
     return { ok: false, status: 404, error: 'List not found or access denied' }
@@ -40,13 +39,11 @@ export async function setListFavorite(args: {
 
   await toggleFavorite(userId, listId, isFavorite)
 
-  const updatedList = await prisma.taskList.findUnique({
-    where: { id: listId },
-    include: {
-      owner: { select: safeUserSelect },
-      listMembers: { include: { user: { select: safeUserSelect } } },
-    },
-  })
+  const updatedList = await models.TaskList
+    .where({ id: listId })
+    .include('owner', user => user.select(...PERSON_COLUMNS))
+    .include('listMembers', members => members.include('user', user => user.select(...PERSON_COLUMNS)))
+    .first()
 
   if (!updatedList) {
     return { ok: false, status: 500, error: 'Failed to fetch updated list' }
@@ -55,10 +52,7 @@ export async function setListFavorite(args: {
   // Only resolve a real id — "unassigned" is a sentinel and would never match.
   let defaultAssignee = null
   if (updatedList.defaultAssigneeId && updatedList.defaultAssigneeId !== UNASSIGNED) {
-    defaultAssignee = await prisma.user.findUnique({
-      where: { id: updatedList.defaultAssigneeId },
-      select: safeUserSelect,
-    })
+    defaultAssignee = await models.User.where({ id: updatedList.defaultAssigneeId }).select(...PERSON_COLUMNS).first()
   }
 
   const updatedListWithDefaultAssignee = { ...updatedList, defaultAssignee }

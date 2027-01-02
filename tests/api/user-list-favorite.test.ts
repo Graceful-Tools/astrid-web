@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
 /**
  * Tests that per-user favorites are isolated between users.
@@ -8,46 +9,25 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // Per-user state store — shared between mock and tests
 const userFavorites = new Map<string, Map<string, number>>()
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    userListFavorite: {
-      findFirst: vi.fn(async (args: any) => {
-        const userFavs = userFavorites.get(args.where.userId)
-        if (!userFavs || userFavs.size === 0) return null
-        let maxOrder = 0
-        for (const order of userFavs.values()) {
-          if (order > maxOrder) maxOrder = order
-        }
-        return { favoriteOrder: maxOrder }
-      }),
-      findMany: vi.fn(async (args: any) => {
-        const userFavs = userFavorites.get(args.where.userId)
-        if (!userFavs) return []
-        return Array.from(userFavs.entries()).map(([listId, favoriteOrder]) => ({
-          listId,
-          favoriteOrder,
-        }))
-      }),
-      findUnique: vi.fn(async (args: any) => {
-        const { userId, listId } = args.where.userId_listId
-        const userFavs = userFavorites.get(userId)
-        if (!userFavs || !userFavs.has(listId)) return null
-        return { favoriteOrder: userFavs.get(listId) }
-      }),
-      upsert: vi.fn(async (args: any) => {
-        const { userId, listId } = args.where.userId_listId
-        if (!userFavorites.has(userId)) userFavorites.set(userId, new Map())
-        userFavorites.get(userId)!.set(listId, args.create.favoriteOrder)
-        return args.create
-      }),
-      deleteMany: vi.fn(async (args: any) => {
-        const userFavs = userFavorites.get(args.where.userId)
-        if (userFavs) userFavs.delete(args.where.listId)
-        return { count: 1 }
-      }),
-    },
-  },
-}))
+const asked = (call: FakeCall) => call.where[0] as { userId: string; listId: string }
+
+function answerFromStore() {
+  // The person's highest order, which is what toggling asks for.
+  prisma8.answer('UserListFavorite.first', (call: FakeCall) => {
+    const orders = [...(userFavorites.get(asked(call).userId)?.values() ?? [])]
+    return orders.length ? { favoriteOrder: Math.max(...orders) } : null
+  })
+  prisma8.answer('UserListFavorite.all', (call: FakeCall) =>
+    Array.from(userFavorites.get(asked(call).userId) ?? [], ([listId, favoriteOrder]) => ({ listId, favoriteOrder })))
+  prisma8.answer('UserListFavorite.upsert', (call: FakeCall) => {
+    const { create } = call.args[0] as { create: { userId: string; listId: string; favoriteOrder: number } }
+    if (!userFavorites.has(create.userId)) userFavorites.set(create.userId, new Map())
+    userFavorites.get(create.userId)!.set(create.listId, create.favoriteOrder)
+    return create
+  })
+  prisma8.answer('UserListFavorite.deleteAndCount', (call: FakeCall) =>
+    userFavorites.get(asked(call).userId)?.delete(asked(call).listId) ? 1 : 0)
+}
 
 vi.mock('@/lib/redis', () => ({
   RedisCache: {
@@ -59,6 +39,8 @@ import { toggleFavorite, hydrateListFavorites } from '@/lib/favorites'
 
 beforeEach(() => {
   userFavorites.clear()
+  prisma8.reset()
+  answerFromStore()
 })
 
 describe('Per-user favorite isolation', () => {

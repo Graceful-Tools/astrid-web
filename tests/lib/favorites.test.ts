@@ -1,23 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-
-// Mock prisma
-const mockFindFirst = vi.fn()
-const mockFindMany = vi.fn()
-const mockFindUnique = vi.fn()
-const mockUpsert = vi.fn()
-const mockDeleteMany = vi.fn()
-
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    userListFavorite: {
-      findFirst: (...args: any[]) => mockFindFirst(...args),
-      findMany: (...args: any[]) => mockFindMany(...args),
-      findUnique: (...args: any[]) => mockFindUnique(...args),
-      upsert: (...args: any[]) => mockUpsert(...args),
-      deleteMany: (...args: any[]) => mockDeleteMany(...args),
-    },
-  },
-}))
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 // Mock redis
 vi.mock('@/lib/redis', () => ({
@@ -32,55 +14,47 @@ import { toggleFavorite, hydrateListFavorites, hydrateSingleListFavorite } from 
 
 beforeEach(() => {
   vi.clearAllMocks()
+  prisma8.reset()
+  prisma8.answer('UserListFavorite.upsert', {})
+  prisma8.answer('UserListFavorite.deleteAndCount', 1)
 })
 
 describe('toggleFavorite', () => {
   it('creates a UserListFavorite when favoriting', async () => {
-    mockFindFirst.mockResolvedValue({ favoriteOrder: 2 })
-    mockUpsert.mockResolvedValue({})
+    prisma8.answer('UserListFavorite.first', { favoriteOrder: 2 })
 
     await toggleFavorite('user-1', 'list-1', true)
 
-    expect(mockFindFirst).toHaveBeenCalledWith({
-      where: { userId: 'user-1' },
-      orderBy: { favoriteOrder: 'desc' },
-      select: { favoriteOrder: true },
-    })
-    expect(mockUpsert).toHaveBeenCalledWith({
-      where: { userId_listId: { userId: 'user-1', listId: 'list-1' } },
+    expect(prisma8.calls('UserListFavorite.first')).toEqual([expect.objectContaining({
+      where: [{ userId: 'user-1' }],
+      orderBy: [{ favoriteOrder: { desc: true } }],
+      select: ['favoriteOrder'],
+    })])
+    expect(prisma8.calls('UserListFavorite.upsert').map(call => call.args)).toEqual([[{
+      conflictOn: ['userId', 'listId'],
       create: { userId: 'user-1', listId: 'list-1', favoriteOrder: 3 },
       update: { favoriteOrder: 3 },
-    })
+    }]])
   })
 
   it('uses order 1 when user has no existing favorites', async () => {
-    mockFindFirst.mockResolvedValue(null)
-    mockUpsert.mockResolvedValue({})
-
     await toggleFavorite('user-1', 'list-1', true)
 
-    expect(mockUpsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: expect.objectContaining({ favoriteOrder: 1 }),
-      })
-    )
+    expect(prisma8.calls('UserListFavorite.upsert')[0].args[0]).toMatchObject({ create: { favoriteOrder: 1 } })
   })
 
   it('deletes the UserListFavorite when unfavoriting', async () => {
-    mockDeleteMany.mockResolvedValue({ count: 1 })
-
     await toggleFavorite('user-1', 'list-1', false)
 
-    expect(mockDeleteMany).toHaveBeenCalledWith({
-      where: { userId: 'user-1', listId: 'list-1' },
-    })
-    expect(mockUpsert).not.toHaveBeenCalled()
+    expect(prisma8.calls('UserListFavorite.deleteAndCount').map(call => call.where))
+      .toEqual([[{ userId: 'user-1', listId: 'list-1' }]])
+    expect(prisma8.calls('UserListFavorite.upsert')).toEqual([])
   })
 })
 
 describe('hydrateListFavorites', () => {
   it('sets isFavorite and favoriteOrder on each list', async () => {
-    mockFindMany.mockResolvedValue([
+    prisma8.answer('UserListFavorite.all', [
       { listId: 'list-1', favoriteOrder: 1 },
       { listId: 'list-3', favoriteOrder: 2 },
     ])
@@ -104,13 +78,13 @@ describe('hydrateListFavorites', () => {
   it('returns empty array for empty input', async () => {
     const result = await hydrateListFavorites([], 'user-1')
     expect(result).toEqual([])
-    expect(mockFindMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('UserListFavorite.all')).toEqual([])
   })
 })
 
 describe('hydrateSingleListFavorite', () => {
   it('sets isFavorite=true when favorite exists', async () => {
-    mockFindUnique.mockResolvedValue({ favoriteOrder: 5 })
+    prisma8.answer('UserListFavorite.first', { favoriteOrder: 5 })
 
     const list = { id: 'list-1', isFavorite: false, favoriteOrder: null as number | null }
     const result = await hydrateSingleListFavorite(list, 'user-1')
@@ -120,8 +94,6 @@ describe('hydrateSingleListFavorite', () => {
   })
 
   it('sets isFavorite=false when no favorite exists', async () => {
-    mockFindUnique.mockResolvedValue(null)
-
     const list = { id: 'list-1', isFavorite: true, favoriteOrder: 3 as number | null }
     const result = await hydrateSingleListFavorite(list, 'user-1')
 

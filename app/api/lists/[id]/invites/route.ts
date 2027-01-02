@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getUnifiedSession } from "@/lib/session-utils"
-import { prisma } from "@/lib/prisma"
+import { getPrisma8 } from "@/lib/prisma8"
 import { canUserManageMembers, getUserRoleInList, prismaToTaskList } from "@/lib/list-permissions"
 import type { RouteContextParams } from "@/types/next"
 import { createLogger } from '@/lib/logger'
@@ -25,12 +25,8 @@ export async function GET(
     const { id: listId } = await context.params
 
     // Get the list
-    const list = await prisma.taskList.findUnique({
-      where: { id: listId },
-      include: {
-        owner: true,
-      },
-    })
+    const db = await getPrisma8()
+    const list = await db.orm.public.TaskList.where({ id: listId }).first()
 
     if (!list) {
       return NextResponse.json({ error: "List not found" }, { status: 404 })
@@ -45,34 +41,13 @@ export async function GET(
     }
 
     // Get pending invitations for this list
-    const invitations = await prisma.invitation.findMany({
-      where: {
-        listId,
-        status: "PENDING",
-        type: "LIST_SHARING",
-        expiresAt: {
-          gt: new Date(), // Only non-expired invitations
-        },
-      },
-      select: {
-        id: true,
-        email: true,
-        role: true,
-        message: true,
-        createdAt: true,
-        expiresAt: true,
-        sender: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    })
+    const invitations = await db.orm.public.Invitation
+      .where({ listId, status: "PENDING", type: "LIST_SHARING" })
+      .where(invitation => invitation.expiresAt.gt(new Date())) // Only non-expired invitations
+      .select("id", "email", "role", "message", "createdAt", "expiresAt")
+      .include("sender", user => user.select("id", "name", "email"))
+      .orderBy(invitation => invitation.createdAt.desc())
+      .all()
 
     return NextResponse.json({ invites: invitations })
   } catch (error) {

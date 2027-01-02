@@ -24,7 +24,6 @@ vi.mock('@/lib/prisma', () => ({
     taskList: { create: vi.fn(), findMany: vi.fn(), update: vi.fn() },
     task: { findMany: vi.fn() },
     listMember: { create: vi.fn(), createMany: vi.fn() },
-    invitation: { create: vi.fn() },
     user: {
       create: vi.fn(),
       createMany: vi.fn(),
@@ -72,6 +71,7 @@ import { POST as v1POST } from '@/app/api/v1/lists/route'
 import { prisma } from '@/lib/prisma'
 import { getUnifiedSession } from '@/lib/session-utils'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const mockPrisma = vi.mocked(prisma, true)
 const mockSession = vi.mocked(getUnifiedSession)
@@ -97,6 +97,7 @@ function v1Req(body: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  prisma8.reset()
   mockSession.mockResolvedValue(
     row({ user: { id: USER, email: 'jon@example.com', name: null, image: null } }),
   )
@@ -219,7 +220,7 @@ describe('legacy POST /api/lists batches list creation members', () => {
   // It used to make an account for the address, and mail a link that nothing accepts (ADEV-1488).
   it('invites an address with no account once, without making an account for it', async () => {
     mockPrisma.user.findMany.mockResolvedValue(rows([]))
-    mockPrisma.invitation.create.mockResolvedValue(row({ id: 'invite', token: 'inv_1' }))
+    prisma8.answer('Invitation.create', { id: 'invite', token: 'inv_1' })
 
     const res = await legacyPOST(legacyReq({
       name: 'Work',
@@ -229,10 +230,9 @@ describe('legacy POST /api/lists batches list creation members', () => {
 
     expect(res.status).toBe(200)
     expect(mockPrisma.user.createMany).not.toHaveBeenCalled()
-    expect(mockPrisma.invitation.create).toHaveBeenCalledTimes(1)
-    expect(mockPrisma.invitation.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ email: 'new@example.com', listId: 'list-1', type: 'LIST_SHARING' }),
-    })
+    expect(prisma8.calls('Invitation.create').map(call => call.args)).toEqual([[
+      expect.objectContaining({ email: 'new@example.com', listId: 'list-1', type: 'LIST_SHARING' }),
+    ]])
     expect(mockPrisma.listMember.createMany).toHaveBeenCalledWith({
       data: [{ listId: 'list-1', userId: USER, role: 'admin' }],
       skipDuplicates: true,

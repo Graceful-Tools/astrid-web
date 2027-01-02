@@ -2,37 +2,36 @@
  * Per-user list favorites — read/write helpers for UserListFavorite table.
  */
 
-import type { Prisma } from '@prisma/client'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import type { Prisma8Transaction } from '@/lib/prisma8-transaction'
 
 /**
  * Toggle a list as favorite for a specific user.
- * When favoriting, assigns the next available order.
+ * When favoriting, assigns the next available order. Pass `tx` to write inside a transaction.
  */
 export async function toggleFavorite(
   userId: string,
   listId: string,
   isFavorite: boolean,
-  db: Prisma.TransactionClient = prisma
+  tx?: Prisma8Transaction
 ): Promise<void> {
+  const { UserListFavorite } = (tx ?? await getPrisma8()).orm.public
   if (isFavorite) {
     // Find current max order for this user
-    const max = await db.userListFavorite.findFirst({
-      where: { userId },
-      orderBy: { favoriteOrder: 'desc' },
-      select: { favoriteOrder: true },
-    })
+    const max = await UserListFavorite
+      .where({ userId })
+      .orderBy(favorite => favorite.favoriteOrder.desc())
+      .select('favoriteOrder')
+      .first()
     const nextOrder = (max?.favoriteOrder ?? 0) + 1
 
-    await db.userListFavorite.upsert({
-      where: { userId_listId: { userId, listId } },
+    await UserListFavorite.upsert({
+      conflictOn: ['userId', 'listId'],
       create: { userId, listId, favoriteOrder: nextOrder },
       update: { favoriteOrder: nextOrder },
     })
   } else {
-    await db.userListFavorite.deleteMany({
-      where: { userId, listId },
-    })
+    await UserListFavorite.where({ userId, listId }).deleteAndCount()
   }
 
   // No cache eviction: both list GETs hydrate favourites AFTER the cache read,
@@ -48,10 +47,8 @@ export async function hydrateListFavorites<
 >(lists: T[], userId: string): Promise<T[]> {
   if (lists.length === 0) return lists
 
-  const favorites = await prisma.userListFavorite?.findMany({
-    where: { userId },
-    select: { listId: true, favoriteOrder: true },
-  }) ?? []
+  const db = await getPrisma8()
+  const favorites = await db.orm.public.UserListFavorite.where({ userId }).select('listId', 'favoriteOrder').all()
 
   const favMap = new Map(favorites.map((f) => [f.listId, f.favoriteOrder]))
 
@@ -75,10 +72,8 @@ export async function hydrateListFavorites<
 export async function hydrateSingleListFavorite<
   T extends { id: string; isFavorite?: boolean; favoriteOrder?: number | null }
 >(list: T, userId: string): Promise<T> {
-  const fav = await prisma.userListFavorite?.findUnique({
-    where: { userId_listId: { userId, listId: list.id } },
-    select: { favoriteOrder: true },
-  }) ?? null
+  const db = await getPrisma8()
+  const fav = await db.orm.public.UserListFavorite.where({ userId, listId: list.id }).select('favoriteOrder').first()
 
   list.isFavorite = !!fav
   list.favoriteOrder = fav?.favoriteOrder ?? null

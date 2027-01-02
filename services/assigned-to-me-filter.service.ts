@@ -9,6 +9,7 @@ import { createDefaultList } from '@/lib/default-lists'
 import { broadcastListEvent, V1_LIST_READ_INCLUDE } from '@/lib/lists/v1-list-shape'
 import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
+import { prisma8Transaction } from '@/lib/prisma8-transaction'
 import { RedisCache } from '@/lib/redis'
 
 const log = createLogger('services.assigned-to-me-filter')
@@ -16,12 +17,11 @@ const log = createLogger('services.assigned-to-me-filter')
 /** Best-effort: the agent IS on, so nothing here may tell the caller it failed. */
 export async function giveAssignedToMeFilter(userId: string): Promise<void> {
   try {
-    const given = await prisma.$transaction(async tx => {
+    const given = await prisma8Transaction(async tx => {
       // The claim and the filter commit together: two agents at once make one, and a failure none.
-      const { count } = await tx.user.updateMany({
-        where: { id: userId, isAIAgent: false, assignedToMeFilterAt: null },
-        data: { assignedToMeFilterAt: new Date() },
-      })
+      const count = await tx.orm.public.User
+        .where({ id: userId, isAIAgent: false, assignedToMeFilterAt: null })
+        .updateAndCount({ assignedToMeFilterAt: new Date() })
       return count === 1 ? createDefaultList(userId, 'assigned-to-me', tx) : null
     })
     if (!given) return

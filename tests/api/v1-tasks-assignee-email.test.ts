@@ -13,6 +13,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { mockPrisma } from '../setup'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { GET } from '@/app/api/v1/tasks/route'
 import { authenticateAPI, requireScopes } from '@/lib/api-auth-middleware'
 import { BRAND } from '@/lib/brand/config'
@@ -32,7 +33,8 @@ beforeEach(() => {
   } as never)
   vi.mocked(requireScopes).mockImplementation(() => {})
   mockPrisma.task.findMany.mockResolvedValue([] as never)
-  mockPrisma.user.findMany.mockResolvedValue([] as never)
+  prisma8.reset()
+  prisma8.answer('User.all', [])
   mockPrisma.task.count?.mockResolvedValue?.(0 as never)
 })
 
@@ -47,14 +49,10 @@ function whereFromLastCall() {
 describe('GET /api/v1/tasks — assigneeEmail (AWTD-1020)', () => {
   it('AWTD-1020: filters on the assignee\'s email, case-insensitively', async () => {
     const typed = `Claude@${BRAND.agentEmailDomain.toUpperCase()}`
-    mockPrisma.user.findMany.mockResolvedValue([
-      { id: 'agent-claude', email: typed.toLowerCase(), isAIAgent: true },
-    ] as never)
+    prisma8.answer('User.all', [{ id: 'agent-claude', email: typed.toLowerCase(), isAIAgent: true }])
     await get(`?assigneeEmail=${encodeURIComponent(typed)}&limit=1`)
 
-    expect(mockPrisma.user.findMany.mock.calls.at(-1)?.[0]?.where).toEqual({
-      email: { equals: typed, mode: 'insensitive' },
-    })
+    expect(prisma8.calls('User.all').at(-1)?.where).toEqual([{ email: { ilike: typed } }])
     // An agent's address is no secret, so nothing narrows it further (ADEV-1600).
     expect(whereFromLastCall()?.AND).toEqual([{ OR: [{ assigneeId: { in: ['agent-claude'] } }] }])
   })
@@ -71,6 +69,6 @@ describe('GET /api/v1/tasks — assigneeEmail (AWTD-1020)', () => {
     await get('?limit=10')
 
     expect(whereFromLastCall()).not.toHaveProperty('AND')
-    expect(mockPrisma.user.findMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('User.all')).toEqual([])
   })
 })

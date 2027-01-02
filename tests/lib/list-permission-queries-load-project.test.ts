@@ -62,15 +62,6 @@ function requestedProject() {
 beforeEach(() => vi.clearAllMocks())
 
 const ENTRY_POINTS: Array<[string, () => Promise<unknown>]> = [
-  ['inviteToList', async () => {
-    const { inviteToList } = await import('@/lib/list-invite')
-    await inviteToList({
-      listId: 'l1',
-      inviter: { id: 'caller', email: 'c@e.com', name: 'C' } as never,
-      email: 'x@e.com',
-      role: 'member',
-    } as never)
-  }],
   ['POST /api/lists/:id/upload-image', async () => {
     const { POST } = await import('@/app/api/lists/[id]/upload-image/route')
     const form = new FormData()
@@ -107,13 +98,28 @@ describe('permission-bearing list loads include the project (AWTD-1321)', () => 
     expect(requestedProject()).toEqual(PROJECT_ACCESS_INCLUDE.project)
   })
 
-  // On Prisma 8, where the shape is `projectAccess` in lib/prisma8-shapes.ts.
-  it('setListManualOrder, which also loads listType (status-list inheritance)', async () => {
-    const { setListManualOrder } = await import('@/lib/list-manual-order')
+  // On Prisma 8, where the shape is `projectAccess` in lib/prisma8-shapes.ts. Status-list inheritance
+  // needs listType too, which a query that selects nothing loads with every other column.
+  it.each<[string, () => Promise<unknown>]>([
+    ['inviteToList', async () => {
+      const { inviteToList } = await import('@/lib/list-invite')
+      await inviteToList({
+        listId: 'l1',
+        inviter: { id: 'caller', email: 'c@e.com', name: 'C' } as never,
+        email: 'x@e.com',
+        role: 'member',
+      } as never)
+    }],
+    ['setListManualOrder', async () => {
+      const { setListManualOrder } = await import('@/lib/list-manual-order')
+      await setListManualOrder({ listId: 'l1', userId: 'caller', order: [] })
+    }],
+  ])('%s, on Prisma 8', async (_name, run) => {
+    prisma8.reset()
     prisma8.answer('TaskList.first', null)
-    await setListManualOrder({ listId: 'l1', userId: 'caller', order: [] })
+    await run()
     const [query] = prisma8.calls('TaskList.first')
-    expect(query.select).toContain('listType')
+    expect(query.select ?? ['listType']).toContain('listType')
     expect(query.include?.project).toEqual({
       where: [],
       select: ['id', 'ownerId'],

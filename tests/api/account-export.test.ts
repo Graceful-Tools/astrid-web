@@ -3,6 +3,7 @@ import { NextRequest } from "next/server"
 import { GET } from "@/app/api/v1/users/me/export/route"
 import { authenticateAPI, UnauthorizedError } from "@/lib/api-auth-middleware"
 import { prisma } from "@/lib/prisma"
+import { prisma8 } from "@/tests/helpers/fake-prisma8"
 
 vi.mock("@/lib/api-auth-middleware", () => {
   class UnauthorizedError extends Error {
@@ -23,9 +24,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     user: {
       findUnique: vi.fn()
-    },
-    // The lists they are on through a project (ADEV-1580): none here.
-    taskList: { findMany: vi.fn(async () => []) }
+    }
   }
 }))
 
@@ -78,6 +77,8 @@ describe("Account Export API", () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    // The lists they are on through a project (ADEV-1580): none here.
+    prisma8.answer("TaskList.all", [])
   })
 
   describe("JSON Export", () => {

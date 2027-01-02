@@ -5,20 +5,25 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const db = vi.hoisted(() => ({
-  taskList: { findMany: vi.fn() }, task: { findMany: vi.fn() },
-  chatChannel: { findMany: vi.fn() }, user: { findMany: vi.fn() },
-}))
-vi.mock('@/lib/prisma', () => ({ prisma: db }))
-
 import { findAddresses, hideProjectAddresses, splitByAddresses } from '@/lib/project-addresses'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
+
+const readLists = vi.hoisted(() => vi.fn())
+const readUsers = vi.fn()
+// Which lists may be named (lib/hidden-task-lists.ts) is still read with Prisma 7.
+vi.mock('@/lib/prisma', () => ({ prisma: { taskList: { findMany: readLists } } }))
 
 const ann = { id: 'ann', name: 'Ann', email: 'ann@example.test' }
 const emails = (value: unknown) => findAddresses(value).map(found => found.email)
 const inProject = { id: 'L1', ownerId: 'owner', listMembers: [{ userId: 'guest' }], project: { ownerId: 'ann', members: [] } }
 
 beforeEach(() => {
-  for (const model of Object.values(db)) model.findMany.mockReset().mockResolvedValue([])
+  for (const read of [readLists, readUsers]) read.mockReset().mockResolvedValue([])
+  prisma8.reset()
+  prisma8.answer('TaskList.all', readLists)
+  prisma8.answer('User.all', readUsers)
+  prisma8.answer('Task.all', [])
+  prisma8.answer('ChatChannel.all', [])
 })
 
 describe('finding addresses', () => {
@@ -37,18 +42,18 @@ describe('finding addresses', () => {
   })
 
   it('asks the database nothing for a list in no project beyond that', async () => {
-    db.taskList.findMany.mockResolvedValue([{ id: 'L9', ownerId: 'guest', listMembers: [], project: null }])
+    readLists.mockResolvedValue([{ id: 'L9', ownerId: 'guest', listMembers: [], project: null }])
     const task = { id: 't', listIds: ['L9'], creator: ann }
     expect(await hideProjectAddresses('guest', task)).toBe(task)
     // Once for the address, once for whether the list itself may be named (ADEV-1623).
-    expect(db.taskList.findMany).toHaveBeenCalledTimes(2)
+    expect(readLists).toHaveBeenCalledTimes(2)
     await hideProjectAddresses('guest', { id: 't', title: 'nobody in it, on no list' })
-    expect(db.taskList.findMany).toHaveBeenCalledTimes(2)
+    expect(readLists).toHaveBeenCalledTimes(2)
   })
 })
 
 describe('hiding them', () => {
-  beforeEach(() => { db.taskList.findMany.mockResolvedValue([inProject]) })
+  beforeEach(() => { readLists.mockResolvedValue([inProject]) })
 
   it('leaves the field out, keeps the person, and does not touch the original', async () => {
     const task = { id: 't', listIds: ['L1'], creator: ann, dueDateTime: new Date(0) }
@@ -57,7 +62,7 @@ describe('hiding them', () => {
   })
 
   it('does not let an address through as a name, nor in a comment Astrid wrote', async () => {
-    db.user.findMany.mockResolvedValue([{ id: 'ann', email: ann.email }, { id: 'owner', email: 'owner@example.test' }])
+    readUsers.mockResolvedValue([{ id: 'ann', email: ann.email }, { id: 'owner', email: 'owner@example.test' }])
     const seen = await hideProjectAddresses('guest', {
       taskId: 't', task: { id: 't', listId: 'L1', assignerName: ann.email }, updaterName: 'owner@example.test',
       comments: [{ id: 'c', authorId: null, content: `${ann.email} created this task. owner@example.test moved it.` }],
@@ -94,14 +99,14 @@ describe('hiding them', () => {
   })
 
   it('hides every address but your own when the lists cannot be read', async () => {
-    db.taskList.findMany.mockRejectedValue(new Error('down'))
+    readLists.mockRejectedValue(new Error('down'))
     const task = { id: 't', listIds: ['L1'], creator: ann }
     expect((await hideProjectAddresses('guest', task)).creator).toEqual({ id: 'ann', name: 'Ann' })
     expect((await hideProjectAddresses('ann', task)).creator).toBe(ann)
   })
 
   it('ADEV-1623: names only lists the payload shows the reader to be on when the lists cannot be read', async () => {
-    db.taskList.findMany.mockRejectedValue(new Error('down'))
+    readLists.mockRejectedValue(new Error('down'))
     const mine = { id: 'L1', name: 'Mine', ownerId: 'owner', listMembers: [{ userId: 'guest' }] }
     const task = {
       id: 't', listIds: ['L1', 'L2'], lists: [mine, { id: 'L2', name: 'Secret' }],

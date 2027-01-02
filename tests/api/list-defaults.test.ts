@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { GET, POST } from '@/app/api/lists/route'
 import { mockPrisma } from '../setup'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { visiblePublicListWhere } from '@/lib/public-list-org-scope'
 
 // Mock Redis more explicitly for this test file
@@ -58,7 +59,10 @@ describe('/api/lists - List Defaults', () => {
     mockPrisma.taskList.create.mockReset()
     mockPrisma.user.findUnique.mockReset()
     mockRedisCache.getOrSet.mockReset()
-    
+    // No list here is in a project, so nobody's address is hidden (lib/project-addresses.ts).
+    prisma8.reset()
+    prisma8.answer('TaskList.all', [])
+
     // Set up default Redis behavior to pass through to fetchFn
     mockRedisCache.getOrSet.mockImplementation((key, fetchFn) => fetchFn())
   })

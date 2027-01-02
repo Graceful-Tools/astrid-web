@@ -31,14 +31,6 @@ vi.mock('@/lib/rate-limiter', () => ({
   inviteRateLimiter: { checkRateLimitByKeyAsync },
 }))
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskList: { findUnique: vi.fn() },
-    user: { findUnique: vi.fn() },
-    invitation: { findFirst: vi.fn(), create: vi.fn() },
-  },
-}))
-
 vi.mock('@/lib/email', () => ({ sendListInvitationEmail: vi.fn() }))
 
 vi.mock('@/lib/api-auth-middleware', () => {
@@ -58,11 +50,10 @@ vi.mock('@/lib/api-auth-middleware', () => {
 })
 
 import { POST } from '@/app/api/v1/lists/[id]/invite/route'
-import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { sendListInvitationEmail } from '@/lib/email'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
 const mockSendEmail = vi.mocked(sendListInvitationEmail)
 
@@ -92,15 +83,16 @@ beforeEach(() => {
   checkRateLimitByKeyAsync.mockResolvedValue({
     allowed: true, remaining: 29, resetTime: Date.now() + 3_600_000, total: 30,
   })
-  mockPrisma.taskList.findUnique.mockResolvedValue({
+  prisma8.reset()
+  prisma8.answer('TaskList.first', {
     id: 'list-1', name: 'Work', ownerId: OWNER.id, owner: OWNER, listMembers: [],
-  } as never)
-  mockPrisma.user.findUnique.mockResolvedValue(null as never)
-  mockPrisma.invitation.findFirst.mockResolvedValue(null as never)
-  mockPrisma.invitation.create.mockResolvedValue({
+  })
+  prisma8.answer('User.first', null)
+  prisma8.answer('Invitation.first', null)
+  prisma8.answer('Invitation.create', {
     id: 'inv-1', email: 'new@example.com', role: 'member',
     type: 'LIST_SHARING', token: 'inv_x', createdAt: new Date('2026-08-13T00:00:00.000Z'),
-  } as never)
+  })
 })
 
 describe('POST /api/v1/lists/:id/invite — rate limit (task e0613ae5)', () => {
@@ -116,7 +108,7 @@ describe('POST /api/v1/lists/:id/invite — rate limit (task e0613ae5)', () => {
     expect(response.headers.get('Retry-After')).toBeTruthy()
 
     // The point of the limit: no invitation row, and no email sent.
-    expect(mockPrisma.invitation.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('Invitation.create')).toEqual([])
     expect(mockSendEmail).not.toHaveBeenCalled()
   })
 
@@ -130,7 +122,7 @@ describe('POST /api/v1/lists/:id/invite — rate limit (task e0613ae5)', () => {
     const response = await POST(req({ email: 'new@example.com', role: 'member' }) as never, ctx as never)
 
     expect(response.status).toBe(200)
-    expect(mockPrisma.invitation.create).toHaveBeenCalled()
+    expect(prisma8.calls('Invitation.create')).toHaveLength(1)
   })
 
   it('checks the limit BEFORE doing any work', async () => {
@@ -143,6 +135,6 @@ describe('POST /api/v1/lists/:id/invite — rate limit (task e0613ae5)', () => {
 
     await POST(req({ email: 'new@example.com', role: 'member' }) as never, ctx as never)
 
-    expect(mockPrisma.taskList.findUnique).not.toHaveBeenCalled()
+    expect(prisma8.calls('TaskList.first')).toEqual([])
   })
 })

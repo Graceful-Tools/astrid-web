@@ -137,6 +137,18 @@ describe('the Assigned to Me filter (ADEV-1743)', () => {
     expect(await filtersOf(claude.id)).toEqual([])
   })
 
+  it('leaves nothing behind when its transaction fails (ADEV-1771)', async () => {
+    const ada = await person()
+    const { createDefaultList } = await import('@/lib/default-lists')
+    const { prisma8Transaction } = await import('@/lib/prisma8-transaction')
+    await expect(prisma8Transaction(async tx => {
+      await createDefaultList(ada.id, 'assigned-to-me', tx)
+      throw new Error('later step failed')
+    })).rejects.toThrow('later step failed')
+    expect(await filtersOf(ada.id)).toEqual([])
+    expect(await prisma.userListFavorite.count({ where: { userId: ada.id } })).toBe(0)
+  })
+
   it('stays deleted when they turn on another agent', async () => {
     const ada = await person()
     await addToList(ada.id)

@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
 import { repoFiles } from '@/tests/helpers/repo-files'
 
 /** Files that import the Prisma 7 client or its types. Lower it when a file moves. */
-const CEILING = 431
+const CEILING = 420
 
 /**
  * How far the count may fall below CEILING before this asks for a lower one. Not zero, because steps
@@ -30,8 +30,7 @@ const PRISMA_7 = /(?:from|import|import\(|require\()\s*['"](?:@prisma\/client|(?
  * conflict with every pull request that lowers it. Take a file off when it moves.
  */
 const SHARES_A_PRISMA_7_TRANSACTION = [
-  // One transaction with lib/favorites.ts; they move together (ADEV-1743, ADEV-1771).
-  'lib/default-lists.ts',
+  // Its transaction has moved. It still reads the list shape that moves in ADEV-1775 (ADEV-1743).
   'services/assigned-to-me-filter.service.ts',
 ]
 

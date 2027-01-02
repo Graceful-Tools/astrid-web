@@ -8,7 +8,7 @@
  * WHEN THIS FAILS, use the helper:
  *   - "who hears about this?"         → listPeopleIds / taskPeopleIds (load LIST_PEOPLE_SELECT), or
  *                                       readPeopleOnLists when the row itself goes on the wire
- *   - "which lists is this person on?" → onListWhere(userId)
+ *   - "which lists is this person on?" → onList(userId), or onListWhere(userId) on Prisma 7
  *   - "what may they do?"              → lib/list-permissions.ts, with the project loaded
  * Add a file below only when it is about the SEATS themselves, and say why.
  */
@@ -18,8 +18,8 @@ import { describe, expect, it } from 'vitest'
 
 const ROOT = process.cwd()
 
-/** A Prisma filter on somebody's seat. */
-const SEAT_FILTER = /listMembers:\s*\{\s*(some|none)\b/
+/** A filter on somebody's seat: Prisma 7's, then Prisma 8's. */
+const SEAT_FILTER = /listMembers:\s*\{\s*(some|none)\b|listMembers\s*\.(some|none|every)\(/
 /** Walking the seats of a loaded list. */
 const SEAT_WALK = /listMembers\b(\s*\?\?\s*\[\]\s*\))?\??\s*\.(forEach|map|flatMap|some|find|filter)\(|of \(?[\w.]+\.listMembers\b/
 /** Hiding from the compiler that a list was loaded without its project. */
@@ -29,6 +29,7 @@ const readsSeats = (source: string) => [SEAT_FILTER, SEAT_WALK, CAST_AWAY].some(
 
 const ABOUT_THE_SEATS: Record<string, string> = {
   'lib/list-people.ts': 'the helper',
+  'lib/prisma8-filters.ts': 'onListWhere and listVisibilityWhere for Prisma 8',
   'lib/list-permissions.ts': 'the permission rule and its queries, project included',
   'lib/core-rules/list-permissions-decider.ts': 'hands the seats and the project to astrid-core',
   'lib/list-project-moves.ts': "moving a list asks for the list's OWN admin (rule R6)",
@@ -74,7 +75,8 @@ describe('who is on a list comes from lib/list-people.ts (ADEV-1580)', () => {
   it.each([
     ['a filter', 'where: { OR: [{ ownerId: userId }, { listMembers: { some: { userId } } }] }'],
     ['a filter over lines', 'listMembers: {\n  some: { userId } }'],
-    ['a loop', 'list.listMembers.forEach(m => ids.add(m.userId))'],
+    ['a Prisma 8 filter', 'where(list => list.listMembers.none({ userId }))'],
+    ['a loop','list.listMembers.forEach(m => ids.add(m.userId))'],
     ['an optional loop', 'list.listMembers?.map(m => m.userId)'],
     ['a defaulted loop', '(list.listMembers ?? []).map(m => m.userId)'],
     ['a for loop', 'for (const m of list.listMembers) ids.add(m.userId)'],

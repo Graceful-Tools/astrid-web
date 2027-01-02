@@ -1,7 +1,7 @@
-import type { Prisma } from '@prisma/client'
 import { brandListCaption } from './brand/copy'
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
-import { prisma } from "./prisma"
+import { getPrisma8 } from '@/lib/prisma8'
+import type { Prisma8Transaction } from '@/lib/prisma8-transaction'
 import { getConsistentDefaultImage } from "./default-images"
 import { toggleFavorite } from "./favorites"
 import { createLogger } from '@/lib/logger'
@@ -56,39 +56,35 @@ const DEFAULT_LISTS = {
     filterAssignedBy: "not_current_user",
     color: "#10b981"
   }),
-} satisfies Record<string, (userId: string) => Prisma.TaskListUncheckedCreateInput>
+}
 
 export type DefaultListType = keyof typeof DEFAULT_LISTS
 
 /** The ones every new account starts with. */
 export const STARTER_LISTS: readonly DefaultListType[] = ["today", "not-in-list", "assigned"]
 
-/** Create one default saved filter: brand caption, consistent image, favourited. The caller announces it. */
-export async function createDefaultList(userId: string, type: DefaultListType, db: Prisma.TransactionClient = prisma) {
+/** Create one default saved filter: brand caption, consistent image, favourited. The caller announces it. Pass `tx` to write inside a transaction. */
+export async function createDefaultList(userId: string, type: DefaultListType, tx?: Prisma8Transaction) {
+  const db = tx ?? await getPrisma8()
   const data = DEFAULT_LISTS[type](userId)
   // A brand may caption its starter lists in its own voice. Applied here rather
   // than in the literals above so an override is per-field: a partner can rename
   // "I've Assigned" without also having to restate its description.
   // Task 97208a72.
   const caption = brandListCaption(type)
-  const list = await db.taskList.create({
-    data: {
-      ...data,
-      virtualListType: type,
-      name: caption?.name?.trim() || data.name,
-      description: caption?.description?.trim() || data.description,
-    }
+  const list = await db.orm.public.TaskList.create({
+    ...data,
+    virtualListType: type,
+    name: caption?.name?.trim() || data.name,
+    description: caption?.description?.trim() || data.description,
   })
 
   // Assign consistent default image based on list ID
   const consistentImage = getConsistentDefaultImage(list.id)
-  await db.taskList.update({
-    where: { id: list.id },
-    data: { imageUrl: consistentImage.filename }
-  })
+  await db.orm.public.TaskList.where({ id: list.id }).updateFirst({ imageUrl: consistentImage.filename })
 
   // Favorite this default list for the user
-  await toggleFavorite(userId, list.id, true, db)
+  await toggleFavorite(userId, list.id, true, tx)
   log.info(`[DefaultLists] Created default list "${list.name}" with image ${consistentImage.filename}`)
   return list
 }
