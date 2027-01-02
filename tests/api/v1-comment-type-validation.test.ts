@@ -29,13 +29,12 @@ vi.mock('@/lib/api-auth-wrapper', () => ({
       handler(req, { userId: 'user-1', scopes: ['comments:write'] }, ctx),
 }))
 
-const commentCreate = vi.hoisted(() => vi.fn())
+import { prisma8 } from '../helpers/fake-prisma8'
+
 const taskFindUnique = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    comment: { create: commentCreate, findFirst: vi.fn(), findMany: vi.fn() },
     task: { findUnique: taskFindUnique },
-    secureFile: { findUnique: vi.fn() },
     user: { findUnique: vi.fn() },
     aIAgent: { findUnique: vi.fn() },
   },
@@ -71,13 +70,17 @@ describe('V1CommentType guard (task 87e19910)', () => {
 describe('POST /api/v1/tasks/:id/comments validates type (task 87e19910)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    taskFindUnique.mockResolvedValue({
+    prisma8.reset()
+    const task = {
       id: 'task-1',
       creatorId: 'user-1',
       assigneeId: null,
       isPrivate: false,
       lists: [{ id: 'list-1', privacy: 'PRIVATE', ownerId: 'user-1', listMembers: [] }],
-    })
+    }
+    taskFindUnique.mockResolvedValue(task) // `task-1` is looked up as an identifier first.
+    prisma8.answer('Task.first', task)
+    prisma8.answer('User.first', null)
   })
 
   function post(body: unknown) {
@@ -100,7 +103,7 @@ describe('POST /api/v1/tasks/:id/comments validates type (task 87e19910)', () =>
     // The message must name the accepted values — a bare "invalid type" leaves
     // the caller guessing at a case-sensitive enum.
     expect(body.error).toContain('TEXT')
-    expect(commentCreate).not.toHaveBeenCalled()
+    expect(prisma8.calls('Comment.create')).toEqual([])
   })
 
   it('400s on the lower-case spelling of a real type', async () => {
@@ -111,11 +114,11 @@ describe('POST /api/v1/tasks/:id/comments validates type (task 87e19910)', () =>
     } as never)
 
     expect(response.status).toBe(400)
-    expect(commentCreate).not.toHaveBeenCalled()
+    expect(prisma8.calls('Comment.create')).toEqual([])
   })
 
   it('still defaults to TEXT when type is omitted', async () => {
-    commentCreate.mockResolvedValue({
+    prisma8.answer('Comment.create', {
       id: 'c1', content: 'hi', type: 'TEXT', createdAt: new Date(), updatedAt: new Date(),
       authorId: 'user-1', taskId: 'task-1', parentCommentId: null, author: null, secureFiles: [],
     })
@@ -125,8 +128,6 @@ describe('POST /api/v1/tasks/:id/comments validates type (task 87e19910)', () =>
       params: Promise.resolve({ id: 'task-1' }),
     } as never)
 
-    expect(commentCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ type: 'TEXT' }) })
-    )
+    expect(prisma8.calls('Comment.create')).toMatchObject([{ args: [{ type: 'TEXT' }] }])
   })
 })

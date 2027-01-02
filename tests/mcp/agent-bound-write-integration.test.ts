@@ -7,6 +7,7 @@ import { agentEmail } from '@/lib/brand/agent-emails'
 import AstridMCPServerOAuth from '@/mcp/mcp-server-oauth'
 import { createCommentWithSideEffects } from '@/services/comment.service'
 import { rowWith } from '../fixtures/prisma-rows'
+import { prisma8 } from '../helpers/fake-prisma8'
 import { mockGetServerSession, mockPrisma } from '../setup'
 
 vi.mock('@/services/comment.service', () => ({ createCommentWithSideEffects: vi.fn() }))
@@ -26,17 +27,18 @@ beforeEach(() => {
   vi.stubEnv('ASTRID_AGENT_ID', '')
   vi.stubEnv('ASTRID_AGENT_ID_COPILOT', '')
   mockGetServerSession.mockResolvedValue(null)
-  mockPrisma.task.findUnique.mockResolvedValue(rowWith({
+  prisma8.reset()
+  prisma8.answer('Task.first', {
     id: TASK_ID,
     title: 'Smoke task',
     creatorId: OWNER.id,
     assigneeId: null,
     assignee: null,
     lists: [],
-  }))
+  })
   mockCreateComment.mockResolvedValue({
     kind: 'created',
-    comment: { id: 'comment-id', authorId: COPILOT.id },
+    comment: rowWith({ id: 'comment-id', authorId: COPILOT.id }),
   })
 })
 

@@ -6,7 +6,6 @@
  * DELETE /api/v1/comments/:id - Delete a comment
  */
 
-import type { Prisma } from '@prisma/client'
 import { NextResponse } from 'next/server'
 import {
   routeIdParamsSchema,
@@ -15,16 +14,15 @@ import {
 import { parseJsonBody, parseRouteParams } from '@/lib/api-validation'
 import type { V1ResponseMeta } from '@/lib/api-contracts/v1-ios-shapes'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { commentAlone, commentForPermission, type CommentEdited } from '@/lib/prisma8-shapes'
 import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-events'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { nameCommentAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { hideProjectAddresses } from '@/lib/project-addresses'
 import { userCanAccessTask } from "@/services/task.service"
-import { TASK_ACCESS_PROJECT } from "@/services/task-access"
 import { canDeleteComment } from "@/lib/comment-permissions"
-import { LIST_PEOPLE_SELECT, LIST_PROJECT_PEOPLE } from "@/lib/list-people"
 import {
   deleteCommentWithSideEffects,
   updateCommentWithSideEffects,
@@ -34,27 +32,8 @@ const log = createLogger('v1.comments.id')
 
 type RouteContext = { params: Promise<{ id: string }> }
 
-const COMMENT_UPDATE_INCLUDE = {
-  author: {
-    select: { id: true, name: true, email: true, image: true },
-  },
-  secureFiles: {
-    select: {
-      id: true,
-      originalName: true,
-      mimeType: true,
-      fileSize: true,
-      createdAt: true,
-    },
-  },
-} satisfies Prisma.CommentInclude
-
-type CommentMutationDto = Prisma.CommentGetPayload<{
-  include: typeof COMMENT_UPDATE_INCLUDE
-}>
-
 interface V1CommentMutationResponse {
-  comment: CommentMutationDto
+  comment: CommentEdited
   meta: V1ResponseMeta
 }
 
@@ -69,34 +48,10 @@ export const GET = withAuth<RouteContext>(
     if (!parsedParams.ok) return parsedParams.response
     const { id } = parsedParams.data
 
-    const comment = await prisma.comment.findUnique({
-      where: { id },
-      include: {
-        author: {
-          select: { id: true, name: true, email: true, image: true }
-        },
-        secureFiles: true,
-        task: {
-          select: {
-            id: true,
-            creatorId: true,
-            assigneeId: true,
-            lists: {
-              select: {
-                id: true,
-                ownerId: true,
-                listMembers: {
-                  select: { userId: true }
-                },
-                project: TASK_ACCESS_PROJECT
-              }
-            }
-          }
-        }
-      }
-    })
+    const db = await getPrisma8()
+    const comment = await commentAlone(db.orm.public).where({ id }).first()
 
-    if (!comment) {
+    if (!comment?.task) {
       return NextResponse.json({ error: 'Comment not found' }, { status: 404 })
     }
 
@@ -104,14 +59,6 @@ export const GET = withAuth<RouteContext>(
     // services/task.service.ts (task 017a569a, slice 5). Fifth copy of this
     // three-way check to be folded in, and the only one that was fully inline
     // rather than behind a local helper.
-    //
-    // NOTE for anyone tightening this later: the fetch above selects
-    // listMembers WITHOUT `role`. That is sufficient for an ACCESS check,
-    // which only asks whether a membership exists. It would NOT be sufficient
-    // for a manage-level check — getUserRoleInList reads `role` to distinguish
-    // admin, so with it unselected every admin resolves as a plain member and
-    // canUserManageList would deny them. Select `role` before changing this to
-    // a management gate.
     const hasAccess = userCanAccessTask(comment.task, auth.userId)
 
     if (!hasAccess) {
@@ -157,29 +104,10 @@ export const PUT = withAuth<RouteContext>(
 
     // The task and its lists come along because the broadcast below needs the
     // audience — everyone who can see this comment.
-    const existingComment = await prisma.comment.findUnique({
-      where: { id },
-      select: {
-        authorId: true,
-        task: {
-          select: {
-            id: true,
-            title: true,
-            creatorId: true,
-            assigneeId: true,
-            lists: {
-              select: {
-                id: true,
-                name: true,
-                ...LIST_PEOPLE_SELECT,
-              },
-            },
-          },
-        },
-      },
-    })
+    const db = await getPrisma8()
+    const existingComment = await commentForPermission(db.orm.public).where({ id }).first()
 
-    if (!existingComment) {
+    if (!existingComment?.task) {
       return NextResponse.json({ error: 'Comment not found' }, { status: 404 })
     }
 
@@ -190,14 +118,11 @@ export const PUT = withAuth<RouteContext>(
       )
     }
 
-    const comment = await updateCommentWithSideEffects<
-      Prisma.CommentGetPayload<{ include: typeof COMMENT_UPDATE_INCLUDE }>
-    >({
+    const comment = await updateCommentWithSideEffects({
       commentId: id,
       content,
       task: existingComment.task,
       editor: { id: auth.userId, name: auth.user?.name, email: auth.user?.email },
-      include: COMMENT_UPDATE_INCLUDE,
     })
 
     const headers: Record<string, string> = {}
@@ -227,47 +152,10 @@ export const DELETE = withAuth<RouteContext>(
     if (!parsedParams.ok) return parsedParams.response
     const { id } = parsedParams.data
 
-    const existingComment = await prisma.comment.findUnique({
-      where: { id },
-      include: {
-        task: {
-          select: {
-            id: true,
-            title: true,
-            creatorId: true,
-            assigneeId: true,
-            lists: {
-              select: {
-                id: true,
-                name: true,
-                ownerId: true,
-                privacy: true,
-                createdAt: true,
-                updatedAt: true,
-                owner: {
-                  select: { id: true, email: true, name: true, image: true }
-                },
-                listMembers: {
-                  select: {
-                    userId: true,
-                    role: true,
-                    user: {
-                      select: { id: true, email: true, name: true, image: true }
-                    }
-                  }
-                },
-                project: LIST_PROJECT_PEOPLE
-              }
-            }
-          }
-        },
-        author: {
-          select: { id: true, name: true, email: true }
-        }
-      }
-    })
+    const db = await getPrisma8()
+    const existingComment = await commentForPermission(db.orm.public).where({ id }).first()
 
-    if (!existingComment) {
+    if (!existingComment?.task) {
       return NextResponse.json({ error: 'Comment not found' }, { status: 404 })
     }
 

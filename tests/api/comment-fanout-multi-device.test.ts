@@ -24,9 +24,7 @@ import { NextRequest } from 'next/server'
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     task: { findUnique: vi.fn(), findFirst: vi.fn() },
-    comment: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), delete: vi.fn() },
     user: { findUnique: vi.fn(), findMany: vi.fn(async () => []) },
-    secureFile: { findUnique: vi.fn(), update: vi.fn() },
   },
 }))
 
@@ -66,6 +64,7 @@ import { DELETE } from '@/app/api/v1/comments/[id]/route'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { BRAND } from '@/lib/brand/config'
+import { prisma8 } from '../helpers/fake-prisma8'
 
 const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
@@ -124,9 +123,11 @@ beforeEach(() => {
     source: 'oauth',
     scopes: ['comments:read', 'comments:write', 'comments:delete'],
   } as never)
-  mockPrisma.task.findUnique.mockResolvedValue(taskContext() as never)
-  mockPrisma.comment.findFirst.mockResolvedValue(null as never)
-  mockPrisma.comment.create.mockResolvedValue(createdComment() as never)
+  mockPrisma.task.findUnique.mockResolvedValue(taskContext() as never) // `task-1` is looked up as an identifier first.
+  prisma8.reset()
+  prisma8.answer('Task.first', taskContext())
+  prisma8.answer('User.first', { id: JON, name: 'Jon', email: 'jon@example.com', isAIAgent: false })
+  prisma8.answer('Comment.create', createdComment())
 })
 
 describe('POST /api/v1/tasks/:id/comments keeps the author in the SSE audience (task cb1581e0)', () => {
@@ -161,20 +162,14 @@ describe('POST /api/v1/tasks/:id/comments keeps the author in the SSE audience (
   })
 
   it('drops an AI-agent author, which has no second device and would echo-loop', async () => {
-    mockPrisma.user.findUnique.mockResolvedValue({
-      id: AGENT,
-      isAIAgent: true,
-      email: `claude@${BRAND.agentEmailDomain}`,
-    } as never)
-    mockPrisma.comment.create.mockResolvedValue(
-      createdComment({
-        authorId: AGENT,
-        author: { id: AGENT, name: 'Claude', email: `claude@${BRAND.agentEmailDomain}`, image: null, isAIAgent: true },
-      }) as never
-    )
-    mockPrisma.task.findUnique.mockResolvedValue(
-      { ...taskContext(), creatorId: AGENT } as never
-    )
+    const agent = { id: AGENT, isAIAgent: true, email: `claude@${BRAND.agentEmailDomain}` }
+    mockPrisma.user.findUnique.mockResolvedValue(agent as never)
+    prisma8.answer('User.first', agent)
+    prisma8.answer('Comment.create', createdComment({
+      authorId: AGENT,
+      author: { id: AGENT, name: 'Claude', email: `claude@${BRAND.agentEmailDomain}`, image: null, isAIAgent: true },
+    }))
+    prisma8.answer('Task.first', { ...taskContext(), creatorId: AGENT })
 
     await POST(postRequest({ content: 'agent says hi', aiAgentId: AGENT }), {
       params: Promise.resolve({ id: 'task-1' }),
@@ -186,13 +181,8 @@ describe('POST /api/v1/tasks/:id/comments keeps the author in the SSE audience (
 
 describe('DELETE /api/v1/comments/:id keeps the deleter in the SSE audience (task cb1581e0)', () => {
   beforeEach(() => {
-    mockPrisma.comment.findUnique.mockResolvedValue({
-      id: 'comment-1',
-      authorId: JON,
-      task: taskContext(),
-      author: { id: JON, name: 'Jon', email: 'jon@example.com' },
-    } as never)
-    mockPrisma.comment.delete.mockResolvedValue({ id: 'comment-1' } as never)
+    prisma8.answer('Comment.first', { id: 'comment-1', authorId: JON, task: taskContext() })
+    prisma8.answer('Comment.deleteFirst', { id: 'comment-1' })
   })
 
   it('reaches the deleter, so the comment also disappears on their other devices', async () => {

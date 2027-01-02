@@ -39,7 +39,7 @@ const getListMemberIdsByListId = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    comment: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
+    comment: { findUnique: vi.fn() }, // the MCP handler's permission check
     task: { findFirst: vi.fn(), findUnique: vi.fn() },
     user: { findUnique: vi.fn() },
   },
@@ -73,6 +73,7 @@ vi.mock('@/lib/analytics-events', () => ({
 
 import { prisma } from '@/lib/prisma'
 import { BRAND } from '@/lib/brand/config'
+import { prisma8 } from '../helpers/fake-prisma8'
 
 const mockPrisma = vi.mocked(prisma, true)
 
@@ -133,8 +134,10 @@ const eventOfType = (type: string) =>
 beforeEach(() => {
   vi.clearAllMocks()
   mockPrisma.comment.findUnique.mockResolvedValue(existing() as never)
-  mockPrisma.comment.update.mockResolvedValue(updated() as never)
-  mockPrisma.comment.delete.mockResolvedValue(existing() as never)
+  prisma8.reset()
+  prisma8.answer('Comment.first', existing())
+  prisma8.answer('Comment.updateFirst', updated())
+  prisma8.answer('Comment.deleteFirst', { id: 'comment-1' })
   mockPrisma.user.findUnique.mockResolvedValue({
     id: AGENT, name: 'Claude', email: `claude@${BRAND.agentEmailDomain}`, isAIAgent: true,
   } as never)
