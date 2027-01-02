@@ -1,7 +1,8 @@
 #!/usr/bin/env tsx
 /**
- * Print the failed-step logs of a CI run (ADEV-338). Read-only: it only runs `gh run list`,
- * `gh run view` and `gh pr view`, with the agent's own GH_TOKEN (it reads Actions since ADEV-340). Rules and the reason: scripts/lib/ci-logs.ts.
+ * Print the failed-step logs of a CI run (ADEV-338), and name any job GitHub cancelled, such as one
+ * past its time limit (ADEV-1712). Read-only: it only runs `gh run list`, `gh run view`,
+ * `gh pr view` and a `gh api` GET, with the agent's own GH_TOKEN (it reads Actions since ADEV-340). Rules and the reason: scripts/lib/ci-logs.ts.
  *
  * Usage (npm run ci:logs -- ...):
  *   --run <id>        the failed-step log of that run
@@ -12,12 +13,17 @@
  */
 import { execFileSync } from 'node:child_process'
 import {
+  annotationArgs,
   ciLogsEnv,
+  describeStoppedJobs,
   failedLogArgs,
   parseCiLogsArgs,
+  pickRedRun,
   prBranchArgs,
+  runJobsArgs,
   runListArgs,
   tailLines,
+  type CiJob,
 } from './lib/ci-logs'
 
 interface RunRow {
@@ -44,14 +50,20 @@ function main() {
     for (const run of runs) {
       console.log(`${run.databaseId}  ${run.workflowName}  ${run.status}/${run.conclusion ?? '-'}  ${run.headSha.slice(0, 7)}  ${run.url}`)
     }
-    const red = runs.find(run => run.conclusion === 'failure')
+    const red = pickRedRun(runs)
     if (!red) {
-      console.log(`CI: no failed run among the newest ${runs.length} on ${branch}`)
+      console.log(`CI: no failed or cancelled run among the newest ${runs.length} on ${branch}`)
       return
     }
     runId = String(red.databaseId)
     console.log(`\nCI: failed-step log of run ${runId}\n`)
   }
+  const { jobs } = JSON.parse(gh(runJobsArgs(runId, repo))) as { jobs: CiJob[] }
+  const stopped = describeStoppedJobs(jobs, jobId =>
+    (JSON.parse(gh(annotationArgs(jobId, repo))) as { annotation_level: string; message: string }[])
+      .filter(a => a.annotation_level === 'failure')
+      .map(a => a.message))
+  for (const line of stopped) console.log(line)
   console.log(tailLines(gh(failedLogArgs(runId, repo)), tail))
 }
 
