@@ -75,7 +75,7 @@ async function computeFromHistory(
 
   const { orm: { public: models } } = await getPrisma8()
   const { and, or } = await import('@prisma/orm-postgres/orm-client')
-  const tasks =await models.Task
+  const tasks = await models.Task
     .where(task => task.lists.some({ id: listId }))
     // Only the tasks this window can say something about (AWTD-1367). Loading the whole
     // list meant 1,386 task rows to answer a question about 370 of them on the Astrid Web

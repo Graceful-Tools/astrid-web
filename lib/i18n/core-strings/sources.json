@@ -410,6 +410,11 @@
         "chat.computer.stepTest"
       ]
     },
+    "chat.computer.still_answers": {
+      "web": [
+        "chat.computer.stillAnswers"
+      ]
+    },
     "chat.computer.waiting": {
       "web": [
         "chat.computer.waiting"

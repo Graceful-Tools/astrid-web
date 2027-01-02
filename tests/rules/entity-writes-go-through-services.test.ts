@@ -20,6 +20,7 @@
 import { describe, it, expect } from 'vitest'
 import { readdirSync, statSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { PRISMA8_WRITES, prisma8Write } from '../helpers/prisma8-writes'
 
 const ROOT = process.cwd()
 const SCANNED = ['app', 'lib', 'mcp']
@@ -48,8 +49,10 @@ const ALLOWED: Record<string, string> = {
   'lib/projects-service.ts': 'a deleted board column clears its lane across the board in one statement',
 }
 
-const ENTITY_WRITE =
+const PRISMA7_WRITE =
   /\b(?:prisma|tx|client|this\.prisma)\.(?:task|comment|listMember)\.(?:create|createMany|update|updateMany|upsert|delete|deleteMany)\(/
+const PRISMA8_WRITE = prisma8Write(['Task', 'Comment', 'ListMember'], PRISMA8_WRITES)
+const writesEntity = (source: string) => PRISMA7_WRITE.test(source) || PRISMA8_WRITE.test(source)
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
   let entries: string[]
@@ -69,7 +72,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 
 const writers = SCANNED.flatMap(dir => sourceFiles(join(ROOT, dir)))
   .map(file => relative(ROOT, file))
-  .filter(file => ENTITY_WRITE.test(readFileSync(join(ROOT, file), 'utf8')))
+  .filter(file => writesEntity(readFileSync(join(ROOT, file), 'utf8')))
 
 describe('Task, Comment and ListMember writes go through services/', () => {
   it('recognises a write when one is planted — the scan is not vacuously green', () => {
@@ -78,10 +81,19 @@ describe('Task, Comment and ListMember writes go through services/', () => {
       'await tx.comment.create({ data })',
       'await client.listMember.deleteMany({ where })',
       'await this.prisma.task.updateMany({ where, data })',
+      'await db.orm.public.Task.where({ id }).updateFirst(data)',
+      'await tx.orm.public.ListMember\n  .where({ listId })\n  .deleteAll()',
+      'await commentWithAuthor(db.orm.public).create(data)',
     ]) {
-      expect(ENTITY_WRITE.test(planted), planted).toBe(true)
+      expect(writesEntity(planted), planted).toBe(true)
     }
-    expect(ENTITY_WRITE.test('await prisma.task.findMany({ where })')).toBe(false)
+    for (const innocent of [
+      'await prisma.task.findMany({ where })',
+      'await db.orm.public.Task.where({ id }).first()',
+      'await db.orm.public.TaskEvent.create({ taskId })',
+    ]) {
+      expect(writesEntity(innocent), innocent).toBe(false)
+    }
   })
 
   it('has no unlisted writer outside services/', () => {

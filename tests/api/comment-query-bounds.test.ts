@@ -37,12 +37,15 @@ describe('comment list is bounded', () => {
   const source = fs.readFileSync('app/api/v1/tasks/[id]/comments/route.ts', 'utf8')
 
   it('caps how many comments one response can carry', () => {
-    expect(source).toMatch(/take: TASK_COMMENTS_LIST_LIMIT/)
+    expect(source).toMatch(/\.limit\(TASK_COMMENTS_LIST_LIMIT\)/)
     expect(source).toMatch(/truncated/)
   })
 
   it('never embeds a whole User row', () => {
-    expect(source).not.toMatch(/\bauthor: true\b/)
+    // The route's rows take their shape from lib/prisma8-shapes.ts; an include with no select is a whole row.
+    for (const text of [source, fs.readFileSync('lib/prisma8-shapes.ts', 'utf8')]) {
+      expect(text).not.toMatch(/\bauthor: true\b|\.include\('author'\)/)
+    }
   })
 })
 
