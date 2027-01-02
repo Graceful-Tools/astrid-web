@@ -3,14 +3,14 @@
 /**
  * Whether the "Filtered" line is put away on a view (ADEV-1750; the Apple apps' half is ADEV-1740).
  *
- * Hide remembers, in this browser, the filters that were on. The line stays away while every filter
- * that is on is one of those, so an added or changed one brings it back, whoever changed it, and
- * taking one off does not. One taken off is forgotten, so adding it again brings the line back too.
+ * Hide keeps, in this browser, what astrid-core said to remember. Core then says whether the line stays
+ * away and what to keep from now on (`filteredLineHidden`, ADEV-1753). Nothing here reads what is kept.
  *
  * A refresh shows a hidden line again for a moment: that is when somebody is looking for a task a
  * filter may be hiding. A page reload and a pull down on the task list are both a refresh.
  */
 import { useEffect, useMemo, useSyncExternalStore } from "react"
+import type { HiddenLineAnswer } from "@/lib/filtered-line"
 import { REFRESHED_EVENT } from "@/lib/refresh-signal"
 
 export const FILTERED_LINE_HIDDEN_KEY = "astrid-filtered-line-hidden"
@@ -20,7 +20,7 @@ const RELOAD_WINDOW_MS = 30_000
 /** A view's filters can lag a switch of view by a render, so they are believed once they hold still. */
 const SETTLE_MS = 300
 
-/** The filters that were on when each view's line was hidden. */
+/** What core said to remember for each view whose line is hidden. */
 type HiddenLines = Record<string, string[]>
 
 const listeners = new Set<() => void>()
@@ -48,10 +48,10 @@ function parse(raw: string): HiddenLines {
   }
 }
 
-/** Remembers `filters` for the view; none forgets it. */
-function remember(viewKey: string, filters: string[]) {
+/** Keeps `kept` for the view; an empty one forgets the view. */
+function keep(viewKey: string, kept: readonly string[]) {
   const { [viewKey]: _replaced, ...others } = parse(readRaw())
-  sessionCopy = JSON.stringify(filters.length ? { ...others, [viewKey]: filters } : others)
+  sessionCopy = JSON.stringify(kept.length ? { ...others, [viewKey]: kept } : others)
   try {
     window.localStorage.setItem(FILTERED_LINE_HIDDEN_KEY, sessionCopy)
   } catch {
@@ -84,22 +84,23 @@ function subscribe(listener: () => void) {
 export interface FilteredLineHiddenInput {
   /** The list, project or My Tasks the line is over. */
   viewKey: string
-  /** Each filter that is on, with its value. */
-  filters: readonly string[]
-  /** False while the view's own filters are still being read, when `filters` says nothing. */
+  /** Core's answer about the view for what was kept, or null while it has none. Memoize it. */
+  ask: (kept: readonly string[]) => HiddenLineAnswer | null
+  /** False while the view's own filters are still being read, when the answer is not about them. */
   loaded: boolean
   /** The line has all it needs to be drawn, so the moment it is shown for can start. */
   drawable: boolean
 }
 
-export function useFilteredLineHidden({ viewKey, filters, loaded, drawable }: FilteredLineHiddenInput) {
+export function useFilteredLineHidden({ viewKey, ask, loaded, drawable }: FilteredLineHiddenInput) {
   const raw = useSyncExternalStore(subscribe, readRaw, () => "{}")
   const again = useSyncExternalStore(subscribe, () => shownAgain, () => false)
-  const remembered = useMemo(() => {
+  const kept = useMemo(() => {
     const saved = parse(raw)[viewKey]
     return Array.isArray(saved) ? saved : null
   }, [raw, viewKey])
-  const putAway = remembered !== null && filters.every(filter => remembered.includes(filter))
+  const answer = useMemo(() => (kept ? ask(kept) : null), [ask, kept])
+  const putAway = answer?.hidden ?? false
 
   useEffect(() => {
     const onRefreshed = () => setShownAgain(true)
@@ -114,16 +115,17 @@ export function useFilteredLineHidden({ viewKey, filters, loaded, drawable }: Fi
   }, [putAway, drawable])
 
   useEffect(() => {
-    if (!loaded || !remembered || remembered.every(filter => filters.includes(filter))) return
-    const timer = setTimeout(() => remember(viewKey, remembered.filter(filter => filters.includes(filter))), SETTLE_MS)
+    if (!loaded || !answer || JSON.stringify(answer.remember) === JSON.stringify(kept)) return
+    const timer = setTimeout(() => keep(viewKey, answer.remember), SETTLE_MS)
     return () => clearTimeout(timer)
-  }, [loaded, remembered, filters, viewKey])
+  }, [loaded, kept, answer, viewKey])
 
   return {
     hidden: putAway && !again,
-    hide: () => {
+    /** Puts the line away. `remember` is the line's own `hide.remember`. */
+    hide: (remember: readonly string[]) => {
       setShownAgain(false)
-      remember(viewKey, [...filters])
+      keep(viewKey, remember)
     },
   }
 }

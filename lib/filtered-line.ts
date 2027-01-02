@@ -1,7 +1,8 @@
 /**
- * The "Filtered" line (ADEV-1707, web half of ADEV-1706): which filters are on, in words, and what
- * Clear does. astrid-core decides all of it (`filteredLine`, docs/CONTRACTS.md there), for a list, a
- * project, My Tasks and a saved filter alike. This file asks, and puts the answer into words.
+ * The "Filtered" line (ADEV-1707, web half of ADEV-1706): which filters are on, in words, what Clear
+ * does, and when a line somebody hid comes back (ADEV-1753). astrid-core decides all of it
+ * (`filteredLine` and `filteredLineHidden`, docs/CONTRACTS.md there), for a list, a project, My Tasks
+ * and a saved filter alike. This file asks, and puts the answer into words.
  */
 import { askViewCore } from "@/lib/project-view"
 import { readableHiddenStatuses } from "@/lib/status-filter"
@@ -28,6 +29,8 @@ export interface FilteredLineAnswer {
   textKey?: string
   moreCount?: number
   sentenceKey: string
+  /** `remember` is what to keep for this view after a tap and hand back to core. Nothing here reads it. */
+  hide: { titleKey: string; sentenceKey: string; remember: string[] }
   clear?: {
     titleKey: string
     sentenceKey: string
@@ -49,28 +52,34 @@ export interface FilteredLineInput {
 const readable = <T extends ViewFilters>(view: T): T =>
   ({ ...view, filterHiddenStatuses: readableHiddenStatuses(view.filterHiddenStatuses) })
 
+const viewAsked = (list: FilteredView, live?: ViewFilters) => ({
+  list: { name: "", ...readable(list) },
+  live: live ? { ...list, name: list.name ?? "", ...readable(live) } : null,
+})
+
 /** Core's line, or null for none: no filter is on, or core has not loaded. */
 export function askFilteredLine({ list, live, view, lists, customStates }: FilteredLineInput): FilteredLineAnswer | null {
   return askViewCore({
     kind: "filteredLine",
-    list: { name: "", ...readable(list) },
-    live: live ? { ...list, name: list.name ?? "", ...readable(live) } : null,
+    ...viewAsked(list, live),
     view,
     lists,
     customStates: customStates ?? null,
   }) as FilteredLineAnswer | null
 }
 
-/**
- * Each filter that is on, with its value, one entry for each value of a filter that holds several.
- * Asked of the list view whatever is drawn, because a board leaves Show Tasks out and the same filters
- * are on in both (ADEV-1750).
- */
-export function filtersOn(input: FilteredLineInput): string[] {
-  const shown = input.live ?? input.list
-  const fields = new Set(askFilteredLine({ ...input, view: "list" })?.filters.map(filter => filter.field))
-  return [...fields].flatMap(field =>
-    (shown[field as ViewFilterKey] ?? "").split(",").map(value => `${field}=${value.trim()}`))
+/** Whether a line somebody hid stays hidden, and what to keep for the view from now on. */
+export interface HiddenLineAnswer {
+  hidden: boolean
+  remember: string[]
+}
+
+/** Core's answer for what was `kept` when the line was hidden, or null if core has not loaded. */
+export function askFilteredLineHidden(
+  { list, live }: Pick<FilteredLineInput, "list" | "live">,
+  kept: readonly string[],
+): HiddenLineAnswer | null {
+  return askViewCore({ kind: "filteredLineHidden", ...viewAsked(list, live), hidden: kept }) as HiddenLineAnswer | null
 }
 
 export interface FilteredLineWords {
@@ -78,6 +87,7 @@ export interface FilteredLineWords {
   text: string
   /** The whole line for a screen reader. */
   sentence: string
+  hide: { title: string; sentence: string }
   clear?: { title: string; sentence: string }
 }
 
@@ -95,11 +105,12 @@ export function filteredLineWords(
   const names = answer.filters.map(({ titleKey, title, shown, total }) =>
     titleKey ? say(titleKey, { name: title, list: title, shown, total }) : title ?? "")
   const args = { first: names[0], second: names[1], count: answer.moreCount }
-  const { clear } = answer
+  const { hide, clear } = answer
   const words: FilteredLineWords = {
     label: say(answer.labelKey),
     text: answer.textKey ? say(answer.textKey, args) : names[0],
     sentence: say(answer.sentenceKey, args),
+    hide: { title: say(hide.titleKey), sentence: say(hide.sentenceKey) },
     clear: clear && { title: say(clear.titleKey), sentence: say(clear.sentenceKey) },
   }
   return missing ? null : words

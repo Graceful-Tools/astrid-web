@@ -262,7 +262,8 @@ filter is named with no change here. Clear keeps the sort. A search shows no lin
 every list. Web's GitHub field filter is not one core knows, so the line neither names nor clears it.
 
 **Hide** puts the line away for that list, project or My Tasks, in this browser, and leaves the filters on
-(`hooks/use-filtered-line-hidden.ts`, ADEV-1750). An added or changed filter brings it back. A page
+(`hooks/use-filtered-line-hidden.ts`, ADEV-1750). An added or changed filter brings it back: core
+decides that (`filteredLineHidden`, ADEV-1753), and the browser only keeps what core says to. A page
 reload or a pull down on the task list shows a hidden line for 8 seconds.
 
 Fill in a cell you have looked at; leave `?` for one you have not, rather than guessing.

@@ -925,9 +925,6 @@
     "releaseToRefresh": "Laat los om te vernieuwen",
     "clearAll": "Alles wissen"
   },
-  "filtered": {
-    "hide_sentence": "Filterregel verbergen"
-  },
   "search": {
     "placeholder": "Zoek taken en gebruikers",
     "noResults": "Geen resultaten gevonden",

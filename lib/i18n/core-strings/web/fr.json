@@ -172,6 +172,8 @@
   "filtered_due_this_month": "À échéance ce mois-ci",
   "filtered_due_this_week": "À échéance cette semaine",
   "filtered_due_today": "À échéance aujourd’hui",
+  "filtered_hide": "Masquer",
+  "filtered_hide_sentence": "Masquer la ligne des filtres",
   "filtered_label": "Filtré :",
   "filtered_more": "{first} + {count} autres",
   "filtered_priority_high": "Priorité haute",

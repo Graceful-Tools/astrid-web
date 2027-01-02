@@ -6,16 +6,16 @@
  *   Filtered: High priority, Assigned to me         Hide   Clear
  *
  * The same line for a list, a project, My Tasks and a saved filter, in list and board view. When it
- * shows, what it says and what Clear does are astrid-core's (`lib/filtered-line.ts`). The caller says
- * which view it is over and where that view saves its filters. Hide puts the line away in this browser
- * and leaves the filters on (ADEV-1750, `hooks/use-filtered-line-hidden.ts`).
+ * shows, what it says, what Clear does and when a hidden one returns are astrid-core's
+ * (`lib/filtered-line.ts`). The caller says which view it is over and where that view saves its filters.
+ * Hide puts the line away in this browser and leaves the filters on (ADEV-1750,
+ * `hooks/use-filtered-line-hidden.ts`).
  */
 import React from "react"
 import { useCoreWords } from "@/hooks/use-core-words"
 import { useFilteredLineHidden } from "@/hooks/use-filtered-line-hidden"
 import { useProjectCustomStates } from "@/hooks/useProjectCustomStates"
-import { askFilteredLine, filteredLineWords, filtersOn, type FilteredView, type ViewFilters } from "@/lib/filtered-line"
-import { useTranslations } from "@/lib/i18n/client"
+import { askFilteredLine, askFilteredLineHidden, filteredLineWords, type FilteredView, type ViewFilters } from "@/lib/filtered-line"
 import { projectViewCoreReady, subscribeProjectViewCore } from "@/lib/project-view"
 import type { TaskList } from "@/types/task"
 
@@ -46,16 +46,18 @@ export interface FilteredLineProps {
 export function FilteredLine({
   viewKey, loaded = true, list, live, view, lists, projectId, isOneColumn = false, onOpenSortFilters, onClear, onReturnToDefault,
 }: FilteredLineProps) {
-  const { t } = useTranslations()
   const customStates = useProjectCustomStates(projectId)
   const coreReady = React.useSyncExternalStore(subscribeProjectViewCore, projectViewCoreReady, () => false)
   const input = React.useMemo(() => ({ list, live, view, lists, customStates }), [list, live, view, lists, customStates])
   const answer = React.useMemo(() => (coreReady ? askFilteredLine(input) : null), [coreReady, input])
-  const filters = React.useMemo(() => (coreReady ? filtersOn(input) : []), [coreReady, input])
+  const askHidden = React.useCallback(
+    (kept: readonly string[]) => (coreReady ? askFilteredLineHidden(input, kept) : null),
+    [coreReady, input],
+  )
   const word = useCoreWords(Boolean(answer))
   const words = answer && filteredLineWords(answer, word)
-  const { hidden, hide } = useFilteredLineHidden({ viewKey, filters, loaded: loaded && coreReady, drawable: Boolean(words) })
-  if (!words || hidden) return null
+  const { hidden, hide } = useFilteredLineHidden({ viewKey, ask: askHidden, loaded, drawable: Boolean(words) })
+  if (!answer || !words || hidden) return null
 
   const clear = () => {
     const action = answer.clear?.action
@@ -83,11 +85,11 @@ export function FilteredLine({
       <button
         type="button"
         className={`${BUTTON} theme-text-secondary`}
-        aria-label={t("filtered.hide_sentence")}
+        aria-label={words.hide.sentence}
         data-testid="filtered-line-hide"
-        onClick={hide}
+        onClick={() => hide(answer.hide.remember)}
       >
-        {t("common.hide")}
+        {words.hide.title}
       </button>
       {words.clear && (
         <button

@@ -925,9 +925,6 @@
     "releaseToRefresh": "Release to refresh",
     "clearAll": "Clear All"
   },
-  "filtered": {
-    "hide_sentence": "Hide the filter line"
-  },
   "search": {
     "placeholder": "Search for tasks and users",
     "noResults": "No results found",

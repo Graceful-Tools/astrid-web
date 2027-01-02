@@ -172,6 +172,8 @@
   "filtered_due_this_month": "Deze maand verwacht",
   "filtered_due_this_week": "Deze week verwacht",
   "filtered_due_today": "Vandaag verwacht",
+  "filtered_hide": "Verbergen",
+  "filtered_hide_sentence": "Filterregel verbergen",
   "filtered_label": "Gefilterd:",
   "filtered_more": "{first} + {count} andere",
   "filtered_priority_high": "Hoge prioriteit",

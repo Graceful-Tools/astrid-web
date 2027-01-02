@@ -172,6 +172,8 @@
   "filtered_due_this_month": "Diesen Monat fällig",
   "filtered_due_this_week": "Diese Woche fällig",
   "filtered_due_today": "Heute fällig",
+  "filtered_hide": "Ausblenden",
+  "filtered_hide_sentence": "Filterzeile ausblenden",
   "filtered_label": "Gefiltert:",
   "filtered_more": "{first} + {count} weitere",
   "filtered_priority_high": "Hohe Priorität",

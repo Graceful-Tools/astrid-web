@@ -925,9 +925,6 @@
     "releaseToRefresh": "Zum Aktualisieren loslassen",
     "clearAll": "Alle löschen"
   },
-  "filtered": {
-    "hide_sentence": "Filterzeile ausblenden"
-  },
   "search": {
     "placeholder": "Nach Aufgaben und Benutzern suchen",
     "noResults": "Keine Ergebnisse gefunden",
