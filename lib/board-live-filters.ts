@@ -27,7 +27,7 @@ export function applyBoardLiveFilters(tasks: Task[], filters: BoardLiveFilters |
     filtered = filtered.filter(task => matchesPriorityFilter(task, filters.priority))
   }
   if (filters.assignee.length > 0) {
-    filtered = filtered.filter(task => matchesAssigneeFilter(task, filters.assignee))
+    filtered = filtered.filter(task => matchesAssigneeFilter(task, filters.assignee, currentUserId))
   }
   if (filters.hiddenStatuses?.length) {
     const hidden = filters.hiddenStatuses

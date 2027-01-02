@@ -86,6 +86,14 @@ describe('the "Filtered" line on a list (ADEV-1707)', () => {
     expect(await words()).toHaveTextContent('Filtered: Medium priority')
   })
 
+  it('names "Not me (others)", and Clear takes it off (ADEV-1714)', async () => {
+    renderList('l1', filterState({ assignee: ['not_current_user'] }), [list({ filterAssignee: 'not_current_user' })])
+    expect(await words()).toHaveTextContent('Filtered: Assigned to others')
+    await pressClear()
+    expect(setters.setAssignee).toHaveBeenCalledWith([])
+    expect(onListUpdate).toHaveBeenCalledWith(expect.objectContaining({ id: 'l1', filterAssignee: 'all' }))
+  })
+
   it('returns to the list\'s default where core says so', async () => {
     renderList('l1', filterState({ priority: [3] }), [list({ filterPriority: '3', sortBy: undefined, followsDefaultView: false } as Partial<TaskList>)])
     await pressClear()
