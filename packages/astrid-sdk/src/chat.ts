@@ -225,8 +225,13 @@ async function answer(
 
 /** Runs until `signal` aborts. Throws only when the server refuses the key. */
 export async function runChat(options: ChatOptions, deps: ChatDeps): Promise<void> {
-  const { client, store, log, signal } = deps
-  const computer = { computerId: store.computerId(), ...(options.computerName ? { name: options.computerName } : {}) }
+  const { client, store, harness, log, signal } = deps
+  // Settings shows the agent that answers here as soon as this runs (ADEV-1761).
+  const computer = {
+    computerId: store.computerId(),
+    harness: harness.name,
+    ...(options.computerName ? { name: options.computerName } : {}),
+  }
   const doorbell = new Doorbell()
   const ended = new AbortController()
   const listening = listen(doorbell, { ...deps, signal: AbortSignal.any([signal, ended.signal]) })
