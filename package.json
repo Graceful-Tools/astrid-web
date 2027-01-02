@@ -202,6 +202,7 @@
     "@vercel/blob": "^3.0.1",
     "@vercel/otel": "^2.3.0",
     "@vercel/speed-insights": "^2.1.1",
+    "arktype": "^2.2.10",
     "aws4fetch": "1.0.20",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

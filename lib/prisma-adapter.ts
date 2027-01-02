@@ -14,7 +14,7 @@ import { Pool } from 'pg'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { createLogger } from '@/lib/logger'
 
-const log = createLogger('pg-pool')
+export const poolLog = createLogger('pg-pool')
 
 export const POOL_MAX = availableParallelism() * 2 + 1
 export const POOL_WAIT_MS = 10_000
@@ -41,7 +41,9 @@ export function appPgPool(): Pool {
     const pool = new Pool({ ...poolConfig(process.env.DATABASE_URL), allowExitOnIdle: true })
     // Without a listener, a dropped idle connection would end the process. Prisma 7 adds one only
     // once it connects, and Prisma 8 may be the first to use the pool.
-    pool.on('error', err => log.warn({ err }, 'Idle database connection dropped'))
+    // Message and code only: pg attaches the whole client, connection details included.
+    pool.on('error', (err: Error & { code?: string }) =>
+      poolLog.warn({ message: err.message, code: err.code }, 'Idle database connection dropped'))
     globalForPool.appPgPool = pool
   }
   return globalForPool.appPgPool

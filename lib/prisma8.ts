@@ -15,6 +15,12 @@ async function createClient() {
   if (!process.env.DATABASE_URL) {
     throw new Error('Database not available - DATABASE_URL not configured')
   }
+  // Prisma 8 checks its input with arktype, which by default writes and compiles a function for
+  // every check as it loads. That was about a third of the delay on a fresh server's first request,
+  // so Jon chose to turn it off. It must be set before anything loads arktype, and an upgrade can
+  // undo it silently: tests/lib/prisma8-adev-1720.test.ts checks that it still takes effect.
+  const { configure } = await import('arktype/config')
+  configure({ jitless: true })
   const [{ default: postgres }, { contractFromJson }, { default: contractJson }] = await Promise.all([
     import('@prisma/orm-postgres/runtime'),
     import('@prisma/orm-postgres/static'),
