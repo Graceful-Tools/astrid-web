@@ -56,6 +56,7 @@ import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { listDefaultViewOf } from '@/lib/list-default-view'
 import { loadV1ListsForViewers } from '@/lib/lists/v1-list-shape'
 import { prisma } from '@/lib/prisma'
+import { answerListWrites, savedColumns } from '@/tests/helpers/fake-list-writes'
 
 const db = vi.mocked(prisma, true)
 
@@ -85,7 +86,7 @@ function given(view: Record<string, string | null>, own: typeof OWN | null = nul
   db.taskList.findMany.mockImplementation((async () => [row(view)]) as never)
   db.taskList.findFirst.mockImplementation((async () => row(view)) as never)
   db.taskList.findUnique.mockImplementation((async () => row(view)) as never)
-  db.taskList.update.mockImplementation((async () => row(view)) as never)
+  answerListWrites(row(view))
   db.userListViewPreference.findMany.mockResolvedValue((own ? [own] : []) as never)
   db.userListViewPreference.findUnique.mockResolvedValue(own as never)
 }
@@ -103,7 +104,6 @@ const payloads = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  db.$transaction.mockImplementation(((run: (tx: unknown) => unknown) => run(prisma)) as never)
   vi.mocked(authenticateAPI).mockResolvedValue({
     userId: 'u1', source: 'session', scopes: ['*'], isAIAgent: false,
     user: { id: 'u1', email: 'u1@example.com', name: 'One', isAIAgent: false },
@@ -139,7 +139,7 @@ describe('ADEV-1711: PUT /api/v1/lists/:id', () => {
     const list = (await (await v1Put(request('/api/v1/lists/l1', { name: 'Food', listDefaultView: { sortBy: 'manual' } }), params)).json()).list
 
     expect(list.listDefaultView).toEqual(DEFAULT)
-    expect(db.taskList.update.mock.calls[0][0].data).toEqual({ name: 'Food' })
+    expect(savedColumns()).toEqual({ name: 'Food' })
     expect(db.userListViewPreference.deleteMany).not.toHaveBeenCalled()
   })
 })

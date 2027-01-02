@@ -70,8 +70,10 @@ const access = (id: number, accountLogin: string, extra: Record<string, unknown>
 })
 
 
-async function routes() {
+async function routes({ boardOwner = 'user-1' } = {}) {
   vi.resetModules()
+  const { prisma8 } = await import('@/tests/helpers/fake-prisma8')
+  prisma8.answer('Project.first', { ownerId: boardOwner })
   const list = await import('@/app/api/v1/github/projects/route')
   const bind = await import('@/app/api/v1/github/projects/[id]/bind/route')
   const binding = await import('@/app/api/v1/github/projects/[id]/binding/route')
@@ -91,7 +93,6 @@ beforeEach(() => {
   mockPrisma.gitHubInstallationAccess.findMany.mockResolvedValue([access(169651419, 'Graceful-Fools')])
   service.boardsForProjectNodes.mockResolvedValue(new Map())
   service.readBinding.mockResolvedValue(null)
-  mockPrisma.project.findUnique.mockResolvedValue({ ownerId: 'user-1' })
 })
 
 describe('with the capability off — Astrid (D5, AWTD-1151)', () => {
@@ -235,8 +236,7 @@ describe('POST /api/v1/github/projects/{nodeId}/bind (AWTD-1151)', () => {
 
 describe('/api/v1/github/projects/{projectId}/binding (AWTD-1151)', () => {
   it('only the board owner may read, edit or remove it', async () => {
-    mockPrisma.project.findUnique.mockResolvedValue({ ownerId: 'someone-else' })
-    const { binding } = await routes()
+    const { binding } = await routes({ boardOwner: 'someone-else' })
 
     expect((await binding.GET(json('GET'), ctx('board-1'))).status).toBe(403)
     expect((await binding.PATCH(json('PATCH', { dueFieldId: null }), ctx('board-1'))).status).toBe(403)

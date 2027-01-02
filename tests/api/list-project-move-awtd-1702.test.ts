@@ -11,16 +11,11 @@ import { NextRequest } from 'next/server'
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    taskList: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
-    // findMany: whose agents to check when the list leaves the project (ADEV-1374); nobody here.
-    project: { findUnique: vi.fn(), findMany: async () => [] },
+    taskList: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
     user: { findMany: vi.fn() },
     listActivity: { create: vi.fn() },
     activityLog: { create: vi.fn() },
     task: { count: vi.fn(async () => 0), findMany: vi.fn(async () => []), groupBy: vi.fn(async () => []) },
-    $transaction: vi.fn(async (fn: unknown) =>
-      typeof fn === 'function' ? (fn as (tx: unknown) => unknown)({}) : fn
-    ),
   },
 }))
 
@@ -52,6 +47,8 @@ import { POST } from '@/app/api/v1/lists/route'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { projectModeGate } from '@/lib/project-mode'
+import { answerListWrites, createdColumns, savedColumns } from '@/tests/helpers/fake-list-writes'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
@@ -104,32 +101,30 @@ beforeEach(() => {
   mockPrisma.taskList.findFirst.mockResolvedValue(listRow() as never)
   mockPrisma.taskList.findUnique.mockResolvedValue(listRow() as never)
   mockPrisma.taskList.findMany.mockResolvedValue([] as never)
-  ;(mockPrisma.$transaction as any).mockImplementation((operation: any) => operation(mockPrisma))
   mockPrisma.user.findMany.mockResolvedValue([] as never)
-  mockPrisma.taskList.update.mockResolvedValue(listRow() as never)
-  mockPrisma.taskList.create.mockResolvedValue(listRow() as never)
+  answerListWrites(listRow())
   vi.mocked(projectModeGate).mockResolvedValue(null)
 })
 
 describe('POST /api/v1/lists projectId (AWTD-1702)', () => {
   it.each(['owner', 'admin', 'member'] as const)('creates the list in the project for a project %s', async role => {
-    mockPrisma.project.findUnique.mockResolvedValue(projectAs(role) as never)
+    prisma8.answer('Project.first', projectAs(role))
     await post({ name: 'New', projectId: 'p1' })
-    expect(mockPrisma.taskList.create.mock.calls[0]?.[0]).toMatchObject({ data: { projectId: 'p1', ownerId: 'u1' } })
+    expect(createdColumns()).toMatchObject({ projectId: 'p1', ownerId: 'u1' })
   })
 
   it('403s PROJECT_CREATE_FORBIDDEN for a non-member and creates nothing', async () => {
-    mockPrisma.project.findUnique.mockResolvedValue(projectAs('none') as never)
+    prisma8.answer('Project.first', projectAs('none'))
     const res = await post({ name: 'New', projectId: 'p1' })
     expect(res.status).toBe(403)
     expect((await res.json()).code).toBe('PROJECT_CREATE_FORBIDDEN')
-    expect(mockPrisma.taskList.create).not.toHaveBeenCalled()
+    expect(createdColumns()).toBeUndefined()
   })
 
   it('404s for an unknown project and creates nothing', async () => {
-    mockPrisma.project.findUnique.mockResolvedValue(null)
+    prisma8.answer('Project.first', null)
     expect((await post({ name: 'New', projectId: 'nope' })).status).toBe(404)
-    expect(mockPrisma.taskList.create).not.toHaveBeenCalled()
+    expect(createdColumns()).toBeUndefined()
   })
 
   it('applies the Project Mode gate when a projectId is sent', async () => {
@@ -137,19 +132,19 @@ describe('POST /api/v1/lists projectId (AWTD-1702)', () => {
     vi.mocked(projectModeGate).mockResolvedValue(NextResponse.json({ reason: 'not_granted' }, { status: 403 }))
     const res = await post({ name: 'New', projectId: 'p1' })
     expect(res.status).toBe(403)
-    expect(mockPrisma.taskList.create).not.toHaveBeenCalled()
+    expect(createdColumns()).toBeUndefined()
   })
 
   it('ADEV-894: a new list is saved sorted Auto, never left for a client to read as Manual', async () => {
     await post({ name: 'Plain' })
-    expect(mockPrisma.taskList.create.mock.calls[0]?.[0]).toMatchObject({ data: { sortBy: 'auto' } })
+    expect(createdColumns()).toMatchObject({ sortBy: 'auto' })
   })
 
   it('does not gate or look up a project when no projectId is sent', async () => {
     await post({ name: 'Plain' })
     expect(projectModeGate).not.toHaveBeenCalled()
-    expect(mockPrisma.project.findUnique).not.toHaveBeenCalled()
-    expect(mockPrisma.taskList.create).toHaveBeenCalled()
+    expect(prisma8.calls('Project.first')).toEqual([])
+    expect(createdColumns()).toBeDefined()
   })
 })
 
@@ -160,28 +155,28 @@ describe('PUT /api/v1/lists/:id projectId — attach (AWTD-1702)', () => {
     ['member', 403],
     ['none', 403],
   ] as const)('destination project %s → %s', async (role, status) => {
-    mockPrisma.project.findUnique.mockResolvedValue(projectAs(role) as never)
+    prisma8.answer('Project.first', projectAs(role))
     const res = await put({ projectId: 'p-dest' })
     if (status === 403) {
       expect(res.status).toBe(403)
       expect((await res.json()).code).toBe('PROJECT_ATTACH_FORBIDDEN')
-      expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+      expect(savedColumns()).toBeUndefined()
     } else {
-      expect(mockPrisma.taskList.update.mock.calls[0]?.[0]).toMatchObject({ data: { projectId: 'p-dest' } })
+      expect(savedColumns()).toMatchObject({ projectId: 'p-dest' })
     }
   })
 
   it('404s for a project that does not exist', async () => {
-    mockPrisma.project.findUnique.mockResolvedValue(null)
+    prisma8.answer('Project.first', null)
     expect((await put({ projectId: 'nope' })).status).toBe(404)
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(savedColumns()).toBeUndefined()
   })
 
   it('a plain list member cannot attach, even as project admin', async () => {
     mockPrisma.taskList.findFirst.mockResolvedValue(null)
-    mockPrisma.project.findUnique.mockResolvedValue(projectAs('admin') as never)
+    prisma8.answer('Project.first', projectAs('admin'))
     expect((await put({ projectId: 'p-dest' })).status).toBe(404)
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(savedColumns()).toBeUndefined()
   })
 })
 
@@ -194,9 +189,9 @@ describe('PUT /api/v1/lists/:id projectId — detach and move (AWTD-1702)', () =
 
   it.each(['member', 'none'] as const)('the list\'s owner may take it out, as project %s (ADEV-1581)', async role => {
     mockPrisma.taskList.findFirst.mockResolvedValue(listRow({ projectId: 'p-src' }) as never)
-    mockPrisma.project.findUnique.mockResolvedValue(projectAs(role) as never)
+    prisma8.answer('Project.first', projectAs(role))
     await put({ projectId: null })
-    expect(mockPrisma.taskList.update.mock.calls[0]?.[0]).toMatchObject({ data: { projectId: null } })
+    expect(savedColumns()).toMatchObject({ projectId: null })
   })
 
   it.each([
@@ -206,38 +201,38 @@ describe('PUT /api/v1/lists/:id projectId — detach and move (AWTD-1702)', () =
     ['none', false],
   ] as const)('leaving a project where the caller is %s → allowed: %s', async (role, allowed) => {
     mockPrisma.taskList.findFirst.mockResolvedValue(inProject() as never)
-    mockPrisma.project.findUnique.mockResolvedValue(projectAs(role) as never)
+    prisma8.answer('Project.first', projectAs(role))
     const res = await put({ projectId: null })
     if (allowed) {
-      expect(mockPrisma.taskList.update.mock.calls[0]?.[0]).toMatchObject({ data: { projectId: null } })
+      expect(savedColumns()).toMatchObject({ projectId: null })
     } else {
       expect(res.status).toBe(403)
       expect((await res.json()).code).toBe('PROJECT_DETACH_FORBIDDEN')
-      expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+      expect(savedColumns()).toBeUndefined()
     }
   })
 
   it('detaching a list that is in no project is a no-op, with no lookup', async () => {
     await put({ projectId: null })
-    expect(mockPrisma.project.findUnique).not.toHaveBeenCalled()
-    expect(mockPrisma.taskList.update.mock.calls[0]?.[0]).toMatchObject({ data: { projectId: null } })
+    expect(prisma8.calls('Project.first')).toEqual([])
+    expect(savedColumns()).toMatchObject({ projectId: null })
   })
 
   it('moving between projects needs admin on both', async () => {
     mockPrisma.taskList.findFirst.mockResolvedValue(inProject() as never)
-    mockPrisma.project.findUnique.mockImplementation((async (args: { where: { id: string } }) =>
-      args.where.id === 'p-src' ? projectAs('member') : projectAs('owner')) as never)
+    prisma8.answer('Project.first', ({ where }) =>
+      (where[0] as { id: string }).id === 'p-src' ? projectAs('member') : projectAs('owner'))
     const res = await put({ projectId: 'p-dest' })
     expect(res.status).toBe(403)
     expect((await res.json()).code).toBe('PROJECT_DETACH_FORBIDDEN')
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(savedColumns()).toBeUndefined()
   })
 
   it('re-sending the current projectId changes nothing and needs no project role', async () => {
     mockPrisma.taskList.findFirst.mockResolvedValue(inProject() as never)
-    mockPrisma.project.findUnique.mockResolvedValue(projectAs('member') as never)
+    prisma8.answer('Project.first', projectAs('member'))
     const res = await put({ projectId: 'p-src' })
     expect(res.status).not.toBe(403)
-    expect(mockPrisma.taskList.update).toHaveBeenCalled()
+    expect(savedColumns()).toBeDefined()
   })
 })

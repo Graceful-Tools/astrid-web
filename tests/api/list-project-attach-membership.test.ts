@@ -11,15 +11,12 @@ import { NextRequest } from 'next/server'
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    taskList: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
-    project: { findUnique: vi.fn() },
+    taskList: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
+    listMember: { createMany: vi.fn() },
     user: { findMany: vi.fn() },
     listActivity: { create: vi.fn() },
     activityLog: { create: vi.fn() },
     task: { count: vi.fn(async () => 0), findMany: vi.fn(async () => []), groupBy: vi.fn(async () => []) },
-    $transaction: vi.fn(async (fn: unknown) =>
-      typeof fn === 'function' ? (fn as (tx: unknown) => unknown)({}) : fn
-    ),
   },
 }))
 
@@ -49,6 +46,8 @@ import { POST as legacyPOST } from '@/app/api/lists/route'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { getUnifiedSession } from '@/lib/session-utils'
+import { answerListWrites, createdColumns, savedColumns } from '@/tests/helpers/fake-list-writes'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
@@ -98,67 +97,64 @@ beforeEach(() => {
   mockPrisma.taskList.findFirst.mockResolvedValue(listRow as never)
   mockPrisma.taskList.findUnique.mockResolvedValue(listRow as never)
   mockPrisma.taskList.findMany.mockResolvedValue([] as never)
-  ;(mockPrisma.$transaction as any).mockImplementation((operation: any) => operation(mockPrisma))
   mockPrisma.user.findMany.mockResolvedValue([] as never)
-  mockPrisma.taskList.update.mockResolvedValue(listRow as never)
-  mockPrisma.taskList.create.mockResolvedValue(listRow as never)
+  answerListWrites(listRow)
 })
 
 const strangersProject = { ownerId: 'someone-else', members: [] }
 
 describe('PUT /api/v1/lists/:id projectId (AWTD-1540)', () => {
   it('403s when the caller is not on the project, and writes nothing', async () => {
-    mockPrisma.project.findUnique.mockResolvedValue(strangersProject as never)
+    prisma8.answer('Project.first', strangersProject)
     const res = await put({ projectId: 'p-other' })
     expect(res.status).toBe(403)
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(savedColumns()).toBeUndefined()
   })
 
   it('404s for a project that does not exist', async () => {
-    mockPrisma.project.findUnique.mockResolvedValue(null)
     expect((await put({ projectId: 'nope' })).status).toBe(404)
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(savedColumns()).toBeUndefined()
   })
 
   it('lets the project owner attach (iOS Create Board)', async () => {
-    mockPrisma.project.findUnique.mockResolvedValue({ ownerId: 'u1', members: [] } as never)
+    prisma8.answer('Project.first', { ownerId: 'u1', members: [] })
     // Only the write is asserted: the response is built by code these mocks do
     // not stand up, as in v1-lists-id-put-color.test.ts.
     await put({ projectId: 'p-mine' })
-    expect(mockPrisma.taskList.update.mock.calls[0]?.[0]).toMatchObject({ data: { projectId: 'p-mine' } })
+    expect(savedColumns()).toMatchObject({ projectId: 'p-mine' })
   })
 
   it('no longer lets a plain project member attach (AWTD-1702: owner or admin only)', async () => {
-    mockPrisma.project.findUnique.mockResolvedValue({ ownerId: 'x', members: [{ userId: 'u1', role: 'member' }] } as never)
+    prisma8.answer('Project.first', { ownerId: 'x', members: [{ userId: 'u1', role: 'member' }] })
     expect((await put({ projectId: 'p-shared' })).status).toBe(403)
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(savedColumns()).toBeUndefined()
   })
 
   it('lets a project admin attach', async () => {
-    mockPrisma.project.findUnique.mockResolvedValue({ ownerId: 'x', members: [{ userId: 'u1', role: 'admin' }] } as never)
+    prisma8.answer('Project.first', { ownerId: 'x', members: [{ userId: 'u1', role: 'admin' }] })
     await put({ projectId: 'p-shared' })
-    expect(mockPrisma.taskList.update.mock.calls[0]?.[0]).toMatchObject({ data: { projectId: 'p-shared' } })
+    expect(savedColumns()).toMatchObject({ projectId: 'p-shared' })
   })
 
   it('still lets the list owner detach a list that is in no project, without a project lookup', async () => {
     await put({ projectId: null })
-    expect(mockPrisma.taskList.update.mock.calls[0]?.[0]).toMatchObject({ data: { projectId: null } })
-    expect(mockPrisma.project.findUnique).not.toHaveBeenCalled()
+    expect(savedColumns()).toMatchObject({ projectId: null })
+    expect(prisma8.calls('Project.first')).toEqual([])
   })
 })
 
 describe('POST /api/lists projectId (AWTD-1540)', () => {
   it('403s when the caller is not on the project, and creates nothing', async () => {
-    mockPrisma.project.findUnique.mockResolvedValue(strangersProject as never)
+    prisma8.answer('Project.first', strangersProject)
     const res = await post({ name: 'Sneaky', projectId: 'p-other' })
     expect(res.status).toBe(403)
-    expect(mockPrisma.taskList.create).not.toHaveBeenCalled()
+    expect(createdColumns()).toBeUndefined()
   })
 
   it('creates the list for a project the caller owns', async () => {
-    mockPrisma.project.findUnique.mockResolvedValue({ ownerId: 'u1', members: [] } as never)
+    prisma8.answer('Project.first', { ownerId: 'u1', members: [] })
     const res = await post({ name: 'Mine', projectId: 'p-mine' })
     expect(res.status).not.toBe(403)
-    expect(mockPrisma.taskList.create.mock.calls[0]?.[0]).toMatchObject({ data: { projectId: 'p-mine' } })
+    expect(createdColumns()).toMatchObject({ projectId: 'p-mine' })
   })
 })

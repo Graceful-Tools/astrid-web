@@ -39,8 +39,7 @@ vi.mock('@/lib/copy-utils', () => ({
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    taskList: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
-    project: { findMany: vi.fn(async () => []) },
+    taskList: { findFirst: vi.fn(), findUnique: vi.fn() },
     user: { findMany: vi.fn(async () => []) },
     listActivity: { create: vi.fn() },
     activityLog: { create: vi.fn() },
@@ -50,13 +49,6 @@ vi.mock('@/lib/prisma', () => ({
     task: { count: vi.fn(async () => 0), findMany: vi.fn(async () => []), groupBy: vi.fn(async () => []) },
     $transaction: vi.fn(async (fn: unknown) => (typeof fn === 'function' ? (fn as (c: unknown) => unknown)(await import('@/lib/prisma').then(m => m.prisma)) : fn)),
   },
-}))
-vi.mock('@/lib/images/update-list-image', () => ({
-  ListImageClaimError: class extends Error {},
-  updateListWithImageOwnership: vi.fn(async ({ update }: { update: (c: unknown) => unknown }) =>
-    update((await import('@/lib/prisma')).prisma)),
-  deleteListWithImageRelease: vi.fn(async (_id: string, del: (c: unknown) => unknown) =>
-    del((await import('@/lib/prisma')).prisma)),
 }))
 vi.mock('@/lib/default-assignee', () => ({ resolveDefaultAssignees: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/backends/list-wire', () => ({ loadListBackendInfo: vi.fn(async () => new Map()) }))
@@ -78,6 +70,7 @@ import { invalidatePublicListsCache } from '@/lib/public-lists-cache'
 import { RedisCache } from '@/lib/redis'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { answerListWrites } from '@/tests/helpers/fake-list-writes'
 
 const mockPrisma = vi.mocked(prisma, true)
 
@@ -101,8 +94,7 @@ beforeEach(() => {
   vi.mocked(authenticateAPI).mockResolvedValue({ userId: 'owner', source: 'session', scopes: ['*'], clientId: null } as never)
   mockPrisma.taskList.findFirst.mockResolvedValue(listRow as never)
   mockPrisma.taskList.findUnique.mockResolvedValue(listRow as never)
-  mockPrisma.taskList.update.mockResolvedValue({ ...listRow, privacy: 'PRIVATE' } as never)
-  mockPrisma.taskList.delete.mockResolvedValue(listRow as never)
+  answerListWrites(listRow)
 })
 
 describe('ADEV-1258 public-lists cache', () => {

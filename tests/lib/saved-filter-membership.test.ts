@@ -25,13 +25,7 @@ describe('the saved-filter member refusal is gone (ADEV-697)', () => {
 describe('addListMember on a saved filter (ADEV-697)', () => {
   beforeEach(() => vi.resetModules())
 
-  const holdsTasks = vi.fn()
-
   async function load() {
-    holdsTasks.mockResolvedValue(null)
-    vi.doMock('@/lib/prisma', () => ({
-      prisma: { listMember: { create: vi.fn() }, taskList: { findFirst: holdsTasks } },
-    }))
     vi.doMock('@/lib/list-member-operations', () => ({
       invalidateMemberCache: vi.fn(),
       invalidateMemberCaches: vi.fn(),
@@ -40,15 +34,17 @@ describe('addListMember on a saved filter (ADEV-697)', () => {
     vi.doMock('@/lib/list-member-utils', () => ({ getListMemberIds: () => [] }))
 
     const service = await import('@/services/list-member.service')
-    const { prisma } = await import('@/lib/prisma')
-    return { service, prisma: vi.mocked(prisma, true) }
+    const { prisma8 } = await import('@/tests/helpers/fake-prisma8')
+    const { answerMemberWrites } = await import('@/tests/helpers/fake-list-writes')
+    answerMemberWrites(savedFilter)
+    return { service, prisma8 }
   }
 
   const savedFilter = { id: 'vl-1', name: 'Due soon', isVirtual: true }
   const actor = { id: 'owner-1', name: 'Jon' }
 
   it('adds a person to a saved filter', async () => {
-    const { service, prisma } = await load()
+    const { service, prisma8 } = await load()
 
     await service.addListMember({
       list: savedFilter,
@@ -57,13 +53,13 @@ describe('addListMember on a saved filter (ADEV-697)', () => {
       actor,
     })
 
-    expect(prisma.listMember.create).toHaveBeenCalledWith({
-      data: { listId: 'vl-1', userId: 'person-1', role: 'member' },
-    })
+    expect(prisma8.calls('ListMember.create')).toMatchObject([
+      { args: [{ listId: 'vl-1', userId: 'person-1', role: 'member' }] },
+    ])
   })
 
   it('adds one when the caller did not say whether the member is an agent', async () => {
-    const { service, prisma } = await load()
+    const { service, prisma8 } = await load()
 
     await service.addListMember({
       list: savedFilter,
@@ -72,12 +68,12 @@ describe('addListMember on a saved filter (ADEV-697)', () => {
       actor,
     })
 
-    expect(prisma.listMember.create).toHaveBeenCalledTimes(1)
+    expect(prisma8.calls('ListMember.create')).toHaveLength(1)
   })
 
   it('refuses a saved filter that still has tasks connected (a populated list converted to one)', async () => {
-    const { service, prisma } = await load()
-    holdsTasks.mockResolvedValue({ id: 'vl-1' })
+    const { service, prisma8 } = await load()
+    prisma8.answer('TaskList.first', { id: 'vl-1' })
 
     await expect(
       service.addListMember({
@@ -88,10 +84,10 @@ describe('addListMember on a saved filter (ADEV-697)', () => {
       })
     ).rejects.toBeInstanceOf(service.SavedFilterHoldsTasksError)
 
-    expect(holdsTasks).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'vl-1', isVirtual: true, tasks: { some: {} } } })
-    )
-    expect(prisma.listMember.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('TaskList.first')).toMatchObject([
+      { where: [{ id: 'vl-1', isVirtual: true }, { tasks: { some: true } }] },
+    ])
+    expect(prisma8.calls('ListMember.create')).toEqual([])
   })
 })
 

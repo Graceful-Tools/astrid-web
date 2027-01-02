@@ -7,9 +7,6 @@ vi.mock('@/lib/prisma', () => ({
       findUnique: vi.fn(),
       findFirst: vi.fn(),
     },
-    listMember: {
-      create: vi.fn(),
-    },
     invitation: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
     listInvite: {
       findMany: vi.fn(),
@@ -52,6 +49,7 @@ import { GET, POST } from '@/app/api/v1/lists/[id]/members/route'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { sendListInvitationEmail } from '@/lib/email'
+import { answerMemberWrites } from '@/tests/helpers/fake-list-writes'
 
 const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
@@ -223,7 +221,7 @@ describe('POST /api/v1/lists/:id/members', () => {
     ;(mockPrisma.user.findUnique as any).mockResolvedValue({
       id: 'newuser-1', name: 'New', email: 'new@example.com', image: null, emailVerified: new Date(0),
     })
-    ;(mockPrisma.listMember.create as any).mockResolvedValue({})
+    answerMemberWrites(ownedList)
 
     const res = await POST(makeReq('POST', { email: 'new@example.com', role: 'admin' }), { params } as any)
     expect(res.status).toBe(200)

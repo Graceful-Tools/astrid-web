@@ -48,6 +48,7 @@ vi.mock('@/lib/api-auth-middleware', () => {
 import { PUT } from '@/app/api/v1/lists/[id]/route'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { answerListWrites, savedColumns } from '@/tests/helpers/fake-list-writes'
 
 const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
@@ -77,9 +78,7 @@ async function put(body: Record<string, unknown>) {
     }),
     ctx as never
   )).status
-  return (mockPrisma.taskList.update.mock.calls[0]?.[0] as never as {
-    data: Record<string, unknown>
-  })?.data
+  return savedColumns()
 }
 
 beforeEach(() => {
@@ -87,8 +86,7 @@ beforeEach(() => {
   mockAuth.mockResolvedValue({ userId: 'u1', source: 'session', scopes: ['*'], clientId: null } as never)
   mockPrisma.taskList.findFirst.mockResolvedValue(listRow as never)
   mockPrisma.taskList.findUnique.mockResolvedValue(listRow as never)
-  mockPrisma.taskList.update.mockResolvedValue(listRow as never)
-  ;(mockPrisma.$transaction as any).mockImplementation((operation: any) => operation(mockPrisma))
+  answerListWrites(listRow)
   mockPrisma.user.findMany.mockResolvedValue([] as never)
 })
 

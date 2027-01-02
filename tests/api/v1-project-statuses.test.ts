@@ -29,14 +29,6 @@ import { row } from '../fixtures/prisma-rows'
 import { unknownWhereFields } from '../utils/prisma-where'
 import { NextRequest } from 'next/server'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    project: { findUnique: vi.fn(), update: vi.fn() },
-    task: { updateMany: vi.fn() },
-    $transaction: vi.fn(async (ops: unknown[]) => ops),
-  },
-}))
-
 vi.mock('@/lib/redis', () => ({
   RedisCache: { invalidate: { userListsAllVersions: vi.fn() } },
 }))
@@ -55,10 +47,9 @@ vi.mock('@/lib/api-auth-middleware', () => {
 })
 
 import { POST, PATCH, PUT, DELETE } from '@/app/api/v1/projects/[id]/statuses/route'
-import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
 
 const OWNER = 'user-owner'
@@ -79,34 +70,20 @@ const blocked = { role: 'custom-blocked', name: 'Blocked', order: 0 }
 const shipped = { role: 'custom-shipped', name: 'Shipped', order: 1 }
 
 /** The customStates the board answers with, plus its owner for the guard read. */
-function boardIs(customStates: unknown, ownerId = OWNER, lists: { id: string }[] = [{ id: 'list-1' }]) {
-  // The cast belongs on the implementation, not on a parameter typed `never`
-  // — `never` made every `select` read need a second cast and still did not
-  // satisfy the delegate's overloads. (AWTD-916)
-  mockPrisma.project.findUnique.mockImplementation((async ({
-    select,
-  }: {
-    select?: Record<string, unknown>
-  }) => {
-    const record: Record<string, unknown> = {}
-    if (select?.ownerId) record.ownerId = ownerId
-    if (select?.customStates) record.customStates = customStates
-    if (select?.lists) record.lists = lists
-    return record
-  }) as never)
-}
+const boardIs = (customStates: unknown, ownerId = OWNER) => prisma8.answer('Project.first', { ownerId, customStates })
 
 /** The customStates the route wrote, whichever verb wrote them. */
 function writtenStates() {
-  const call = mockPrisma.project.update.mock.calls.at(-1)?.[0] as { data: { customStates: unknown } }
-  return call.data.customStates as { role: string; name: string; order: number }[]
+  const [data] = prisma8.calls('Project.updateAndCount').at(-1)!.args as [{ customStates: unknown }]
+  return data.customStates as { role: string; name: string; order: number }[]
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
   mockAuth.mockResolvedValue(row({ userId: OWNER, source: 'oauth', scopes: ['*'], clientId: 'c1' }))
-  mockPrisma.project.update.mockResolvedValue(row({}))
-  mockPrisma.task.updateMany.mockResolvedValue(row({ count: 0 }))
+  prisma8.reset()
+  prisma8.answer('Project.updateAndCount', 1)
+  prisma8.answer('Task.updateAndCount', 0)
   boardIs([])
 })
 
@@ -125,7 +102,7 @@ describe('POST /api/v1/projects/:id/statuses (AWTD-883)', () => {
     const response = await POST(req('POST', { name: 'Ready' }), ctx)
 
     expect(response.status).toBe(400)
-    expect(mockPrisma.project.update).not.toHaveBeenCalled()
+    expect(prisma8.calls('Project.updateAndCount')).toEqual([])
   })
 
   it('reports a duplicate name as a conflict, not a bad request', async () => {
@@ -141,11 +118,8 @@ describe('POST /api/v1/projects/:id/statuses (AWTD-883)', () => {
     // it would let a caller authorised for this board write onto that one.
     await POST(req('POST', { name: 'Blocked', projectId: 'someone-elses-board' }), ctx)
 
-    for (const [args] of mockPrisma.project.findUnique.mock.calls) {
-      expect((args as { where: { id: string } }).where.id).toBe(BOARD)
-    }
-    const updated = mockPrisma.project.update.mock.calls.at(-1)?.[0] as { where: { id: string } }
-    expect(updated.where.id).toBe(BOARD)
+    for (const call of prisma8.calls('Project.first')) expect(call.where).toEqual([{ id: BOARD }])
+    expect(prisma8.calls('Project.updateAndCount').map(call => call.where)).toEqual([[{ id: BOARD }]])
   })
 
   it('is 403 for someone who does not own the board', async () => {
@@ -154,11 +128,11 @@ describe('POST /api/v1/projects/:id/statuses (AWTD-883)', () => {
     const response = await POST(req('POST', { name: 'Blocked' }), ctx)
 
     expect(response.status).toBe(403)
-    expect(mockPrisma.project.update).not.toHaveBeenCalled()
+    expect(prisma8.calls('Project.updateAndCount')).toEqual([])
   })
 
   it('is 404 when the board does not exist', async () => {
-    mockPrisma.project.findUnique.mockResolvedValue(null as never)
+    prisma8.answer('Project.first', null)
 
     const response = await POST(req('POST', { name: 'Blocked' }), ctx)
 
@@ -220,23 +194,24 @@ describe('PUT /api/v1/projects/:id/statuses (AWTD-883)', () => {
     const response = await PUT(req('PUT', { role: 'custom-shipped', direction: 'sideways' }), ctx)
 
     expect(response.status).toBe(400)
-    expect(mockPrisma.project.update).not.toHaveBeenCalled()
+    expect(prisma8.calls('Project.updateAndCount')).toEqual([])
   })
 })
 
 describe('DELETE /api/v1/projects/:id/statuses (AWTD-883)', () => {
   it('removes the column and clears statusRole on the tasks that were in it', async () => {
-    boardIs([blocked], OWNER, [{ id: 'list-1' }, { id: 'list-2' }])
+    boardIs([blocked])
 
     const response = await DELETE(req('DELETE', { role: 'custom-blocked' }), ctx)
 
     expect(response.status).toBe(200)
     // Without this the tasks stay on the board matching no column: present in
     // the list view, invisible on the board.
-    expect(mockPrisma.task.updateMany).toHaveBeenCalledWith({
-      where: { lists: { some: { id: { in: ['list-1', 'list-2'] } } }, statusRole: 'custom-blocked' },
-      data: { statusRole: null },
-    })
+    expect(prisma8.calls('Task.updateAndCount')).toContainEqual(expect.objectContaining({
+      where: [{ statusRole: 'custom-blocked' }, { lists: { some: { projectId: BOARD } } }],
+      args: [{ statusRole: null }],
+      inTransaction: true,
+    }))
     expect(writtenStates()).toEqual([])
   })
 
@@ -244,32 +219,33 @@ describe('DELETE /api/v1/projects/:id/statuses (AWTD-883)', () => {
   // not have. The real client rejected it on every call, so deleting a status
   // always failed with a 500, while this mock-based test stayed green.
   it('only filters on fields Task actually has', async () => {
-    boardIs([blocked], OWNER, [{ id: 'list-1' }])
+    boardIs([blocked])
 
     await DELETE(req('DELETE', { role: 'custom-blocked' }), ctx)
 
-    expect(mockPrisma.task.updateMany).toHaveBeenCalled()
-    for (const [args] of mockPrisma.task.updateMany.mock.calls) {
-      expect(unknownWhereFields('Task', (args as { where: Record<string, unknown> }).where)).toEqual([])
+    const calls = prisma8.calls('Task.updateAndCount')
+    expect(calls).toHaveLength(2)
+    for (const condition of calls.flatMap(call => call.where)) {
+      expect(unknownWhereFields('Task', condition as Record<string, unknown>)).toEqual([])
     }
   })
 
   it('also clears the stashed lane on done tasks, so a reopen does not restore a deleted column (AWTD-1090)', async () => {
-    boardIs([blocked], OWNER, [{ id: 'list-1' }])
+    boardIs([blocked])
 
     await DELETE(req('DELETE', { role: 'custom-blocked' }), ctx)
 
-    expect(mockPrisma.task.updateMany).toHaveBeenCalledWith({
-      where: { lists: { some: { id: { in: ['list-1'] } } }, statusRoleBeforeDone: 'custom-blocked' },
-      data: { statusRoleBeforeDone: null },
-    })
+    expect(prisma8.calls('Task.updateAndCount')).toContainEqual(expect.objectContaining({
+      where: [{ statusRoleBeforeDone: 'custom-blocked' }, { lists: { some: { projectId: BOARD } } }],
+      args: [{ statusRoleBeforeDone: null }],
+    }))
   })
 
   it('refuses to remove a built-in column', async () => {
     const response = await DELETE(req('DELETE', { role: 'ready' }), ctx)
 
     expect(response.status).toBe(400)
-    expect(mockPrisma.task.updateMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('Task.updateAndCount')).toEqual([])
   })
 
   it('is 403 for someone who does not own the board', async () => {
@@ -278,6 +254,6 @@ describe('DELETE /api/v1/projects/:id/statuses (AWTD-883)', () => {
     const response = await DELETE(req('DELETE', { role: 'custom-blocked' }), ctx)
 
     expect(response.status).toBe(403)
-    expect(mockPrisma.task.updateMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('Task.updateAndCount')).toEqual([])
   })
 })

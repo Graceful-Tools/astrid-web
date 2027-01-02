@@ -83,7 +83,11 @@ describe('POST /api/lists/restore-defaults (ADEV-293)', () => {
     const res = await restoreDefaults(req('/api/lists/restore-defaults', { method: 'POST' }))
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ success: true, count: 3 })
-    expect(m.deleteLists).toHaveBeenCalledWith(expect.objectContaining({ ownerId: 'user-1', isVirtual: true }))
+    const { getPrisma8 } = await import('@/lib/prisma8')
+    const asked = (await getPrisma8()).orm.public.TaskList.where(m.deleteLists.mock.calls[0][0]) as unknown as { query: unknown }
+    expect(asked.query).toMatchObject({
+      where: [{ and: [{ ownerId: { eq: 'user-1' } }, { isVirtual: { eq: true } }, { or: [{ virtualListType: {} }, { name: {} }] }] }],
+    })
     expect(m.listCreate.mock.calls.map(c => c[0].data.virtualListType)).toEqual(['today', 'not-in-list', 'assigned'])
     expect(m.listCreate.mock.calls.every(c => c[0].data.ownerId === 'user-1')).toBe(true)
     expect(m.toggleFavorite).toHaveBeenCalledTimes(3)

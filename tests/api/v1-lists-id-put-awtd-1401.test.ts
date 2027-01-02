@@ -26,8 +26,7 @@ vi.mock('@/services/task.service', () => ({ updateTaskWithSideEffects }))
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    taskList: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
-    project: { findMany: vi.fn(async () => []) },
+    taskList: { findFirst: vi.fn(), findUnique: vi.fn() },
     // ADEV-1378: nobody here is an agent, so the default assignee is a person.
     user: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => null) },
     listViewPreference: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []), upsert: vi.fn() },
@@ -39,12 +38,6 @@ vi.mock('@/lib/redis', () => ({
   RedisCache: { invalidate: { userLists: vi.fn(), userListsAllVersions: vi.fn(async () => {}) } },
 }))
 
-vi.mock('@/lib/images/update-list-image', () => ({
-  ListImageClaimError: class extends Error {},
-  updateListWithImageOwnership: vi.fn(async ({ update }: { update: (c: unknown) => unknown }) =>
-    update((await import('@/lib/prisma')).prisma)),
-  deleteListWithImageRelease: vi.fn(),
-}))
 vi.mock('@/lib/default-assignee', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
   resolveDefaultAssignees: vi.fn(async () => new Map()),
@@ -70,6 +63,7 @@ vi.mock('@/lib/api-auth-middleware', () => {
 import { PUT } from '@/app/api/v1/lists/[id]/route'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { answerListWrites, savedColumns } from '@/tests/helpers/fake-list-writes'
 
 const mockPrisma = vi.mocked(prisma, true)
 
@@ -112,8 +106,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(authenticateAPI).mockResolvedValue({ userId: 'owner', source: 'session', scopes: ['*'], clientId: null } as never)
   existing({})
-  mockPrisma.taskList.update.mockImplementation((async (args: { data: Record<string, unknown> }) =>
-    ({ ...listRow, ...args.data })) as never)
+  answerListWrites(listRow)
   mockPrisma.task.findMany.mockResolvedValue([{ id: 'task-a' }, { id: 'task-b' }] as never)
 })
 
@@ -156,7 +149,7 @@ describe('the default assignee must be on the list (AWTD-1401)', () => {
 
     expect(res.status).toBe(400)
     expect((await res.json()).error).toContain('member of the list')
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(savedColumns()).toBeUndefined()
   })
 
   it.each([['member'], ['admin'], ['owner'], ['unassigned'], [null]])('accepts %s', async value => {
@@ -179,7 +172,7 @@ describe('listType changes are limited to regular ⇄ label (AWTD-1401)', () => 
     const res = await put({ listType: 'status' })
 
     expect(res.status).toBe(400)
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(savedColumns()).toBeUndefined()
   })
 
   it('allows regular → label', async () => {

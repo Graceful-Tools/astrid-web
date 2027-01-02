@@ -49,8 +49,13 @@ const NOTHING_SAVED = new Map<string, Answer>([
   ['UserListViewPreference.first', () => null],
 ])
 
-const answers = new Map<string, Answer>()
-const made: Array<{ name: string; call: FakeCall }> = []
+interface FakeState {
+  answers: Map<string, Answer>
+  made: Array<{ name: string; call: FakeCall }>
+}
+
+/** Global, because after `vi.resetModules()` the mocked client and the test hold two copies of this file. */
+const { answers, made } = ((globalThis as { fakePrisma8State?: FakeState }).fakePrisma8State ??= { answers: new Map(), made: [] })
 
 /** Stands in for a row in a callback: `row.userId.neq('u1')` gives `{ userId: { neq: 'u1' } }`. */
 const row = new Proxy({}, {
@@ -124,7 +129,7 @@ function client(inTransaction: boolean) {
 
 export const prisma8 = {
   /** What a query such as `Task.first` gives: a value, or a function of the call. Throw in it to fail. */
-  answer(name: string, value: unknown) {
+  answer(name: string, value: Answer | object | string | number | boolean | null | undefined) {
     answers.set(name, typeof value === 'function' ? (value as Answer) : () => value)
   },
   /** Every call to that query so far, oldest first. */

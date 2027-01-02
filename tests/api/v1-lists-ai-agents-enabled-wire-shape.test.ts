@@ -76,6 +76,7 @@ import { GET as getLists } from '@/app/api/v1/lists/route'
 import { GET as getList, PUT as putList } from '@/app/api/v1/lists/[id]/route'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { answerListWrites, savedColumns } from '@/tests/helpers/fake-list-writes'
 
 const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
@@ -118,20 +119,17 @@ async function putBody(body: Record<string, unknown>) {
   return {
     status: response.status,
     list: (await response.json()).list,
-    stored: (mockPrisma.taskList.update.mock.calls[0]?.[0] as never as {
-      data: Record<string, unknown>
-    })?.data,
+    stored: savedColumns(),
   }
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  ;(mockPrisma.$transaction as any).mockImplementation((operation: any) => operation(mockPrisma))
+  answerListWrites(listRow)
   mockAuth.mockResolvedValue({ userId: 'u1', source: 'session', scopes: ['*'], clientId: null } as never)
   mockPrisma.taskList.findMany.mockResolvedValue([listRow] as never)
   mockPrisma.taskList.findFirst.mockResolvedValue(listRow as never)
   mockPrisma.taskList.findUnique.mockResolvedValue(listRow as never)
-  mockPrisma.taskList.update.mockResolvedValue(listRow as never)
   mockPrisma.task.groupBy.mockResolvedValue([] as never)
   mockPrisma.task.findMany.mockResolvedValue([] as never)
   mockPrisma.task.count.mockResolvedValue(0 as never)

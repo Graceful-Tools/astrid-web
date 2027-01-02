@@ -11,11 +11,6 @@ import { NextRequest } from 'next/server'
 
 const authenticateAPI = vi.hoisted(() => vi.fn())
 const projectFindUnique = vi.hoisted(() => vi.fn())
-const tx = vi.hoisted(() => ({
-  taskList: { updateMany: vi.fn(), deleteMany: vi.fn(), delete: vi.fn() },
-  project: { delete: vi.fn() },
-  user: { findMany: async () => [] },
-}))
 
 vi.mock('@/lib/api-auth-middleware', () => {
   class UnauthorizedError extends Error {
@@ -32,13 +27,7 @@ vi.mock('@/lib/api-auth-middleware', () => {
 vi.mock('@/lib/redis', () => ({
   RedisCache: { invalidate: { userListsAllVersions: vi.fn().mockResolvedValue(undefined) } },
 }))
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    project: { findUnique: projectFindUnique, delete: vi.fn() },
-    taskList: { updateMany: vi.fn(), deleteMany: vi.fn(), delete: vi.fn() },
-    $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
-  },
-}))
+vi.mock('@/lib/prisma', () => ({ prisma: { project: { findUnique: projectFindUnique } } }))
 const detachSpy = vi.hoisted(() => ({ fn: undefined as undefined | ReturnType<typeof vi.fn> }))
 vi.mock('@/lib/projects-service', async importOriginal => {
   const actual = await importOriginal<typeof import('@/lib/projects-service')>()
@@ -48,6 +37,7 @@ vi.mock('@/lib/projects-service', async importOriginal => {
 
 import { DELETE } from '@/app/api/v1/projects/[id]/route'
 import { UnauthorizedError } from '@/lib/api-auth-middleware'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const PROJECT = {
   id: 'project-1',
@@ -78,13 +68,18 @@ const signIn = (id: string | null) =>
 
 function expectUntouched() {
   expect(detachSpy.fn).not.toHaveBeenCalled()
-  expect(tx.project.delete).not.toHaveBeenCalled()
-  expect(tx.taskList.updateMany).not.toHaveBeenCalled()
+  expect(prisma8.calls('Project.deleteAndCount')).toEqual([])
+  expect(prisma8.calls('TaskList.updateAndCount')).toEqual([])
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
   projectFindUnique.mockResolvedValue(PROJECT)
+  prisma8.reset()
+  prisma8.answer('Project.first', PROJECT)
+  prisma8.answer('Project.deleteAndCount', 1)
+  prisma8.answer('TaskList.updateAndCount', 2)
+  prisma8.answer('User.all', [])
 })
 
 describe('DELETE /api/v1/projects/:id authorization (AWTD-1341)', () => {
@@ -117,13 +112,10 @@ describe('DELETE /api/v1/projects/:id authorization (AWTD-1341)', () => {
     const res = await del()
     expect(res.status).toBe(200)
     expect(detachSpy.fn).toHaveBeenCalledWith('project-1')
-    expect(tx.taskList.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ['list-a', 'list-b'] } },
-      data: { projectId: null },
-    })
-    expect(tx.taskList.deleteMany).not.toHaveBeenCalled()
-    expect(tx.taskList.delete).not.toHaveBeenCalled()
-    expect(tx.project.delete).toHaveBeenCalledWith({ where: { id: 'project-1' } })
+    expect(prisma8.calls('TaskList.updateAndCount')[0])
+      .toMatchObject({ where: [{ id: { in: ['list-a', 'list-b'] } }], args: [{ projectId: null }], inTransaction: true })
+    // A query the test did not answer fails, so no list was deleted.
+    expect(prisma8.calls('Project.deleteAndCount')).toMatchObject([{ where: [{ id: 'project-1' }], inTransaction: true }])
     expect(await res.json()).toEqual({
       success: true,
       detachedListIds: ['list-a', 'list-b'],

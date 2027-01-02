@@ -1,27 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { row, rows } from '../fixtures/prisma-rows'
-
-const mockPrisma = vi.hoisted(() => ({
-  taskList: {
-    update: vi.fn(),
-    create: vi.fn(),
-    delete: vi.fn(),
-    findUnique: vi.fn(),
-    findMany: vi.fn(),
-    deleteMany: vi.fn(),
-  },
-  secureFile: { findUnique: vi.fn(), updateMany: vi.fn() },
-  $transaction: vi.fn(),
-  $queryRaw: vi.fn(),
-}))
-
-vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }))
-
+import { beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
-import type {
-  ListDeleteClient,
-  ListUpdateClient,
-} from '@/lib/images/update-list-image'
 import {
   createListWithImageOwnership,
   deleteListWithImageRelease,
@@ -29,222 +7,155 @@ import {
   ListImageClaimError,
   updateListWithImageOwnership,
 } from '@/lib/images/update-list-image'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
-describe('updateListWithImageOwnership', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockPrisma.taskList.update.mockResolvedValue(row({ id: 'list-1' }))
-    mockPrisma.taskList.create.mockResolvedValue(row({ id: 'list-1' }))
-    mockPrisma.taskList.findUnique.mockResolvedValue(row({ imageUrl: null }))
-    mockPrisma.taskList.findMany.mockResolvedValue(rows([]))
-    mockPrisma.taskList.deleteMany.mockResolvedValue(row({ count: 0 }))
-    mockPrisma.secureFile.findUnique.mockResolvedValue(null)
-    mockPrisma.secureFile.updateMany.mockResolvedValue(row({ count: 1 }))
-    mockPrisma.$transaction.mockImplementation(
-      (operation: (client: typeof mockPrisma) => unknown) => operation(mockPrisma),
-    )
-    update.mockClear()
+const GENERATED_URL =
+  'https://store.public.blob.vercel-storage.com/uploads/user-1/generated-123e4567-e89b-12d3-a456-426614174000.png'
+const GENERATED_FILE = { id: 'file-1', uploadedBy: 'user-1', attachTarget: 'list-image', listId: null }
+
+/** What was written to the files and the list, in the order it was. */
+let order: string[]
+const inOrder = (name: string, answer: unknown) => () => {
+  order.push(name)
+  return answer
+}
+
+const claims = () => prisma8.calls('SecureFile.updateAndCount')
+const saves = () => prisma8.calls('TaskList.updateFirst')
+
+const save = (input: { listId?: string; previousImageUrl: string | null; nextImageUrl: string; userId?: string }) =>
+  updateListWithImageOwnership({
+    listId: 'list-1',
+    userId: 'user-1',
+    ...input,
+    update: tx => tx.orm.public.TaskList.where({ id: 'list-1' }).updateFirst({ imageUrl: 'https://blob/new' }),
   })
 
-  const update = vi.fn((client: ListUpdateClient) =>
-    client.taskList.update({
-      where: { id: 'list-1' },
-      data: { imageUrl: 'https://blob/new' },
-    }),
-  )
+beforeEach(() => {
+  order = []
+  prisma8.reset()
+  prisma8.answer('TaskList.first', { imageUrl: null })
+  prisma8.answer('TaskList.updateFirst', inOrder('list', { id: 'list-1' }))
+  prisma8.answer('TaskList.create', inOrder('list', { id: 'list-1' }))
+  prisma8.answer('TaskList.deleteFirst', inOrder('list', { id: 'list-1' }))
+  prisma8.answer('SecureFile.first', null)
+  prisma8.answer('SecureFile.updateAndCount', inOrder('file', 1))
+})
 
+describe('updateListWithImageOwnership', () => {
   it('claims a generated image before updating the list', async () => {
-    mockPrisma.secureFile.findUnique.mockResolvedValue(row({
-      id: 'file-1',
-      uploadedBy: 'user-1',
-      attachTarget: 'list-image',
-      listId: null,
-    }))
+    prisma8.answer('SecureFile.first', GENERATED_FILE)
 
-    await updateListWithImageOwnership({
-      listId: 'list-1',
-      previousImageUrl: null,
-      nextImageUrl: 'https://blob/new',
-      userId: 'user-1',
-      update,
-    })
+    await save({ previousImageUrl: null, nextImageUrl: 'https://blob/new' })
 
-    expect(mockPrisma.secureFile.updateMany).toHaveBeenCalledWith({
-      where: { id: 'file-1', OR: [{ listId: null }, { listId: 'list-1' }] },
-      data: { listId: 'list-1' },
+    expect(claims()[0]).toMatchObject({
+      where: [{ id: 'file-1' }, { or: [{ listId: { isNull: true } }, { listId: { eq: 'list-1' } }] }],
+      args: [{ listId: 'list-1' }],
+      inTransaction: true,
     })
-    expect(mockPrisma.secureFile.updateMany.mock.invocationCallOrder[0])
-      .toBeLessThan(mockPrisma.taskList.update.mock.invocationCallOrder[0])
+    expect(order.slice(0, 2)).toEqual(['file', 'list'])
+  })
+
+  it('refuses when another list claimed the image first', async () => {
+    prisma8.answer('SecureFile.first', GENERATED_FILE)
+    prisma8.answer('SecureFile.updateAndCount', 0)
+
+    await expect(save({ previousImageUrl: null, nextImageUrl: 'https://blob/new' }))
+      .rejects.toBeInstanceOf(ListImageClaimError)
+    expect(saves()).toEqual([])
   })
 
   it('claims a generated image in the list creation transaction', async () => {
-    const imageUrl =
-      'https://store.public.blob.vercel-storage.com/uploads/user-1/generated-123e4567-e89b-12d3-a456-426614174000.png'
-    mockPrisma.secureFile.findUnique.mockResolvedValue(row({
-      id: 'file-1',
-      uploadedBy: 'user-1',
-      attachTarget: 'list-image',
-      listId: null,
-    }))
+    prisma8.answer('SecureFile.first', GENERATED_FILE)
 
     await createListWithImageOwnership(
-      imageUrl,
+      GENERATED_URL,
       'user-1',
-      client => client.taskList.create({ data: { name: 'List', ownerId: 'user-1', color: DEFAULT_LIST_COLOR } }),
+      models => models.TaskList.create({ name: 'List', ownerId: 'user-1', color: DEFAULT_LIST_COLOR }),
     )
 
-    expect(mockPrisma.secureFile.updateMany).toHaveBeenCalledWith({
-      where: { id: 'file-1', listId: null },
-      data: { listId: 'list-1' },
-    })
+    expect(prisma8.calls('TaskList.create')).toMatchObject([{ inTransaction: true }])
+    expect(claims()).toMatchObject([
+      { where: [{ id: 'file-1', listId: null }], args: [{ listId: 'list-1' }], inTransaction: true },
+    ])
   })
 
   it('releases every stale image claim after updating the list', async () => {
-    await updateListWithImageOwnership({
-      listId: 'list-1',
-      previousImageUrl: 'https://blob/old',
-      nextImageUrl: '/images/default.png',
-      userId: 'user-1',
-      update,
-    })
+    await save({ previousImageUrl: 'https://blob/old', nextImageUrl: '/images/default.png' })
 
-    expect(mockPrisma.secureFile.updateMany).toHaveBeenCalledWith({
-      where: {
-        listId: 'list-1',
-        attachTarget: 'list-image',
-      },
-      data: { listId: null },
-    })
+    expect(claims()).toMatchObject([
+      { where: [{ listId: 'list-1', attachTarget: 'list-image' }], args: [{ listId: null }] },
+    ])
+    expect(order).toEqual(['list', 'file'])
   })
 
   it('rejects a generated image owned by another user or list', async () => {
-    mockPrisma.secureFile.findUnique.mockResolvedValue(row({
-      id: 'file-1',
-      uploadedBy: 'other-user',
-      attachTarget: 'list-image',
-      listId: null,
-    }))
-
-    await expect(
-      updateListWithImageOwnership({
-        listId: 'list-1',
-        previousImageUrl: null,
-        nextImageUrl: 'https://blob/new',
-        userId: 'user-1',
-        update,
-      }),
-    ).rejects.toBeInstanceOf(ListImageClaimError)
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    for (const file of [{ ...GENERATED_FILE, uploadedBy: 'other-user' }, { ...GENERATED_FILE, listId: 'other-list' }]) {
+      prisma8.answer('SecureFile.first', file)
+      await expect(save({ previousImageUrl: null, nextImageUrl: 'https://blob/new' }))
+        .rejects.toBeInstanceOf(ListImageClaimError)
+    }
+    expect(saves()).toEqual([])
   })
 
   it('allows a copied list to retain its unchanged shared image', async () => {
-    const sharedUrl =
-      'https://store.public.blob.vercel-storage.com/uploads/source/generated-123e4567-e89b-12d3-a456-426614174000.png'
-    mockPrisma.taskList.findUnique.mockResolvedValue(row({ imageUrl: sharedUrl }))
+    prisma8.answer('TaskList.first', { imageUrl: GENERATED_URL })
 
-    await updateListWithImageOwnership({
-      listId: 'copy-list',
-      previousImageUrl: sharedUrl,
-      nextImageUrl: sharedUrl,
-      userId: 'copy-owner',
-      update,
-    })
+    await save({ listId: 'copy-list', previousImageUrl: GENERATED_URL, nextImageUrl: GENERATED_URL, userId: 'copy-owner' })
 
-    expect(mockPrisma.secureFile.findUnique).not.toHaveBeenCalled()
-    expect(update).toHaveBeenCalled()
+    expect(prisma8.calls('SecureFile.first')).toEqual([])
+    expect(saves()).toHaveLength(1)
   })
 
   it('rejects a generated blob whose row was concurrently swept', async () => {
-    await expect(
-      updateListWithImageOwnership({
-        listId: 'list-1',
-        previousImageUrl: null,
-        nextImageUrl:
-          'https://store.public.blob.vercel-storage.com/uploads/user-1/generated-123e4567-e89b-12d3-a456-426614174000.png',
-        userId: 'user-1',
-        update,
-      }),
-    ).rejects.toBeInstanceOf(ListImageClaimError)
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    await expect(save({ previousImageUrl: null, nextImageUrl: GENERATED_URL }))
+      .rejects.toBeInstanceOf(ListImageClaimError)
+    expect(saves()).toEqual([])
   })
 
   it('keeps only the winning generated image claim', async () => {
-    mockPrisma.secureFile.findUnique.mockResolvedValue(row({
-      id: 'file-new',
-      uploadedBy: 'user-1',
-      attachTarget: 'list-image',
-      listId: null,
-    }))
+    prisma8.answer('SecureFile.first', { ...GENERATED_FILE, id: 'file-new' })
 
-    await updateListWithImageOwnership({
-      listId: 'list-1',
-      previousImageUrl: 'https://blob/stale-snapshot',
-      nextImageUrl: 'https://blob/new',
-      userId: 'user-1',
-      update,
-    })
+    await save({ previousImageUrl: 'https://blob/stale-snapshot', nextImageUrl: 'https://blob/new' })
 
-    expect(mockPrisma.secureFile.updateMany).toHaveBeenLastCalledWith({
-      where: {
-        listId: 'list-1',
-        attachTarget: 'list-image',
-        id: { not: 'file-new' },
-      },
-      data: { listId: null },
+    expect(claims().at(-1)).toMatchObject({
+      where: [{ listId: 'list-1', attachTarget: 'list-image' }, { id: { neq: 'file-new' } }],
+      args: [{ listId: null }],
     })
   })
 
-  it('keeps non-image mutations transactional', async () => {
-    await updateListWithImageOwnership({
-      listId: 'list-1',
-      previousImageUrl: 'https://blob/same',
-      nextImageUrl: 'https://blob/same',
-      userId: 'user-1',
-      update,
-    })
+  it('keeps non-image mutations transactional, on a locked list', async () => {
+    await save({ previousImageUrl: 'https://blob/same', nextImageUrl: 'https://blob/same' })
 
-    expect(mockPrisma.$transaction).toHaveBeenCalledOnce()
-    expect(update).toHaveBeenCalledWith(mockPrisma)
+    expect(prisma8.calls('TaskList.first')).toMatchObject([{ lock: 'forUpdate', inTransaction: true }])
+    expect(saves()).toMatchObject([{ inTransaction: true }])
   })
 
   it('releases generated images before deleting their list', async () => {
-    const remove = vi.fn((client: ListDeleteClient) =>
-      client.taskList.update({ where: { id: 'list-1' }, data: {} }),
-    )
+    await deleteListWithImageRelease('list-1')
 
-    await deleteListWithImageRelease('list-1', remove)
-
-    expect(mockPrisma.secureFile.updateMany).toHaveBeenCalledWith({
-      where: { listId: 'list-1', attachTarget: 'list-image' },
-      data: { listId: null },
-    })
-    expect(mockPrisma.secureFile.updateMany.mock.invocationCallOrder[0])
-      .toBeLessThan(remove.mock.invocationCallOrder[0])
+    expect(claims()).toMatchObject([
+      { where: [{ listId: 'list-1', attachTarget: 'list-image' }], args: [{ listId: null }], inTransaction: true },
+    ])
+    expect(prisma8.calls('TaskList.deleteFirst')).toMatchObject([{ where: [{ id: 'list-1' }], inTransaction: true }])
+    expect(order).toEqual(['file', 'list'])
   })
 
-  it('releases generated images before bulk list deletion', async () => {
-    const where = { ownerId: 'user-1', isVirtual: true }
-    mockPrisma.taskList.findMany
-      .mockResolvedValueOnce(rows([{ id: 'list-1' }, { id: 'list-2' }]))
-      .mockResolvedValueOnce(rows([{ id: 'list-1' }, { id: 'list-2' }]))
-    mockPrisma.taskList.deleteMany.mockResolvedValue(row({ count: 2 }))
+  it('releases generated images before bulk list deletion, and deletes only the lists it locked', async () => {
+    prisma8.answer('TaskList.all', [{ id: 'list-1' }, { id: 'list-2' }])
+    prisma8.answer('TaskList.deleteAndCount', inOrder('list', 2))
 
-    await deleteListsWithImageRelease(where)
+    const deleted = await deleteListsWithImageRelease((list, { fns }) =>
+      fns.and(list.ownerId.eq('user-1'), list.isVirtual.eq(true)))
 
-    expect(mockPrisma.secureFile.updateMany).toHaveBeenCalledWith({
-      where: {
-        attachTarget: 'list-image',
-        listId: { in: ['list-1', 'list-2'] },
-      },
-      data: { listId: null },
-    })
-    expect(mockPrisma.taskList.deleteMany).toHaveBeenCalledWith({
-      where: {
-        AND: [
-          where,
-          { id: { in: ['list-1', 'list-2'] } },
-        ],
-      },
-    })
+    expect(deleted).toBe(2)
+    expect(prisma8.calls('TaskList.all')).toMatchObject([
+      { where: [{ and: [{ ownerId: { eq: 'user-1' } }, { isVirtual: { eq: true } }] }], lock: 'forUpdate' },
+    ])
+    expect(claims()).toMatchObject([
+      { where: [{ attachTarget: 'list-image' }, { listId: { in: ['list-1', 'list-2'] } }], args: [{ listId: null }] },
+    ])
+    expect(prisma8.calls('TaskList.deleteAndCount')).toMatchObject([{ where: [{ id: { in: ['list-1', 'list-2'] } }] }])
+    expect(order).toEqual(['file', 'list'])
   })
 })

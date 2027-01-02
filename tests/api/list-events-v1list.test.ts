@@ -56,18 +56,6 @@ vi.mock('@/lib/prisma', () => {
       },
       task: { findMany: vi.fn(async () => []) },
       user: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => null) },
-      listMember: {
-        create: vi.fn(async ({ data }: any) => {
-          db.list.listMembers.push({ id: `lm-${data.userId}`, listId: data.listId, userId: data.userId, role: data.role, user: user(data.userId) })
-          return data
-        }),
-        deleteMany: vi.fn(async ({ where }: any) => {
-          const before = db.list.listMembers.length
-          db.list.listMembers = db.list.listMembers.filter((m: any) => m.userId !== where.userId)
-          return { count: before - db.list.listMembers.length }
-        }),
-        updateMany: vi.fn(async () => ({ count: 1 })),
-      },
       userListFavorite: {
         findUnique: vi.fn(async ({ where }: any) =>
           db.favorites.find(f => f.userId === where.userId_listId.userId && f.listId === where.userId_listId.listId) ?? null),
@@ -114,6 +102,8 @@ vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers }))
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { addListMember, removeListMember, changeListMemberRole } from '@/services/list-member.service'
 import { setListManualOrder } from '@/lib/list-manual-order'
+import { answerMemberWrites } from '@/tests/helpers/fake-list-writes'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const json = (value: unknown) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)))
 
@@ -191,6 +181,17 @@ beforeEach(() => {
     createdAt: '2026-09-01T00:00:00.000Z',
     updatedAt: '2026-09-29T00:00:00.000Z',
   }
+  answerMemberWrites(listRow())
+  prisma8.answer('ListMember.create', ({ args: [seat] }) => {
+    const { listId, userId, role } = seat as { listId: string; userId: string; role: string }
+    db.list.listMembers.push({ id: `lm-${userId}`, listId, userId, role, user: user(userId) })
+    return { id: `lm-${userId}` }
+  })
+  prisma8.answer('ListMember.deleteAndCount', ({ where: [seat] }) => {
+    const before = db.list.listMembers.length
+    db.list.listMembers = db.list.listMembers.filter((m: any) => m.userId !== (seat as { userId: string }).userId)
+    return before - db.list.listMembers.length
+  })
   // Different per-user state for the owner and the member, so an event that
   // sends one person's view to everyone cannot pass.
   db.favorites = [{ userId: OWNER, listId: 'list-1', favoriteOrder: 2 }]

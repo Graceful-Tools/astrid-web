@@ -3,23 +3,14 @@ import { NextRequest } from 'next/server'
 import { GET, POST, DELETE, PATCH } from '@/app/api/lists/[id]/members/route'
 import { prisma } from '@/lib/prisma'
 import { getServerSession } from 'next-auth'
+import { answerMemberWrites } from '@/tests/helpers/fake-list-writes'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 // Mock dependencies
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    taskList: {
-      findUnique: vi.fn(),
-      findFirst: vi.fn(),
-      updateMany: vi.fn(),
-    },
-    listMember: {
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      create: vi.fn(),
-      deleteMany: vi.fn(),
-      updateMany: vi.fn(),
-      count: vi.fn(),
-    },
+    taskList: { findUnique: vi.fn(), findFirst: vi.fn() },
+    listMember: { findFirst: vi.fn(), findMany: vi.fn() },
     invitation: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
     listInvite: {
       findMany: vi.fn(),
@@ -27,12 +18,7 @@ vi.mock('@/lib/prisma', () => ({
       deleteMany: vi.fn(),
       updateMany: vi.fn(),
     },
-    user: {
-      findUnique: vi.fn(),
-      findMany: async () => [],
-    },
-    // The member's own agents are looked up in the same transaction (ADEV-1374); none here.
-    async $transaction(run: (tx: unknown) => unknown) { return run(this) },
+    user: { findUnique: vi.fn() },
   },
 }))
 
@@ -121,6 +107,7 @@ const mockInvites = [
 beforeEach(() => {
   vi.clearAllMocks()
   mockGetServerSession.mockResolvedValue(mockSession)
+  answerMemberWrites(mockList)
 })
 
 describe('GET /api/lists/[id]/members', () => {
@@ -248,13 +235,6 @@ describe('POST /api/lists/[id]/members', () => {
     // No existing member
     mockPrisma.listMember.findFirst.mockResolvedValue(null)
     
-    mockPrisma.listMember.create.mockResolvedValue({
-      id: 'new-member',
-      listId: 'list-1',
-      userId: 'user-2',
-      role: 'member',
-    })
-    
     mockPrisma.invitation.create.mockResolvedValue({})
 
     const request = new NextRequest('http://localhost/api/lists/list-1/members', {
@@ -273,13 +253,9 @@ describe('POST /api/lists/[id]/members', () => {
     expect(response.status).toBe(200)
     expect(data.success).toBe(true)
     expect(data.message).toBe('Member added and invitation sent successfully')
-    expect(mockPrisma.listMember.create).toHaveBeenCalledWith({
-      data: {
-        listId: 'list-1',
-        userId: 'user-2',
-        role: 'member',
-      },
-    })
+    expect(prisma8.calls('ListMember.create')).toMatchObject([
+      { args: [{ listId: 'list-1', userId: 'user-2', role: 'member' }] },
+    ])
   })
 
   it('creates invite for new user', async () => {
@@ -359,8 +335,6 @@ describe('DELETE /api/lists/[id]/members', () => {
     mockPrisma.listMember.findFirst
       .mockResolvedValueOnce({ role: 'member', userId: 'user-2' }) // member to remove
       
-    mockPrisma.listMember.count.mockResolvedValue(2) // admin count
-    mockPrisma.listMember.deleteMany.mockResolvedValue({ count: 1 })
     mockPrisma.user.findUnique.mockResolvedValue({ email: 'jane@example.com' })
     mockPrisma.listInvite.deleteMany.mockResolvedValue({})
 
@@ -378,12 +352,7 @@ describe('DELETE /api/lists/[id]/members', () => {
 
     expect(response.status).toBe(200)
     expect(data.message).toBe('Member removed successfully')
-    expect(mockPrisma.listMember.deleteMany).toHaveBeenCalledWith({
-      where: {
-        listId: 'list-1',
-        userId: 'user-2',
-      },
-    })
+    expect(prisma8.calls('ListMember.deleteAndCount')).toMatchObject([{ where: [{ listId: 'list-1', userId: 'user-2' }] }])
   })
 
   it('prevents removing last admin', async () => {
@@ -398,8 +367,8 @@ describe('DELETE /api/lists/[id]/members', () => {
     mockPrisma.listMember.findFirst
       .mockResolvedValueOnce({ role: 'admin', userId: 'user-1' }) // member to remove is admin
       
-    mockPrisma.listMember.count.mockResolvedValue(0) // 0 other admin members
     // Total admins = 0 (members) + 1 (owner) = 1, so removing would leave 0
+    answerMemberWrites(mockList, { admins: 0 })
 
     const request = new NextRequest('http://localhost/api/lists/list-1/members', {
       method: 'DELETE',
@@ -452,8 +421,6 @@ describe('PATCH /api/lists/[id]/members', () => {
     // Mock isListAdmin calls - owner succeeds
     mockPrisma.taskList.findUnique.mockResolvedValue(mockList)
     
-    mockPrisma.listMember.updateMany.mockResolvedValue({ count: 1 })
-
     const request = new NextRequest('http://localhost/api/lists/list-1/members', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -469,13 +436,9 @@ describe('PATCH /api/lists/[id]/members', () => {
 
     expect(response.status).toBe(200)
     expect(data.message).toBe('Member role updated successfully')
-    expect(mockPrisma.listMember.updateMany).toHaveBeenCalledWith({
-      where: {
-        listId: 'list-1',
-        userId: 'user-2',
-      },
-      data: { role: 'admin' },
-    })
+    expect(prisma8.calls('ListMember.updateAndCount')).toMatchObject([
+      { where: [{ listId: 'list-1', userId: 'user-2' }], args: [{ role: 'admin' }] },
+    ])
   })
 
   it('updates invitation role successfully', async () => {
@@ -530,8 +493,8 @@ describe('PATCH /api/lists/[id]/members', () => {
       .mockResolvedValueOnce({ role: 'admin', userId: 'user-2' }) // member to update is admin
       
     // Only 1 admin member total, no owner
-    mockPrisma.listMember.count.mockResolvedValue(1) // 1 admin member total
-    
+    answerMemberWrites(listWithoutOwner, { admins: 1 })
+
     // totalAdmins = 1 (member) + 0 (no owner) = 1, so totalAdmins <= 1 should block this
 
     const request = new NextRequest('http://localhost/api/lists/list-1/members', {

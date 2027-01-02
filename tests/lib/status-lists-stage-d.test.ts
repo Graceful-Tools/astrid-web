@@ -21,28 +21,7 @@
  *      same card's column.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { row, rows } from '../fixtures/prisma-rows'
-
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskList: {
-      findMany: vi.fn(),
-      createMany: vi.fn(),
-      create: vi.fn(),
-      findUnique: vi.fn(),
-      update: vi.fn(),
-    },
-    project: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      findUniqueOrThrow: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-    },
-    $transaction: vi.fn(),
-  },
-}))
+import { describe, it, expect, beforeEach } from 'vitest'
 
 import {
   getProjectBoardColumns,
@@ -51,7 +30,7 @@ import {
   VIRTUAL_INBOX_COLUMN_ID,
 } from '@/lib/project-status'
 import * as projectsService from '@/lib/projects-service'
-import { prisma } from '@/lib/prisma'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const PROJECT = 'p1'
 
@@ -75,8 +54,15 @@ const taskWith = (statusRole: string | null, listIds: string[] = ['domain-1']) =
 }) as never
 
 beforeEach(() => {
-  vi.clearAllMocks()
+  // A query with no answer fails, so writing any list row would fail these tests.
+  prisma8.reset()
+  prisma8.answer('Project.first', { customStates: null, lists: [] })
+  prisma8.answer('Project.create', { id: 'new-project' })
+  prisma8.answer('Project.updateAndCount', 1)
 })
+
+const listRowsWritten = () =>
+  ['create', 'createAll', 'createAndCount', 'upsert'].flatMap(method => prisma8.calls(`TaskList.${method}`))
 
 describe('nothing re-creates the status lists (task b7b0c2f5)', () => {
   it('no longer exports a seeder at all', () => {
@@ -87,36 +73,19 @@ describe('nothing re-creates the status lists (task b7b0c2f5)', () => {
   })
 
   it('creates a board without writing a single status row', async () => {
-    const tx = {
-      project: {
-        create: vi.fn().mockResolvedValue(row({ id: 'new-project' })),
-        findUniqueOrThrow: vi.fn().mockResolvedValue(row({ id: 'new-project', lists: [] })),
-      },
-      taskList: { findMany: vi.fn().mockResolvedValue(rows([])), createMany: vi.fn(), create: vi.fn() },
-    }
-    // The implementation's own signature cannot match the $transaction
-    // overloads, so the cast belongs on the function, not its parameter.
-    vi.mocked(prisma.$transaction).mockImplementation((async (
-      fn: (t: typeof tx) => unknown,
-    ) => fn(tx)) as never)
-
     await projectsService.createProjectForUser('user-1', { name: 'Board' })
 
-    expect(tx.taskList.createMany).not.toHaveBeenCalled()
-    expect(tx.taskList.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('Project.create')).toHaveLength(1)
+    expect(listRowsWritten()).toEqual([])
   })
 
   it('adds a custom status to Project.customStates and writes no list row', async () => {
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(row({ customStates: null }))
-    vi.mocked(prisma.project.update).mockResolvedValue(row({}))
-
     const result = await projectsService.addUserStatus('user-1', 'Blocked', PROJECT)
 
     // One write, to the project. The transaction this used to need existed
     // only to keep the row and the JSON in lockstep; there is no row now.
-    expect(prisma.taskList.create).not.toHaveBeenCalled()
-    expect(prisma.$transaction).not.toHaveBeenCalled()
-    expect(prisma.project.update).toHaveBeenCalledTimes(1)
+    expect(listRowsWritten()).toEqual([])
+    expect(prisma8.calls('Project.updateAndCount')).toMatchObject([{ where: [{ id: PROJECT }], inTransaction: false }])
     expect('state' in result && result.state.name).toBe('Blocked')
   })
 
@@ -126,12 +95,10 @@ describe('nothing re-creates the status lists (task b7b0c2f5)', () => {
     // that survives is `validateName`, which compares against the NAME:
     // "Ready" slugs to `custom-ready` and collides with no role, but would put
     // a second column called Ready on the board.
-    vi.mocked(prisma.project.findUnique).mockResolvedValue(row({ customStates: null }))
-
     const result = await projectsService.addUserStatus('user-1', 'ready', PROJECT)
 
     expect('error' in result && result.error).toBe('invalid')
-    expect(prisma.project.update).not.toHaveBeenCalled()
+    expect(prisma8.calls('Project.updateAndCount')).toEqual([])
   })
 })
 

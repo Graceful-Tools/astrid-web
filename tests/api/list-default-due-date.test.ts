@@ -5,6 +5,7 @@ import { POST } from '@/app/api/lists/route'
 import { getServerSession } from 'next-auth'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
+import { answerListWrites, createdColumns, savedColumns } from '@/tests/helpers/fake-list-writes'
 
 // Mock NextAuth
 vi.mock('next-auth', () => ({
@@ -77,7 +78,7 @@ describe('List Default Due Date API', () => {
       isAIAgent: false,
       user: { ...mockUser, isAIAgent: false },
     })
-    ;(prisma.$transaction as any).mockImplementation((operation: any) => operation(prisma))
+    answerListWrites({})
     vi.mocked(prisma.listMember.createMany).mockResolvedValue({ count: 1 })
   })
 
@@ -102,13 +103,7 @@ describe('List Default Due Date API', () => {
         _count: { tasks: 0 }
       }
 
-      const mockUpdatedList = {
-        ...mockCreatedList,
-        imageUrl: 'default-image.jpg'
-      }
-
-      vi.mocked(prisma.taskList.create).mockResolvedValue(mockCreatedList as any)
-      vi.mocked(prisma.taskList.update).mockResolvedValue(mockUpdatedList as any)
+      answerListWrites(mockCreatedList)
 
       const request = new NextRequest('http://localhost/api/lists', {
         method: 'POST',
@@ -132,15 +127,12 @@ describe('List Default Due Date API', () => {
       expect(data.name).toBe('Test List')
       
       // Verify Prisma was called with correct data
-      expect(vi.mocked(prisma.taskList.create)).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          name: 'Test List',
-          defaultDueDate: 'tomorrow',
-          defaultPriority: 1,
-          defaultRepeating: 'never',
-          defaultIsPrivate: true,
-        }),
-        include: expect.any(Object),
+      expect(createdColumns()).toMatchObject({
+        name: 'Test List',
+        defaultDueDate: 'tomorrow',
+        defaultPriority: 1,
+        defaultRepeating: 'never',
+        defaultIsPrivate: true,
       })
     })
 
@@ -160,13 +152,7 @@ describe('List Default Due Date API', () => {
           _count: { tasks: 0 }
         }
 
-        const mockUpdatedList = {
-          ...mockList,
-          imageUrl: 'default-image.jpg'
-        }
-
-        vi.mocked(prisma.taskList.create).mockResolvedValue(mockList as any)
-        vi.mocked(prisma.taskList.update).mockResolvedValue(mockUpdatedList as any)
+        answerListWrites(mockList)
 
         const request = new NextRequest('http://localhost/api/lists', {
           method: 'POST',
@@ -207,7 +193,7 @@ describe('List Default Due Date API', () => {
       }
 
       vi.mocked(prisma.taskList.findFirst).mockImplementation(findFirstFrom(existingList) as any)
-      vi.mocked(prisma.taskList.update).mockResolvedValue(updatedList as any)
+      answerListWrites(updatedList)
 
       const request = new NextRequest('http://localhost/api/v1/lists/list-123', {
         method: 'PUT',
@@ -225,13 +211,7 @@ describe('List Default Due Date API', () => {
       expect(data.list.defaultDueDate).toBe('next_week')
       
       // Verify Prisma was called with correct update data
-      expect(vi.mocked(prisma.taskList.update)).toHaveBeenCalledWith({
-        where: { id: 'list-123' },
-        data: expect.objectContaining({
-          defaultDueDate: 'next_week',
-        }),
-        include: expect.any(Object),
-      })
+      expect(savedColumns()).toMatchObject({ defaultDueDate: 'next_week' })
     })
 
     it('should require proper permissions to update list', async () => {
@@ -258,7 +238,7 @@ describe('List Default Due Date API', () => {
 
       // Legacy answered 403; v1 refuses a non-manager as "not found or insufficient permissions".
       expect(response.status).toBe(404)
-      expect(prisma.taskList.update).not.toHaveBeenCalled()
+      expect(savedColumns()).toBeUndefined()
     })
   })
 

@@ -16,12 +16,14 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { row, rowWith, rows } from '../fixtures/prisma-rows'
+import { row, rows } from '../fixtures/prisma-rows'
+import { answerListWrites, createdColumns } from '@/tests/helpers/fake-list-writes'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { NextRequest } from 'next/server'
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    taskList: { create: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+    taskList: { findMany: vi.fn() },
     task: { findMany: vi.fn() },
     listMember: { create: vi.fn(), createMany: vi.fn() },
     invitation: { create: vi.fn() },
@@ -107,11 +109,8 @@ beforeEach(() => {
     isAIAgent: false,
     user: { id: USER, email: 'jon@example.com', name: 'Jon', isAIAgent: false },
   }))
-  mockPrisma.taskList.create.mockResolvedValue(rowWith({
-    id: 'list-1', name: 'Work', ownerId: USER, owner: {}, listMembers: [],
-  }))
+  answerListWrites({ id: 'list-1', name: 'Work', ownerId: USER, owner: {} })
   mockPrisma.taskList.findMany.mockResolvedValue(rows([]))
-  mockPrisma.taskList.update.mockResolvedValue(rowWith({ id: 'list-1', name: 'Work', owner: {}, listMembers: [] }))
   mockPrisma.listMember.createMany.mockResolvedValue(row({ count: 0 }))
 })
 
@@ -123,7 +122,7 @@ describe('legacy POST /api/lists rejects an invalid privacy (task e0613ae5)', ()
     const res = await legacyPOST(legacyReq({ name: 'Work', privacy: 'BANANA' }))
 
     expect(res.status).toBe(400)
-    expect(mockPrisma.taskList.create).not.toHaveBeenCalled()
+    expect(createdColumns()).toBeUndefined()
   })
 
   it('is case-sensitive, because the Postgres enum is', async () => {
@@ -144,23 +143,14 @@ describe('v1 POST /api/v1/lists trims the name (task e0613ae5)', () => {
   it('does not request a redundant task count include (task 96127607)', async () => {
     await v1POST(v1Req({ name: 'Work' }))
 
-    expect(mockPrisma.taskList.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        include: expect.not.objectContaining({
-          _count: expect.anything(),
-        }),
-      })
-    )
+    expect(Object.keys(prisma8.calls('TaskList.create')[0].include!)).toEqual(['owner', 'listMembers'])
     expect(mockPrisma.task.findMany).not.toHaveBeenCalled()
   })
 
   it('stores a trimmed name, as legacy always has', async () => {
     await v1POST(v1Req({ name: '  Work  ' }))
 
-    const data = (mockPrisma.taskList.create.mock.calls[0][0] as never as {
-      data: { name: string }
-    }).data
-    expect(data.name).toBe('Work')
+    expect(createdColumns()).toMatchObject({ name: 'Work' })
   })
 
   it('rejects a whitespace-only name instead of creating a blank list', async () => {
@@ -169,7 +159,7 @@ describe('v1 POST /api/v1/lists trims the name (task e0613ae5)', () => {
     const res = await v1POST(v1Req({ name: '   ' }))
 
     expect(res.status).toBe(400)
-    expect(mockPrisma.taskList.create).not.toHaveBeenCalled()
+    expect(createdColumns()).toBeUndefined()
   })
 })
 

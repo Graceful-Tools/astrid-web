@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server'
 import { PUT } from '@/app/api/v1/lists/[id]/route'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
+import { answerListWrites, savedColumns } from '@/tests/helpers/fake-list-writes'
 
 /**
  * ADEV-697 (web half of ADEV-694) — a list's default view on PUT /api/v1/lists/:id.
@@ -81,7 +82,7 @@ function put(body: unknown) {
 }
 
 const prefs = () => vi.mocked(prisma, true).userListViewPreference
-const updateData = () => (vi.mocked(prisma.taskList.update) as any).mock.calls[0][0].data
+const updateData = savedColumns
 
 const VIEW = {
   sortBy: 'dueDate',
@@ -98,11 +99,8 @@ describe('PUT /api/v1/lists/[id] — the list default view (ADEV-697)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     actAs(OWNER)
-    ;(prisma.$transaction as any).mockImplementation((operation: any) => operation(prisma))
     vi.mocked(prisma.taskList.findFirst).mockResolvedValue(list as any)
-    vi.mocked(prisma.taskList.update).mockResolvedValue({
-      ...list, owner: OWNER, _count: { tasks: 0 },
-    } as any)
+    answerListWrites({ ...list, owner: OWNER })
     prefs().findUnique.mockResolvedValue(null as never)
     prefs().deleteMany.mockResolvedValue({ count: 1 } as never)
   })
@@ -130,7 +128,7 @@ describe('PUT /api/v1/lists/[id] — the list default view (ADEV-697)', () => {
     const res = await put({ defaultView: VIEW })
 
     expect(res.status).toBe(403)
-    expect(prisma.taskList.update).not.toHaveBeenCalled()
+    expect(savedColumns()).toBeUndefined()
     expect(prefs().upsert).not.toHaveBeenCalled()
     expect(prefs().deleteMany).not.toHaveBeenCalled()
   })
@@ -154,7 +152,7 @@ describe('PUT /api/v1/lists/[id] — the list default view (ADEV-697)', () => {
     const res = await put({ defaultView: 'dueDate' })
 
     expect(res.status).toBe(400)
-    expect(prisma.taskList.update).not.toHaveBeenCalled()
+    expect(savedColumns()).toBeUndefined()
   })
 
   it('a member returns to the default by having their row deleted', async () => {
@@ -163,7 +161,6 @@ describe('PUT /api/v1/lists/[id] — the list default view (ADEV-697)', () => {
 
     expect(res.status).toBe(200)
     expect(prefs().deleteMany).toHaveBeenCalledWith({ where: { userId: MEMBER.id, listId: 'list-123' } })
-    expect(prisma.taskList.update).toHaveBeenCalledTimes(1)
     expect(updateData()).toEqual({})
     expect(prefs().upsert).not.toHaveBeenCalled()
   })
