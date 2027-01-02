@@ -44,7 +44,7 @@ const OPTION_ONE = /^\s*1\s*[\u2014\u2013-]/
 const OPTION_ONE_TYPED = /^(?:1[\s.):]*)?(?:land it)?$/i
 
 /** The card tap ("1 \u2014 Land it") or an owner's typed reply that is just option 1's label. */
-const isOptionOneReply = (content: string) => {
+export const isOptionOneReply = (content: string) => {
   if (OPTION_ONE.test(content)) return true
   const words = content.trim().replace(/[\s.!,;:)]+$/, '').replace(/\s+/g, ' ')
   return words !== '' && OPTION_ONE_TYPED.test(words)
@@ -220,6 +220,30 @@ function newestMergeCardForHead({ prNumber, headSha, task, comments }: MergeCard
     .filter(({ match }) => match && Number(match[1]) === prNumber)
     .sort((a, b) => commentTime(b.comment) - commentTime(a.comment))[0]
   return newest && cardAuthorCounts(task, newest.comment) && newest.match![2] === headSha ? newest.comment : null
+}
+
+/**
+ * ADEV-1717: the open merge card that a person who owns none of the task's lists just answered with
+ * option 1, or null. Their tap approves nothing, yet any reply makes a card inert in every app, so the
+ * owner needs a fresh one. Null once an owner has said anything since the card: the answer is theirs.
+ */
+export function mergeCardTappedByNonOwner(input: {
+  task: CloudHandoffTask
+  /** The thread, the reply included. */
+  comments: CloudHandoffComment[]
+  reply: CloudHandoffComment
+}): { authorId: string; prNumber: number; headSha: string } | null {
+  const { task, comments, reply } = input
+  const owners = boardOwners(task)
+  const [ownerId] = owners
+  const found = newestMergeCard(comments)
+  if (!ownerId || !found || !isPersonTap(reply) || owners.has(reply.authorId!)) return null
+  // Asked as if the owner held the task, as the claim does: they are who it goes to.
+  const card = newestMergeCardForHead({ ...found, comments, task: { ...task, assignee: { id: ownerId } } })
+  if (!card?.authorId || card.author?.isAIAgent !== true || commentTime(reply) <= commentTime(card)) return null
+  const ownerAnswered = comments.some(comment =>
+    owners.has(comment.authorId ?? '') && commentTime(comment) > commentTime(card))
+  return ownerAnswered ? null : { authorId: card.authorId, ...found }
 }
 
 /**

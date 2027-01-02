@@ -1121,6 +1121,8 @@ holds the PR. A run that handed it over itself passes the register step too
 marker before the card. When an owner of the task's board taps **1 — Land it**, the ship bot hands the
 task back to the agent that wrote the card, in Doing (`mergeCardReturn`), and lands that PR at that
 head (`personApprovedMerge`), web and core alike. "2 — Not yet" or a comment leaves it with Jon.
+The same tap by somebody who does not own the board approves nothing: the server posts the card again
+under the agent's name, saying why, and a Ready task goes to the owner (`answerNonOwnerMergeTap`, ADEV-1717).
 **A change to `.github/workflows/` lands from Astrid too (the workflow lander, 2026-12-05).** The
 ship job mints a token with the `workflows` permission (AGENT_FLEET.md → *The workflow lander*). A
 workflow change that touches no security declaration lands with no card at all

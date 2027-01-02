@@ -353,16 +353,17 @@ export function handoffAwaitingOwner(
 /**
  * The note that gives such a task back to the owner. It asks again, because anybody's answer makes
  * a card inert in the apps (lib/decision-thread.ts), and repeats the marker so it stays the newest.
+ * Without a handoff that still stands it repeats none, so a voided one is not revived (ADEV-1717).
  */
-export function ownerMustApproveComment({ handoff, card }: HandoffForOwner): string {
+export function ownerMustApproveComment({ handoff, card }: Pick<HandoffForOwner, 'card'> & { handoff?: Handoff | null }): string {
   return [
     mergeApprovalRequestComment({
       ...card,
       why: 'The "Land it" above didn\'t count, because only the board\'s owner can approve this merge. ' +
-        'The finished work stands and nothing needs redoing. The task is back with the owner, and this card replaces the one above.',
+        (handoff ? 'The finished work stands and nothing needs redoing. ' : '') +
+        'This card is for the owner, and it replaces the one above.',
     }),
-    '',
-    handoffMarker(handoff),
+    ...(handoff ? ['', handoffMarker(handoff)] : []),
   ].join('\n')
 }
 
