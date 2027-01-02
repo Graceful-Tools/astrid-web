@@ -3,7 +3,7 @@
  *
  * "Transfer Ownership & Leave" is ONE action: the successor becomes the owner
  * and the old owner is off the list when it returns. Both membership rows and
- * the `ownerId` move in a single `prisma.$transaction`, so there is no state in
+ * the `ownerId` move in a single transaction, so there is no state in
  * which the list has an owner who is also a plain member, or — much worse — an
  * old owner already removed while ownership never moved, leaving a shared list
  * nobody can administer.
@@ -15,10 +15,12 @@
  * otherwise be duplicated. (Tasks 359ca48f, aa5a35f0.)
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { prisma8Transaction } from '@/lib/prisma8-transaction'
 import { RedisCache } from '@/lib/redis'
 import { getUserRoleInList } from '@/lib/list-permissions'
 import { createLogger } from '@/lib/logger'
+import { TASK_USER_COLUMNS } from '@/lib/user-select'
 import type { V1UserSummary } from '@/lib/api-contracts/v1-ios-shapes'
 import { announceListMemberRemoved } from '@/services/list-member.service'
 import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
@@ -33,16 +35,6 @@ export type TransferListOwnershipResult =
 export type ListEligibleNewOwnersResult =
   | { ok: true; eligibleOwners: V1UserSummary[] }
   | { ok: false; status: 403 | 404; error: string }
-
-/** The user fields an eligible-successor answer carries. */
-const ELIGIBLE_OWNER_USER_SELECT = {
-  id: true,
-  name: true,
-  email: true,
-  image: true,
-  isAIAgent: true,
-  aiAgentType: true,
-} as const
 
 type EligibleOwnerCandidate = {
   user?: { isAIAgent?: boolean | null } | null
@@ -86,16 +78,14 @@ export async function listEligibleNewOwners(args: {
 }): Promise<ListEligibleNewOwnersResult> {
   const { listId, currentUserId } = args
 
-  const list = await prisma.taskList.findUnique({
-    where: { id: listId },
-    select: {
-      id: true,
-      ownerId: true,
-      listMembers: {
-        select: { userId: true, role: true, user: { select: ELIGIBLE_OWNER_USER_SELECT } },
-      },
-    },
-  })
+  const db = await getPrisma8()
+  const list = await db.orm.public.TaskList
+    .where({ id: listId })
+    .select('id', 'ownerId')
+    .include('listMembers', members => members
+      .select('userId', 'role')
+      .include('user', user => user.select(...TASK_USER_COLUMNS)))
+    .first()
   if (!list) {
     return { ok: false, status: 404, error: 'List not found' }
   }
@@ -135,12 +125,14 @@ export async function transferListOwnership(args: {
   // resolves a project owner to "admin" rather than "owner" precisely so that
   // owning the board does not confer the power to give away a list someone
   // else owns. Not selecting it can only under-grant, never over-grant.
-  const list = await prisma.taskList.findUnique({
-    where: { id: listId },
+  const db = await getPrisma8()
+  const list = await db.orm.public.TaskList
+    .where({ id: listId })
+    .select('id', 'ownerId', 'name', 'color', 'isVirtual')
     // The roster is for announcing the old owner's departure afterwards; the
     // role check below still sees only `ownerId`.
-    select: { id: true, ownerId: true, name: true, color: true, isVirtual: true, listMembers: { select: { userId: true } } },
-  })
+    .include('listMembers', members => members.select('userId'))
+    .first()
   if (!list) {
     return { ok: false, status: 404, error: 'List not found' }
   }
@@ -161,10 +153,11 @@ export async function transferListOwnership(args: {
     return { ok: true }
   }
 
-  const newOwnerMember = await prisma.listMember.findFirst({
-    where: { listId, userId: newOwnerId },
-    select: { id: true, user: { select: { isAIAgent: true } } },
-  })
+  const newOwnerMember = await db.orm.public.ListMember
+    .where({ listId, userId: newOwnerId })
+    .select('id')
+    .include('user', user => user.select('isAIAgent'))
+    .first()
   if (!newOwnerMember) {
     return {
       ok: false,
@@ -184,19 +177,18 @@ export async function transferListOwnership(args: {
     }
   }
 
-  const detached = await prisma.$transaction(async (tx) => {
-    await tx.taskList.update({
-      where: { id: listId },
-      data: { ownerId: newOwnerId },
-    })
+  const detached = await prisma8Transaction(async (tx) => {
+    const moved = await tx.orm.public.TaskList.where({ id: listId }).select('id').updateFirst({ ownerId: newOwnerId })
+    if (!moved) throw new Error(`List ${listId} was deleted before it could be handed over`)
 
     // The new owner's row goes because ownership is not expressed as
-    // membership; the old owner's goes because they are leaving. `deleteMany`
-    // covers the old owner having no row at all, and cleans up rather than
-    // strands any duplicate rows a past bug may have left behind.
-    await tx.listMember.deleteMany({
-      where: { listId, userId: { in: [newOwnerId, currentUserId] } },
-    })
+    // membership; the old owner's goes because they are leaving. Deleting
+    // every match covers the old owner having no row at all, and cleans up
+    // rather than strands any duplicate rows a past bug may have left behind.
+    await tx.orm.public.ListMember
+      .where({ listId })
+      .where(member => member.userId.in([newOwnerId, currentUserId]))
+      .deleteAndCount()
 
     // The old owner's own agents leave with them (ADEV-1374).
     return detachDepartedAgents(tx, { personIds: [currentUserId], listIds: [listId] })

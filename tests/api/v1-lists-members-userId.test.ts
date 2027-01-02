@@ -3,25 +3,9 @@ import { NextRequest } from 'next/server'
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    // The member's own agents are looked up in the same transaction (ADEV-1374); none here.
-    async $transaction(run: (tx: unknown) => unknown) { return run(this) },
     // ADEV-1378: is the member somebody's own agent? Here they are all people.
-    user: { findMany: async () => [], findUnique: vi.fn(async () => null) },
-    taskList: {
-      findUnique: vi.fn(),
-      updateMany: vi.fn(),
-    },
-    listMember: {
-      // Epic 9dedd8aa: the writes moved into services/list-member.service.ts
-      // and settled on the *Many variants, whose count answers "did this
-      // membership exist" in one round trip without throwing — which is how
-      // these routes answer 404. The behaviour these tests pin (who may act,
-      // what status comes back) is unchanged.
-      update: vi.fn(),
-      updateMany: vi.fn(),
-      delete: vi.fn(),
-      deleteMany: vi.fn(),
-    },
+    user: { findUnique: vi.fn(async () => null) },
+    taskList: { findUnique: vi.fn() },
   },
 }))
 
@@ -53,6 +37,8 @@ vi.mock('@/lib/list-member-utils', async () => {
 import { PUT, DELETE } from '@/app/api/v1/lists/[id]/members/[userId]/route'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { answerMemberWrites } from '@/tests/helpers/fake-list-writes'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
@@ -93,6 +79,8 @@ const listWithAdminAndMember = {
     { userId: 'member-1', role: 'member', user: { id: 'member-1', name: 'Mem', email: 'mem@example.com', image: null } },
   ],
 }
+
+beforeEach(() => answerMemberWrites(listWithAdminAndMember))
 
 describe('PUT /api/v1/lists/:id/members/:userId', () => {
   beforeEach(() => {
@@ -135,18 +123,14 @@ describe('PUT /api/v1/lists/:id/members/:userId', () => {
 
   it('updates role for an admin caller', async () => {
     mockPrisma.taskList.findUnique.mockResolvedValue(listWithAdminAndMember as any)
-    ;(mockPrisma.listMember.updateMany as any).mockResolvedValue({ count: 1 })
 
     const res = await PUT(makeReq('PUT', { role: 'admin' }), { params } as any)
     expect(res.status).toBe(200)
     const json = await res.json()
     expect(json.member.isAdmin).toBe(true)
-    expect(mockPrisma.listMember.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { listId: 'list-1', userId: 'member-1' },
-        data: { role: 'admin' },
-      })
-    )
+    expect(prisma8.calls('ListMember.updateAndCount')).toMatchObject([
+      { where: [{ listId: 'list-1', userId: 'member-1' }], args: [{ role: 'admin' }] },
+    ])
   })
 })
 
@@ -182,19 +166,15 @@ describe('DELETE /api/v1/lists/:id/members/:userId', () => {
   it('lets a non-admin remove themselves', async () => {
     mockAuth.mockResolvedValue(memberAuth as any)
     mockPrisma.taskList.findUnique.mockResolvedValue(listWithAdminAndMember as any)
-    ;(mockPrisma.listMember.deleteMany as any).mockResolvedValue({ count: 1 })
 
     const res = await DELETE(makeReq('DELETE'), { params } as any)
     expect(res.status).toBe(200)
-    expect(mockPrisma.listMember.deleteMany).toHaveBeenCalledWith({
-      where: { listId: 'list-1', userId: 'member-1' },
-    })
+    expect(prisma8.calls('ListMember.deleteAndCount')).toMatchObject([{ where: [{ listId: 'list-1', userId: 'member-1' }] }])
   })
 
   it('lets an admin remove a member', async () => {
     mockAuth.mockResolvedValue(adminAuth as any)
     mockPrisma.taskList.findUnique.mockResolvedValue(listWithAdminAndMember as any)
-    ;(mockPrisma.listMember.deleteMany as any).mockResolvedValue({ count: 1 })
 
     const res = await DELETE(makeReq('DELETE'), { params } as any)
     expect(res.status).toBe(200)
@@ -211,13 +191,10 @@ describe('DELETE /api/v1/lists/:id/members/:userId — the removal is announced 
 
   it('broadcasts list_member_removed when a member is removed', async () => {
     const memberships = new Set(['list-1:member-1'])
-    const removeRow = async ({ where }: any) => {
-      const key = `${where.listId ?? where.listId_userId?.listId}:${where.userId ?? where.listId_userId?.userId}`
-      const existed = memberships.delete(key)
-      return { count: existed ? 1 : 0 }
-    }
-    ;(mockPrisma.listMember.delete as any).mockImplementation(removeRow)
-    ;(mockPrisma.listMember.deleteMany as any).mockImplementation(removeRow)
+    prisma8.answer('ListMember.deleteAndCount', ({ where }) => {
+      const [seat] = where as Array<{ listId: string; userId: string }>
+      return memberships.delete(`${seat.listId}:${seat.userId}`) ? 1 : 0
+    })
     mockAuth.mockResolvedValue(adminAuth as any)
     mockPrisma.taskList.findUnique.mockResolvedValue(listWithAdminAndMember as any)
 

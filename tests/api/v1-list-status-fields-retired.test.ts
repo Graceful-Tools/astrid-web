@@ -73,6 +73,7 @@ import { GET as v1GetList, PUT as v1PutList } from '@/app/api/v1/lists/[id]/rout
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { getServerSession } from 'next-auth'
+import { answerListWrites, savedColumns } from '@/tests/helpers/fake-list-writes'
 
 const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
@@ -98,10 +99,7 @@ const storedList = {
 }
 
 /** The `data` the route handed Prisma, whichever route wrote it. */
-function updateData(): Record<string, unknown> {
-  const call = mockPrisma.taskList.update.mock.calls.at(-1)?.[0] as { data: Record<string, unknown> }
-  return call.data
-}
+const updateData = () => savedColumns()!
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -110,11 +108,9 @@ beforeEach(() => {
     user: { id: OWNER, email: 'owner@example.com', name: 'Owner', isAIAgent: false },
   } as never)
   vi.mocked(getServerSession).mockResolvedValue({ user: { id: OWNER, email: 'owner@example.com' } } as never)
-  ;(mockPrisma.$transaction as unknown as { mockImplementation: (f: unknown) => void })
-    .mockImplementation((op: (client: unknown) => unknown) => op(prisma))
+  answerListWrites(storedList)
   mockPrisma.taskList.findFirst.mockResolvedValue(storedList as never)
   mockPrisma.taskList.findUnique.mockResolvedValue(storedList as never)
-  mockPrisma.taskList.update.mockResolvedValue(storedList as never)
   mockPrisma.listMember.findMany.mockResolvedValue([] as never)
   mockPrisma.user.findMany.mockResolvedValue([] as never)
 })

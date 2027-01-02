@@ -17,8 +17,7 @@ const userListsAllVersions = vi.hoisted(() => vi.fn(async () => {}))
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    taskList: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
-    project: { findMany: vi.fn(async () => []) },
+    taskList: { findFirst: vi.fn(), findUnique: vi.fn() },
     user: { findMany: vi.fn(async () => []) },
     listActivity: { create: vi.fn() },
     activityLog: { create: vi.fn() },
@@ -39,13 +38,6 @@ vi.mock('@/lib/redis', () => ({
   },
 }))
 
-vi.mock('@/lib/images/update-list-image', () => ({
-  ListImageClaimError: class extends Error {},
-  updateListWithImageOwnership: vi.fn(async ({ update }: { update: (c: unknown) => unknown }) =>
-    update((await import('@/lib/prisma')).prisma)),
-  deleteListWithImageRelease: vi.fn(async (_id: string, del: (c: unknown) => unknown) =>
-    del((await import('@/lib/prisma')).prisma)),
-}))
 vi.mock('@/lib/default-assignee', () => ({ resolveDefaultAssignees: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/backends/list-wire', () => ({ loadListBackendInfo: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/lists/v1-list-shape', () => ({ V1_LIST_READ_INCLUDE: {}, shapeV1List: (l: unknown) => l }))
@@ -64,6 +56,8 @@ vi.mock('@/lib/api-auth-middleware', () => {
 import { PUT, DELETE } from '@/app/api/v1/lists/[id]/route'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { answerListWrites } from '@/tests/helpers/fake-list-writes'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const mockPrisma = vi.mocked(prisma, true)
 
@@ -91,9 +85,8 @@ beforeEach(() => {
   vi.mocked(authenticateAPI).mockResolvedValue({ userId: 'owner', source: 'session', scopes: ['*'], clientId: null } as never)
   mockPrisma.taskList.findFirst.mockResolvedValue(listRow as never)
   mockPrisma.taskList.findUnique.mockResolvedValue(listRow as never)
-  mockPrisma.taskList.update.mockResolvedValue(listRow as never)
-  mockPrisma.taskList.delete.mockResolvedValue(listRow as never)
-  mockPrisma.project.findMany.mockResolvedValue([{ ownerId: 'owner', members: [{ userId: 'project-member' }] }] as never)
+  answerListWrites(listRow)
+  prisma8.answer('Project.all', [{ ownerId: 'owner', members: [{ userId: 'project-member' }] }])
 })
 
 describe('v1 list writes clear every cached list set (AWTD-1319)', () => {

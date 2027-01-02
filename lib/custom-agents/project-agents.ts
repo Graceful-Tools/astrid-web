@@ -21,6 +21,9 @@ export const PROJECT_AGENT_SELECT = {
   isAIAgent: true, aiAgentType: true, aiAgentConfig: true, agentOwnerId: true,
 } as const
 
+/** `PROJECT_AGENT_SELECT` for a Prisma 8 query. */
+export const PROJECT_AGENT_COLUMNS = ['isAIAgent', 'aiAgentType', 'aiAgentConfig', 'agentOwnerId'] as const
+
 /** The account as core reads it in a project: nothing for a person, and for an agent, whose it is. */
 export function projectAgentOf(
   user: Pick<PersonalAgentRow, 'isAIAgent' | 'aiAgentType' | 'aiAgentConfig' | 'agentOwnerId'>,

@@ -4,6 +4,7 @@ import { POST } from "@/app/api/v1/users/me/delete/route"
 import { authenticateAPI, UnauthorizedError } from "@/lib/api-auth-middleware"
 import { prisma } from "@/lib/prisma"
 import { del } from "@vercel/blob"
+import { prisma8 } from "@/tests/helpers/fake-prisma8"
 
 vi.mock("@/lib/api-auth-middleware", () => {
   class UnauthorizedError extends Error {
@@ -22,19 +23,8 @@ vi.mock("@/lib/api-auth-middleware", () => {
 })
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    // Their own agents are looked up in the same transaction (ADEV-1374); none here.
-    async $transaction(run: (tx: unknown) => unknown) { return run(this) },
     user: {
-      findUnique: vi.fn(),
-      findMany: async () => [],
-      delete: vi.fn()
-    },
-    taskList: {
-      updateMany: vi.fn()
-    },
-    // No agents in their projects either (ADEV-1683).
-    projectMember: {
-      findMany: async () => []
+      findUnique: vi.fn()
     },
     session: {
       findUnique: vi.fn()
@@ -84,6 +74,12 @@ describe("Account Delete API", () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    prisma8.reset()
+    prisma8.answer("User.deleteFirst", { id: "user-123" })
+    // They have no agents (ADEV-1374), and their projects have none either (ADEV-1683).
+    prisma8.answer("User.all", [])
+    prisma8.answer("ProjectMember.all", [])
+    prisma8.answer("TaskList.updateAndCount", 0)
   })
 
   describe("Authentication", () => {
@@ -126,7 +122,6 @@ describe("Account Delete API", () => {
     it("should accept exact confirmation text for OAuth users", async () => {
       vi.mocked(authenticateAPI).mockResolvedValue(mockSession as any)
       vi.mocked(prisma.user.findUnique).mockResolvedValue(mockOAuthUser as any)
-      vi.mocked(prisma.user.delete).mockResolvedValue({} as any)
 
       const request = new NextRequest("http://localhost:3000/api/v1/users/me/delete", {
         method: "POST",
@@ -147,7 +142,6 @@ describe("Account Delete API", () => {
     it("should allow deletion for OAuth users", async () => {
       vi.mocked(authenticateAPI).mockResolvedValue(mockSession as any)
       vi.mocked(prisma.user.findUnique).mockResolvedValue(mockOAuthUser as any)
-      vi.mocked(prisma.user.delete).mockResolvedValue({} as any)
 
       const request = new NextRequest("http://localhost:3000/api/v1/users/me/delete", {
         method: "POST",
@@ -164,7 +158,6 @@ describe("Account Delete API", () => {
     it("should allow deletion for passkey-only users", async () => {
       vi.mocked(authenticateAPI).mockResolvedValue(mockSession as any)
       vi.mocked(prisma.user.findUnique).mockResolvedValue(mockPasskeyUser as any)
-      vi.mocked(prisma.user.delete).mockResolvedValue({} as any)
 
       const request = new NextRequest("http://localhost:3000/api/v1/users/me/delete", {
         method: "POST",
@@ -205,7 +198,6 @@ describe("Account Delete API", () => {
     it("should delete user files from blob storage", async () => {
       vi.mocked(authenticateAPI).mockResolvedValue(mockSession as any)
       vi.mocked(prisma.user.findUnique).mockResolvedValue(mockUserWithFiles as any)
-      vi.mocked(prisma.user.delete).mockResolvedValue({} as any)
       vi.mocked(del).mockResolvedValue(undefined as never)
 
       const request = new NextRequest("http://localhost:3000/api/v1/users/me/delete", {
@@ -226,7 +218,6 @@ describe("Account Delete API", () => {
       vi.mocked(authenticateAPI).mockResolvedValue(mockSession as any)
       vi.mocked(prisma.user.findUnique).mockResolvedValue(mockUserWithFiles as any)
       vi.mocked(del).mockRejectedValue(new Error("File deletion failed") as never)
-      vi.mocked(prisma.user.delete).mockResolvedValue({} as any)
 
       const request = new NextRequest("http://localhost:3000/api/v1/users/me/delete", {
         method: "POST",
@@ -238,7 +229,7 @@ describe("Account Delete API", () => {
       const response = await POST(request)
 
       expect(response.status).toBe(200)
-      expect(prisma.user.delete).toHaveBeenCalled()
+      expect(prisma8.calls("User.deleteFirst")).toHaveLength(1)
     })
   })
 
@@ -246,7 +237,6 @@ describe("Account Delete API", () => {
     it("should delete user from database", async () => {
       vi.mocked(authenticateAPI).mockResolvedValue(mockSession as any)
       vi.mocked(prisma.user.findUnique).mockResolvedValue(mockOAuthUser as any)
-      vi.mocked(prisma.user.delete).mockResolvedValue({} as any)
 
       const request = new NextRequest("http://localhost:3000/api/v1/users/me/delete", {
         method: "POST",
@@ -257,9 +247,7 @@ describe("Account Delete API", () => {
 
       await POST(request)
 
-      expect(prisma.user.delete).toHaveBeenCalledWith({
-        where: { id: "user-123" }
-      })
+      expect(prisma8.calls("User.deleteFirst")).toMatchObject([{ where: [{ id: "user-123" }], inTransaction: true }])
     })
   })
 
@@ -267,7 +255,7 @@ describe("Account Delete API", () => {
     it("should handle database errors", async () => {
       vi.mocked(authenticateAPI).mockResolvedValue(mockSession as any)
       vi.mocked(prisma.user.findUnique).mockResolvedValue(mockOAuthUser as any)
-      vi.mocked(prisma.user.delete).mockRejectedValue(new Error("Database error"))
+      prisma8.answer("User.deleteFirst", () => { throw new Error("Database error") })
 
       const request = new NextRequest("http://localhost:3000/api/v1/users/me/delete", {
         method: "POST",

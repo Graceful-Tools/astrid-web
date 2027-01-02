@@ -6,20 +6,8 @@ vi.mock('@/lib/prisma', () => ({
     taskList: {
       findFirst: vi.fn(),
       findUnique: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
     },
-    project: { findUnique: vi.fn() },
     gitHubInstallationAccess: { findMany: vi.fn().mockResolvedValue([]) },
-    secureFile: {
-      findUnique: vi.fn(),
-      updateMany: vi.fn(),
-    },
-    listMember: {
-      findFirst: vi.fn(),
-    },
-    $transaction: vi.fn(),
-    $queryRaw: vi.fn(),
   },
 }))
 
@@ -56,13 +44,10 @@ import { GET, PUT, DELETE } from '@/app/api/v1/lists/[id]/route'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { toggleFavorite } from '@/lib/favorites'
+import { answerListWrites, savedColumns } from '@/tests/helpers/fake-list-writes'
 import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const savedViews = () => prisma8.calls('UserListViewPreference.upsert').map(call => call.args[0])
-beforeEach(() => {
-  prisma8.reset()
-  prisma8.answer('UserListViewPreference.upsert', {})
-})
 
 const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
@@ -134,8 +119,7 @@ describe('GET /api/v1/lists/:id', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockAuth.mockResolvedValue(ownerAuth as any)
-    ;(mockPrisma.secureFile.updateMany as any).mockResolvedValue({ count: 1 })
-    ;(mockPrisma.$transaction as any).mockImplementation((operation: any) => operation(mockPrisma))
+    answerListWrites(baseList)
   })
 
   it('returns 404 when caller has no access', async () => {
@@ -158,11 +142,7 @@ describe('PUT /api/v1/lists/:id', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockAuth.mockResolvedValue(ownerAuth as any)
-    ;(mockPrisma.taskList.update as any).mockResolvedValue(baseList)
-    ;(mockPrisma.secureFile.findUnique as any).mockResolvedValue(null)
-    ;(mockPrisma.secureFile.updateMany as any).mockResolvedValue({ count: 1 })
-    ;(mockPrisma.$transaction as any).mockImplementation((operation: any) => operation(mockPrisma))
-    ;(mockPrisma.listMember.findFirst as any).mockResolvedValue(null)
+    answerListWrites(baseList)
   })
 
   it('returns 404 when list not found / no permission', async () => {
@@ -175,13 +155,13 @@ describe('PUT /api/v1/lists/:id', () => {
     ;(mockPrisma.taskList.findFirst as any).mockResolvedValue(baseList)
     const res = await PUT(makeReq('PUT', { name: 'Renamed', description: 'New' }), { params } as any)
     expect(res.status).toBe(200)
-    const updateCall = (mockPrisma.taskList.update as any).mock.calls[0][0]
-    expect(updateCall.data).toMatchObject({ name: 'Renamed', description: 'New' })
+    const saved = savedColumns()!
+    expect(saved).toMatchObject({ name: 'Renamed', description: 'New' })
   })
 
   it('claims a generated image while updating the list', async () => {
     ;(mockPrisma.taskList.findFirst as any).mockResolvedValue(baseList)
-    ;(mockPrisma.secureFile.findUnique as any).mockResolvedValue({
+    prisma8.answer('SecureFile.first', {
       id: 'file-1',
       uploadedBy: 'owner-1',
       attachTarget: 'list-image',
@@ -194,9 +174,9 @@ describe('PUT /api/v1/lists/:id', () => {
     )
 
     expect(res.status).toBe(200)
-    expect(mockPrisma.secureFile.updateMany).toHaveBeenCalledWith({
-      where: { id: 'file-1', OR: [{ listId: null }, { listId: 'list-1' }] },
-      data: { listId: 'list-1' },
+    expect(prisma8.calls('SecureFile.updateAndCount')[0]).toMatchObject({
+      where: [{ id: 'file-1' }, { or: [{ listId: { isNull: true } }, { listId: { eq: 'list-1' } }] }],
+      args: [{ listId: 'list-1' }],
     })
   })
 
@@ -208,19 +188,19 @@ describe('PUT /api/v1/lists/:id', () => {
   it('owner can attach the list to a project (projectId)', async () => {
     ;(mockPrisma.taskList.findFirst as any).mockResolvedValue(baseList)
     // AWTD-1540: the caller must belong to the project; iOS owns the one it just created.
-    ;(mockPrisma.project.findUnique as any).mockResolvedValue({ ownerId: 'owner-1', members: [] })
+    prisma8.answer('Project.first', { ownerId: 'owner-1', members: [] })
     const res = await PUT(makeReq('PUT', { projectId: 'project-9' }), { params } as any)
     expect(res.status).toBe(200)
-    const updateCall = (mockPrisma.taskList.update as any).mock.calls[0][0]
-    expect(updateCall.data.projectId).toBe('project-9')
+    const saved = savedColumns()!
+    expect(saved.projectId).toBe('project-9')
   })
 
   it('owner can detach the list from a project (projectId: null)', async () => {
     ;(mockPrisma.taskList.findFirst as any).mockResolvedValue(baseList)
     const res = await PUT(makeReq('PUT', { projectId: null }), { params } as any)
     expect(res.status).toBe(200)
-    const updateCall = (mockPrisma.taskList.update as any).mock.calls[0][0]
-    expect(updateCall.data.projectId).toBeNull()
+    const saved = savedColumns()!
+    expect(saved.projectId).toBeNull()
   })
 
   it('non-admin member cannot attach a list to a project', async () => {
@@ -229,7 +209,7 @@ describe('PUT /api/v1/lists/:id', () => {
 
     const res = await PUT(makeReq('PUT', { projectId: 'project-9' }), { params } as any)
     expect(res.status).toBe(404)
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(savedColumns()).toBeUndefined()
   })
 
   it('non-admin member cannot update content fields, but their own sort goes through', async () => {
@@ -240,18 +220,18 @@ describe('PUT /api/v1/lists/:id', () => {
     // decided from the row (ADEV-1580); the answer is the same 404.
     const sneaky = await PUT(makeReq('PUT', { name: 'sneaky', sortBy: 'priority' }), { params } as any)
     expect(sneaky.status).toBe(404)
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(savedColumns()).toBeUndefined()
     expect(savedViews()).toEqual([])
 
     const res = await PUT(makeReq('PUT', { sortBy: 'priority' }), { params } as any)
     expect(res.status).toBe(200)
-    const updateCall = (mockPrisma.taskList.update as any).mock.calls[0][0]
+    const saved = savedColumns()!
 
     // `sortBy` lands on this member's OWN row, not the shared list — same shape
     // as isFavorite below. A member may still change their own view of a list
     // they cannot administer; they just no longer change everyone's
     // (task aa4e7eb0).
-    expect(updateCall.data.sortBy).toBeUndefined()
+    expect(saved.sortBy).toBeUndefined()
     expect(savedViews()).toMatchObject([
       { create: { userId: 'member-1', listId: 'list-1' }, update: { sortBy: 'priority' } },
     ])
@@ -264,8 +244,8 @@ describe('PUT /api/v1/lists/:id', () => {
 
     await PUT(makeReq('PUT', { filterCompletion: 'hide' }), { params } as any)
 
-    const updateCall = (mockPrisma.taskList.update as any).mock.calls[0][0]
-    expect(updateCall.data.filterCompletion).toBeUndefined()
+    const saved = savedColumns()!
+    expect(saved.filterCompletion).toBeUndefined()
     expect(savedViews()).toMatchObject([{ update: { filterCompletion: 'hide' } }])
   })
 
@@ -273,8 +253,8 @@ describe('PUT /api/v1/lists/:id', () => {
     ;(mockPrisma.taskList.findFirst as any).mockResolvedValue(baseList)
     await PUT(makeReq('PUT', { isFavorite: true }), { params } as any)
     expect(mockToggleFavorite).toHaveBeenCalledWith('owner-1', 'list-1', true)
-    const updateCall = (mockPrisma.taskList.update as any).mock.calls[0][0]
-    expect(updateCall.data.isFavorite).toBeUndefined()
+    const saved = savedColumns()!
+    expect(saved.isFavorite).toBeUndefined()
   })
 
   it('filter-only update widens the permission query to any member', async () => {
@@ -301,7 +281,7 @@ describe('showSubtasks on /api/v1/lists/:id', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockAuth.mockResolvedValue(ownerAuth as any)
-    ;(mockPrisma.listMember.findFirst as any).mockResolvedValue(null)
+    answerListWrites(baseList)
   })
 
   it('GET emits showSubtasks', async () => {
@@ -322,11 +302,10 @@ describe('showSubtasks on /api/v1/lists/:id', () => {
 
   it('owner can set showSubtasks', async () => {
     ;(mockPrisma.taskList.findFirst as any).mockResolvedValue(baseList)
-    ;(mockPrisma.taskList.update as any).mockResolvedValue({ ...baseList, showSubtasks: false })
     const res = await PUT(makeReq('PUT', { showSubtasks: false }), { params } as any)
     expect(res.status).toBe(200)
-    const updateCall = (mockPrisma.taskList.update as any).mock.calls[0][0]
-    expect(updateCall.data.showSubtasks).toBe(false)
+    const saved = savedColumns()!
+    expect(saved.showSubtasks).toBe(false)
     expect((await res.json()).list.showSubtasks).toBe(false)
   })
 
@@ -334,18 +313,16 @@ describe('showSubtasks on /api/v1/lists/:id', () => {
     // An older client round-tripping a list object it fetched before the
     // field existed must not reset someone's toggle.
     ;(mockPrisma.taskList.findFirst as any).mockResolvedValue({ ...baseList, showSubtasks: false })
-    ;(mockPrisma.taskList.update as any).mockResolvedValue({ ...baseList, showSubtasks: false })
     await PUT(makeReq('PUT', { name: 'Renamed', description: 'New' }), { params } as any)
-    const updateCall = (mockPrisma.taskList.update as any).mock.calls[0][0]
-    expect(updateCall.data).not.toHaveProperty('showSubtasks')
+    const saved = savedColumns()!
+    expect(saved).not.toHaveProperty('showSubtasks')
   })
 
   it('a non-boolean showSubtasks is ignored rather than coerced', async () => {
     ;(mockPrisma.taskList.findFirst as any).mockResolvedValue(baseList)
-    ;(mockPrisma.taskList.update as any).mockResolvedValue(baseList)
     await PUT(makeReq('PUT', { showSubtasks: 'false' }), { params } as any)
-    const updateCall = (mockPrisma.taskList.update as any).mock.calls[0][0]
-    expect(updateCall.data).not.toHaveProperty('showSubtasks')
+    const saved = savedColumns()!
+    expect(saved).not.toHaveProperty('showSubtasks')
   })
 
   it('a non-admin member cannot change showSubtasks', async () => {
@@ -353,7 +330,7 @@ describe('showSubtasks on /api/v1/lists/:id', () => {
     ;(mockPrisma.taskList.findFirst as any).mockResolvedValue(memberList)
     const res = await PUT(makeReq('PUT', { showSubtasks: false }), { params } as any)
     expect(res.status).toBe(404)
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(savedColumns()).toBeUndefined()
   })
 })
 
@@ -361,22 +338,20 @@ describe('DELETE /api/v1/lists/:id', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockAuth.mockResolvedValue(ownerAuth as any)
-    ;(mockPrisma.secureFile.updateMany as any).mockResolvedValue({ count: 1 })
-    ;(mockPrisma.$transaction as any).mockImplementation((operation: any) => operation(mockPrisma))
+    answerListWrites(baseList)
   })
 
   it('returns 404 when caller is not the owner', async () => {
     ;(mockPrisma.taskList.findFirst as any).mockResolvedValue(null)
     const res = await DELETE(makeReq('DELETE'), { params } as any)
     expect(res.status).toBe(404)
-    expect(mockPrisma.taskList.delete).not.toHaveBeenCalled()
+    expect(prisma8.calls('TaskList.deleteFirst')).toEqual([])
   })
 
   it('deletes when caller is the owner', async () => {
     ;(mockPrisma.taskList.findFirst as any).mockResolvedValue(baseList)
-    ;(mockPrisma.taskList.delete as any).mockResolvedValue({})
     const res = await DELETE(makeReq('DELETE'), { params } as any)
     expect(res.status).toBe(200)
-    expect(mockPrisma.taskList.delete).toHaveBeenCalledWith({ where: { id: 'list-1' } })
+    expect(prisma8.calls('TaskList.deleteFirst')).toMatchObject([{ where: [{ id: 'list-1' }], inTransaction: true }])
   })
 })

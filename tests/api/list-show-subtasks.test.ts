@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server'
 import { PUT } from '@/app/api/v1/lists/[id]/route'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
+import { answerListWrites, savedColumns } from '@/tests/helpers/fake-list-writes'
 
 /**
  * Task dce843a1 — per-list `showSubtasks` on PUT /api/v1/lists/:id.
@@ -73,9 +74,7 @@ function makePut(body: unknown) {
   })
 }
 
-function updateData() {
-  return (vi.mocked(prisma.taskList.update) as any).mock.calls[0][0].data
-}
+const updateData = () => savedColumns()!
 
 describe('PUT /api/v1/lists/[id] — showSubtasks', () => {
   beforeEach(() => {
@@ -87,14 +86,8 @@ describe('PUT /api/v1/lists/[id] — showSubtasks', () => {
       isAIAgent: false,
       user: { ...mockUser, isAIAgent: false },
     })
-    ;(prisma.$transaction as any).mockImplementation((operation: any) => operation(prisma))
     vi.mocked(prisma.taskList.findFirst).mockResolvedValue(existingList as any)
-    vi.mocked(prisma.taskList.update).mockResolvedValue({
-      ...existingList,
-      owner: mockUser,
-      listMembers: [],
-      _count: { tasks: 0 },
-    } as any)
+    answerListWrites({ ...existingList, owner: mockUser })
   })
 
   it('persists an explicit false', async () => {

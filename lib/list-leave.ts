@@ -13,7 +13,8 @@
  * A user without an email should still be able to leave a list.
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { prisma8Transaction } from '@/lib/prisma8-transaction'
 import { announceListMemberRemoved } from '@/services/list-member.service'
 import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
 import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
@@ -34,17 +35,21 @@ export async function leaveList(args: {
 }): Promise<LeaveListResult> {
   const { listId, userId, userEmail } = args
 
-  const list = await prisma.taskList.findUnique({
-    where: { id: listId },
+  const db = await getPrisma8()
+  const { ListInvite, ListMember, TaskList } = db.orm.public
+
+  const list = await TaskList
+    .where({ id: listId })
+    .select('id', 'name', 'color', 'ownerId', 'isVirtual')
     // The roster too: the departure is announced to everyone who could see the
     // list, the leaver included.
-    select: { id: true, name: true, color: true, ownerId: true, isVirtual: true, listMembers: { select: { userId: true } } },
-  })
+    .include('listMembers', members => members.select('userId'))
+    .first()
   if (!list) {
     return { ok: false, status: 404, error: 'List not found' }
   }
 
-  const userMember = await prisma.listMember.findFirst({ where: { listId, userId } })
+  const userMember = await ListMember.where({ listId, userId }).select('role').first()
   if (!userMember) {
     if (await projectRoleOnList(listId, userId)) return { ok: false, status: 409, ...LEAVE_VIA_PROJECT_BODY }
     return { ok: false, status: 404, error: 'You are not a member of this list' }
@@ -55,14 +60,13 @@ export async function leaveList(args: {
     userMember.role === 'admin' || canUserManageList({ id: userId }, list as never)
 
   if (isUserAdmin) {
-    const adminCount = await prisma.listMember.count({ where: { listId, role: 'admin' } })
+    const { adminCount } = await ListMember
+      .where({ listId, role: 'admin' }).aggregate(admins => ({ adminCount: admins.count() }))
 
     // If the owner has no admin member row they are not in adminCount, but they
     // are still an admin — otherwise the last co-admin would be told they are
     // the last admin while an owner is sitting right there.
-    const ownerIsAdmin = await prisma.listMember.findFirst({
-      where: { listId, userId: list.ownerId, role: 'admin' },
-    })
+    const ownerIsAdmin = await ListMember.where({ listId, userId: list.ownerId, role: 'admin' }).select('id').first()
     const totalAdmins = adminCount + (list.ownerId && !ownerIsAdmin ? 1 : 0)
 
     if (totalAdmins <= 1) {
@@ -77,9 +81,9 @@ export async function leaveList(args: {
   }
 
   // Their own agents leave with them, in the same transaction (ADEV-1374).
-  const detached = await prisma.$transaction(async tx => {
-    const deleteResult = await tx.listMember.deleteMany({ where: { listId, userId } })
-    if (deleteResult.count === 0) return null
+  const detached = await prisma8Transaction(async tx => {
+    const ended = await tx.orm.public.ListMember.where({ listId, userId }).deleteAndCount()
+    if (ended === 0) return null
     return detachDepartedAgents(tx, { personIds: [userId], listIds: [listId] })
   }, DETACH_TRANSACTION)
   if (!detached) {
@@ -88,7 +92,7 @@ export async function leaveList(args: {
 
   // Drop any pending invitation, or rejoining is offered to someone who just left.
   if (userEmail) {
-    await prisma.listInvite.deleteMany({ where: { listId, email: userEmail } })
+    await ListInvite.where({ listId, email: userEmail }).deleteAndCount()
   }
 
   // Caches and the list_member_removed event, the member service's way: this

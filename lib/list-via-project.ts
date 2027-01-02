@@ -8,8 +8,9 @@ import { getUserRoleInProject, hasExplicitListRole, type ListLike } from '@/lib/
 import { listRoster, type ProjectKind, type ProjectRole } from '@/lib/core-rules/project-people-core'
 import { nameAgents } from '@/lib/custom-agents/agent-names'
 import { describeMembers, type MemberAgent } from '@/lib/custom-agents/project-agents'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { canUseProjectMembers } from '@/lib/project-members'
+import { SAFE_USER_NAMES } from '@/lib/user-select'
 
 /** The refusal as a response body, sent with a 409. */
 export const MEMBER_VIA_PROJECT_BODY = {
@@ -32,10 +33,14 @@ export class MemberViaProjectError extends Error {
 
 /** This person's role in the project the list is in, or null: no project, or not in it. */
 export async function projectRoleOnList(listId: string, userId: string): Promise<ProjectRole | null> {
-  const list = await prisma.taskList.findUnique({
-    where: { id: listId },
-    select: { project: { select: { ownerId: true, members: { where: { userId }, select: { userId: true, role: true } } } } },
-  })
+  const db = await getPrisma8()
+  const list = await db.orm.public.TaskList
+    .where({ id: listId })
+    .select('id')
+    .include('project', project => project
+      .select('ownerId')
+      .include('members', members => members.where({ userId }).select('userId', 'role')))
+    .first()
   return getUserRoleInProject({ id: userId }, list?.project)
 }
 
@@ -72,10 +77,12 @@ export async function projectOfRoster(
   projectMembers: ProjectMemberOnList[] | undefined,
 ): Promise<ProjectOfList | undefined> {
   if (!projectMembers?.length || !list.project?.id) return undefined
-  const project = await prisma.project.findUnique({
-    where: { id: list.project.id },
-    select: { id: true, name: true, goalsOnly: true, githubBinding: { select: { projectId: true } } },
-  })
+  const db = await getPrisma8()
+  const project = await db.orm.public.Project
+    .where({ id: list.project.id })
+    .select('id', 'name', 'goalsOnly')
+    .include('githubBinding', binding => binding.select('projectId'))
+    .first()
   return project ? { id: project.id, name: project.name, kind: projectKind(project) } : undefined
 }
 
@@ -96,10 +103,11 @@ export async function projectMembersOfList(
   if (!list.project || !hasExplicitListRole({ id: viewerId }, list)) return []
   // The kind of project decides what may be done to people, not who they are.
   const { fromProject } = listRoster({ list, projectKind: 'ordinary', userId: viewerId })
-  const users = await prisma.user.findMany({
-    where: { id: { in: fromProject.map(person => person.userId) } },
-    select: { id: true, name: true, email: true, image: true, isAIAgent: true },
-  })
+  const db = await getPrisma8()
+  const users = await db.orm.public.User
+    .where(user => user.id.in(fromProject.map(person => person.userId)))
+    .select(...SAFE_USER_NAMES)
+    .all()
   const described = await describeMembers(await nameAgents(users, [list.id]), viewerId)
   const byId = new Map(described.map(user => [user.id, user]))
   return fromProject.flatMap(({ userId, projectRole, role, showsEmail }) => {

@@ -5,12 +5,12 @@
  * Apart from it because this half reaches Redis, the live stream and the agent wake, and
  * lib/projects-service.ts, which the agent queue loads, needs only the database half.
  */
-import { prisma } from '@/lib/prisma'
 import { wakeAgentsForTaskWrite } from '@/lib/agent-wake'
 import { mapWithConcurrency } from '@/lib/concurrency'
 import { createLogger } from '@/lib/logger'
+import { getPrisma8 } from '@/lib/prisma8'
+import { taskFull } from '@/lib/prisma8-shapes'
 import { diffTaskEvents, recordTaskEvents } from '@/lib/task-events'
-import { TASK_FULL_INCLUDE } from '@/lib/task-query-utils'
 import { deleteUserWithAgentSeats, type DetachedAgents } from '@/services/departed-member-agents.service'
 import { announceListMemberRemoved, type MemberActor } from '@/services/list-member.service'
 import { broadcastServerTaskMove } from '@/services/task-move-broadcast'
@@ -34,7 +34,8 @@ export async function announceDetachedAgents(detached: DetachedAgents, actor: Me
   await mapWithConcurrency(detached.tasks, ANNOUNCE_CONCURRENCY, async ({ before, after }) => {
     try {
       await recordTaskEvents({ taskId: before.id, actorId: null, actorType: 'system', events: diffTaskEvents(before, after) })
-      const task = await prisma.task.findUnique({ where: { id: before.id }, include: TASK_FULL_INCLUDE })
+      const db = await getPrisma8()
+      const task = await taskFull(db.orm.public).where({ id: before.id }).first()
       if (task) await broadcastServerTaskMove(task, before.assigneeId)
       await wakeAgentsForTaskWrite({ before, after })
     } catch (err) {

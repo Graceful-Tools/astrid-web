@@ -27,7 +27,8 @@
  * client loses a field it reads today, and every spelling of the affected
  * member is present rather than the client guessing.
  */
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { prisma8Transaction } from '@/lib/prisma8-transaction'
 import { createLogger } from '@/lib/logger'
 import { broadcastListEvent } from '@/lib/lists/v1-list-shape'
 import type { SseEventType } from '@/lib/sse-event-types'
@@ -37,6 +38,7 @@ import { assertNotOwnSeatViaProject } from '@/lib/list-own-seat'
 import { getUserRoleInList } from '@/lib/list-permissions'
 import { MemberViaProjectError, projectRoleOnList } from '@/lib/list-via-project'
 import { invalidateMemberCache, invalidateMemberCaches } from '@/lib/list-member-operations'
+import { SAFE_USER_NAMES } from '@/lib/user-select'
 import { giveAssignedToMeFilter } from '@/services/assigned-to-me-filter.service'
 import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
 import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
@@ -121,10 +123,9 @@ export class SavedFilterHoldsTasksError extends Error {
  * filter holds none (production had 0 of 387 on 2026-12-08).
  */
 export async function assertSavedFilterHoldsNoTasks(listId: string): Promise<void> {
-  const held = await prisma.taskList.findFirst({
-    where: { id: listId, isVirtual: true, tasks: { some: {} } },
-    select: { id: true },
-  })
+  const db = await getPrisma8()
+  const held = await db.orm.public.TaskList
+    .where({ id: listId, isVirtual: true }).where(list => list.tasks.some()).select('id').first()
   if (held) throw new SavedFilterHoldsTasksError()
 }
 
@@ -153,9 +154,8 @@ export async function addListMember(args: {
   await assertNotOwnSeatViaProject({ listId: list.id, actorId: actor.id, memberId: member.id, role })
   await assertSavedFilterHoldsNoTasks(list.id)
 
-  await prisma.listMember.create({
-    data: { listId: list.id, userId: member.id, role },
-  })
+  const db = await getPrisma8()
+  await db.orm.public.ListMember.select('id').create({ listId: list.id, userId: member.id, role })
 
   await announceListMemberAdded({ list, member, role, actor })
   if (member.isAIAgent) await giveAssignedToMeFilter(actor.id)
@@ -220,6 +220,8 @@ export async function changeListMemberRole(args: {
   actor: MemberActor
 }): Promise<boolean> {
   const { list, member, role, actor } = args
+  const db = await getPrisma8()
+  const seats = db.orm.public.ListMember.where({ listId: list.id, userId: member.id })
 
   // The list's owner may be in its project too, and owns the list all the same: no seat for them.
   const ownsList = getUserRoleInList({ id: member.id }, list as never) === 'owner'
@@ -229,12 +231,10 @@ export async function changeListMemberRole(args: {
     return true
   }
   if (projectRole) {
-    const seat = await prisma.listMember.findFirst({ where: { listId: list.id, userId: member.id }, select: { id: true } })
+    const seat = await seats.select('id').first()
     if (!seat && projectRole !== 'member') throw new MemberViaProjectError()
     if (!seat) {
-      const person = await prisma.user.findUnique({
-        where: { id: member.id }, select: { id: true, name: true, email: true, image: true, isAIAgent: true },
-      })
+      const person = await db.orm.public.User.where({ id: member.id }).select(...SAFE_USER_NAMES).first()
       await addListMember({ list, member: person ?? member, role, actor })
       return true
     }
@@ -245,14 +245,9 @@ export async function changeListMemberRole(args: {
     await assertNotOwnSeatViaProject({ listId: list.id, actorId: actor.id, memberId: member.id, role })
   }
 
-  // updateMany, not update: the count is an authoritative "was there a row",
-  // in one round trip and without throwing, which is how callers answer 404.
-  // Two of the three surfaces already did it this way.
-  const result = await prisma.listMember.updateMany({
-    where: { listId: list.id, userId: member.id },
-    data: { role },
-  })
-  if (result.count === 0) return false
+  // The count is an authoritative "was there a row", in one round trip, which
+  // is how callers answer 404.
+  if (await seats.updateAndCount({ role }) === 0) return false
 
   await invalidateForMembershipChange(list, member.id)
 
@@ -284,13 +279,10 @@ export async function removeListMember(args: {
 }): Promise<boolean> {
   const { list, member, actor } = args
 
-  // deleteMany for the same reason changeListMemberRole uses updateMany: the
-  // count answers "did this membership exist" without throwing.
-  const detached = await prisma.$transaction(async tx => {
-    const result = await tx.listMember.deleteMany({
-      where: { listId: list.id, userId: member.id },
-    })
-    if (result.count === 0) return null
+  // The count answers "did this membership exist", as in changeListMemberRole.
+  const detached = await prisma8Transaction(async tx => {
+    const ended = await tx.orm.public.ListMember.where({ listId: list.id, userId: member.id }).deleteAndCount()
+    if (ended === 0) return null
     return detachDepartedAgents(tx, { personIds: [member.id], listIds: [list.id] })
   }, DETACH_TRANSACTION)
   if (!detached) return false

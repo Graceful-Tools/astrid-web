@@ -55,15 +55,10 @@ const resolveMCPActor = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    taskList: { findUnique: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
-    listMember: {
-      findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(),
-      update: vi.fn(), updateMany: vi.fn(), delete: vi.fn(), deleteMany: vi.fn(),
-    },
+    taskList: { findUnique: vi.fn(), findFirst: vi.fn() },
+    listMember: { findFirst: vi.fn(), findUnique: vi.fn() },
     listInvite: { create: vi.fn(), findFirst: vi.fn(), deleteMany: vi.fn() },
-    // The member's own agents are looked up in the same transaction (ADEV-1374); none here.
-    user: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: async () => [] },
-    async $transaction(run: (tx: unknown) => unknown) { return run(this) },
+    user: { findUnique: vi.fn(), findFirst: vi.fn() },
   },
 }))
 
@@ -97,6 +92,7 @@ vi.mock('@/app/api/mcp/operations/handlers/shared', () => ({
 vi.mock('@/lib/email', () => ({ sendListInvitationEmail: vi.fn() }))
 
 import { prisma } from '@/lib/prisma'
+import { answerMemberWrites } from '@/tests/helpers/fake-list-writes'
 
 const mockPrisma = vi.mocked(prisma, true)
 
@@ -122,9 +118,8 @@ const eventOfType = (...types: string[]) =>
 beforeEach(() => {
   vi.clearAllMocks()
   mockPrisma.taskList.findUnique.mockResolvedValue(list() as never)
-  // The saved-filter guard (ADEV-697) asks findFirst whether the list holds tasks: none does.
-  mockPrisma.taskList.findFirst.mockImplementation(((args: { where?: { isVirtual?: boolean } }) =>
-    Promise.resolve(args?.where?.isVirtual === true ? null : list())) as never)
+  mockPrisma.taskList.findFirst.mockResolvedValue(list() as never)
+  answerMemberWrites(list())
   // The add path asks "is this user already a member?" and must get null; the
   // role and remove paths ask "does this member exist?" and must get a row.
   mockPrisma.listMember.findFirst.mockImplementation(
@@ -135,11 +130,6 @@ beforeEach(() => {
   )
   mockPrisma.listMember.count = vi.fn().mockResolvedValue(2) as never
   mockPrisma.listMember.findUnique.mockResolvedValue({ listId: 'list-1', userId: MEMBER, role: 'member' } as never)
-  mockPrisma.listMember.create.mockResolvedValue({ listId: 'list-1', userId: ADDED, role: 'member' } as never)
-  mockPrisma.listMember.update.mockResolvedValue({ listId: 'list-1', userId: MEMBER, role: 'admin' } as never)
-  mockPrisma.listMember.updateMany.mockResolvedValue({ count: 1 } as never)
-  mockPrisma.listMember.delete.mockResolvedValue({ listId: 'list-1', userId: MEMBER } as never)
-  mockPrisma.listMember.deleteMany.mockResolvedValue({ count: 1 } as never)
   mockPrisma.listInvite.create.mockResolvedValue({ id: 'inv-1', token: 't' } as never)
   mockPrisma.user.findUnique.mockResolvedValue({
     id: ADDED, name: 'New', email: 'new@example.com', image: null, emailVerified: new Date(0),

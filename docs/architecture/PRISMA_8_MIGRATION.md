@@ -40,6 +40,7 @@ Files that mention the client: 114 in `app/`, 175 in `lib/`, 62 in `services/`, 
 | `error.code === 'P2002'` | `SqlQueryError`, with `sqlState === '23505'` | A missed check turns a handled duplicate into a 500 |
 | `update`, `delete` and `findUniqueOrThrow` throw `P2025` | `updateFirst`, `deleteFirst` and `first` answer `null` | A `catch` for "not found" never runs. Check for `null` |
 | `@default(cuid())` gives ids that start with `c` | Gives cuid2 ids, which start with any letter | `CUID` in `lib/legacy-api-usage.ts` would stop hiding those ids in usage records |
+| `listMembers: { create: [] }` writes no one | `listMembers: m => m.create([])` fails | Leave the relation out when there is nobody to add |
 | `$transaction([a, b])` (22 places left in `app`, `lib`, `services`) | No equivalent; use `prisma8Transaction(async tx => …)` | One transaction cannot span both clients |
 | `Prisma.TaskGetPayload`, `TaskWhereInput` | `ResultType`, `Shape`, `ShorthandWhereFilter` | Shared includes in `lib/task-query-utils.ts` feed many routes |
 | `$queryRaw`, `Prisma.sql` | `db.raw.sql` with declared result columns | |
@@ -86,7 +87,8 @@ Use these in every query that moves (ADEV-1722). Each file explains itself; this
 |---|---|
 | "Already exists" and "not found", from either client | `isUniqueConstraintError` and `isNotFoundError` in `lib/prisma-errors.ts` |
 | Ids | Nothing: `lib/prisma8.ts` gives new rows the ids Prisma 7 writes |
-| A transaction | `prisma8Transaction` in `lib/prisma8-transaction.ts`: 5 seconds to start, 10 to finish. A helper that runs inside one takes a `Prisma8Transaction` |
+| Who is on a list or in a project, and whose agent an account is | `onList`, `offList`, `inProject`, `assignedTo` and `agentOwnedByOneOf` in `lib/prisma8-access.ts` (ADEV-1770). Never through `.with(optionalFilters(…))`, and never with an id that may be missing |
+| A transaction | `prisma8Transaction` in `lib/prisma8-transaction.ts`: 5 seconds to start, 10 to finish. A helper that runs inside one takes a `Prisma8Transaction`. Pass `{ timeout }` for one that needs longer |
 | A row lock (`SELECT … FOR UPDATE`) | `.where({ id }).forUpdate().first()` inside the transaction. It cannot be combined with `.include()` |
 | A task, list or comment with its relations | `lib/prisma8-shapes.ts`, the twins of `lib/task-query-utils.ts` and `services/task-includes.ts`. For a user alone, `TASK_USER_COLUMNS` in `lib/user-select.ts` |
 | "Insert unless it is there" | `createAndCount([row], { onConflict: 'skip', conflictOn: ['userId'] })`, the twin of `createMany` with `skipDuplicates`: `lib/reminder-settings.ts` |

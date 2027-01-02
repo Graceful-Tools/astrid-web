@@ -33,6 +33,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { BRAND } from '@/lib/brand/config'
+import { answerMemberWrites } from '@/tests/helpers/fake-list-writes'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 vi.mock('@/lib/api-auth-wrapper', () => ({
   withAuth: (_opts: unknown, handler: (...args: unknown[]) => unknown) =>
@@ -41,16 +43,7 @@ vi.mock('@/lib/api-auth-wrapper', () => ({
 }))
 
 const findUnique = vi.hoisted(() => vi.fn())
-const memberDelete = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    // The member's own agents are looked up in the same transaction (ADEV-1374); none here.
-    async $transaction(run: (tx: unknown) => unknown) { return run(this) },
-    user: { findMany: async () => [] },
-    taskList: { findUnique, updateMany: vi.fn() },
-    listMember: { delete: memberDelete, deleteMany: memberDelete },
-  },
-}))
+vi.mock('@/lib/prisma', () => ({ prisma: { taskList: { findUnique } } }))
 
 vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers: vi.fn() }))
 vi.mock('@/lib/api-auth-middleware', () => ({ getDeprecationWarning: () => null }))
@@ -85,7 +78,7 @@ const ctx = { params: Promise.resolve({ id: 'list-1', userId: AGENT }) } as neve
 beforeEach(() => {
   vi.clearAllMocks()
   findUnique.mockResolvedValue(LIST)
-  memberDelete.mockResolvedValue({ count: 1 })
+  answerMemberWrites(LIST)
 })
 
 describe('v1 member removal invalidates the cache (task e27642cc)', () => {
@@ -95,13 +88,11 @@ describe('v1 member removal invalidates the cache (task e27642cc)', () => {
 
     expect(res.status).toBe(200)
     // Epic 9dedd8aa moved the write into services/list-member.service.ts and
-    // settled it on deleteMany, whose count answers "did this membership
+    // settled it on a delete that counts, which answers "did this membership
     // exist" in one round trip without throwing — which is how the routes
     // answer 404, and what two of the three surfaces already did. What this
     // test is actually about, the cache invalidation below, is unchanged.
-    expect(memberDelete).toHaveBeenCalledWith({
-      where: { listId: 'list-1', userId: AGENT },
-    })
+    expect(prisma8.calls('ListMember.deleteAndCount')).toMatchObject([{ where: [{ listId: 'list-1', userId: AGENT }] }])
   })
 
   it('invalidates the removed member\'s cache, so the removal survives a refetch', async () => {

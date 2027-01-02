@@ -23,14 +23,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskList: { findUnique: vi.fn() },
-    listMember: { findFirst: vi.fn() },
-    $transaction: vi.fn(),
-  },
-}))
-
 vi.mock('@/lib/redis', () => ({
   RedisCache: { invalidate: { userListsAllVersions: vi.fn() } },
 }))
@@ -55,12 +47,12 @@ vi.mock('@/lib/api-auth-middleware', () => {
 
 import { POST as legacyPOST } from '@/app/api/lists/[id]/transfer-ownership/route'
 import { POST as v1POST } from '@/app/api/v1/lists/[id]/transfer-ownership/route'
-import { prisma } from '@/lib/prisma'
 import { RedisCache } from '@/lib/redis'
 import { getUnifiedSession } from '@/lib/session-utils'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { answerMemberWrites } from '@/tests/helpers/fake-list-writes'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
 const mockRedis = vi.mocked(RedisCache, true)
 const mockSession = vi.mocked(getUnifiedSession)
 const mockApiAuth = vi.mocked(authenticateAPI)
@@ -69,13 +61,8 @@ const OWNER = 'owner-id'
 const NEW_OWNER = 'new-owner-id'
 const LIST = { id: 'list-1', ownerId: OWNER }
 
-type MockTx = {
-  taskList: { update: ReturnType<typeof vi.fn>; updateMany: ReturnType<typeof vi.fn> }
-  listMember: { deleteMany: ReturnType<typeof vi.fn> }
-  user: { findMany: () => Promise<unknown[]> }
-}
-
-let tx: MockTx
+const handedOver = () => prisma8.calls('TaskList.updateFirst')
+const HANDED_OVER = [{ where: [{ id: 'list-1' }], args: [{ ownerId: NEW_OWNER }], inTransaction: true }]
 
 /** Drives one route, hiding only the auth plumbing that differs between them. */
 const DOORS = {
@@ -114,25 +101,10 @@ function signIn(userId: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   signIn(OWNER)
-  mockPrisma.taskList.findUnique.mockResolvedValue({ ...LIST } as never)
   // `user` is selected by the real query: eligibility turns on whether the
   // successor is an AI agent (task f4b40af3).
-  mockPrisma.listMember.findFirst.mockResolvedValue({
-    id: 'member-1',
-    listId: 'list-1',
-    userId: NEW_OWNER,
-    role: 'admin',
-    user: { isAIAgent: false },
-  } as never)
+  answerMemberWrites(LIST, { seat: { id: 'member-1', role: 'admin', user: { isAIAgent: false } } })
   mockRedis.invalidate.userListsAllVersions.mockResolvedValue(undefined as never)
-
-  tx = {
-    taskList: { update: vi.fn(), updateMany: vi.fn() },
-    listMember: { deleteMany: vi.fn().mockResolvedValue({ count: 2 }) },
-    // The old owner's own agents (ADEV-1374): none here.
-    user: { findMany: async () => [] },
-  }
-  mockPrisma.$transaction.mockImplementation((async (cb: (t: MockTx) => unknown) => cb(tx)) as never)
 })
 
 describe.each(Object.keys(DOORS) as Array<keyof typeof DOORS>)(
@@ -145,14 +117,10 @@ describe.each(Object.keys(DOORS) as Array<keyof typeof DOORS>)(
 
       expect(res.status).toBe(200)
       expect((await res.json()).message).toBe('Ownership transferred successfully')
-      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1)
-      expect(tx.taskList.update).toHaveBeenCalledWith({
-        where: { id: 'list-1' },
-        data: { ownerId: NEW_OWNER },
-      })
-      expect(tx.listMember.deleteMany).toHaveBeenCalledWith({
-        where: { listId: 'list-1', userId: { in: [NEW_OWNER, OWNER] } },
-      })
+      expect(handedOver()).toMatchObject(HANDED_OVER)
+      expect(prisma8.calls('ListMember.deleteAndCount')).toMatchObject([
+        { where: [{ listId: 'list-1' }, { userId: { in: [NEW_OWNER, OWNER] } }], inTransaction: true },
+      ])
     })
 
     it('invalidates the lists cache for both the old and the new owner', async () => {
@@ -166,16 +134,16 @@ describe.each(Object.keys(DOORS) as Array<keyof typeof DOORS>)(
       const res = await post({})
 
       expect(res.status).toBe(400)
-      expect(mockPrisma.$transaction).not.toHaveBeenCalled()
+      expect(handedOver()).toEqual([])
     })
 
     it('404s a list that does not exist', async () => {
-      mockPrisma.taskList.findUnique.mockResolvedValue(null as never)
+      prisma8.answer('TaskList.first', null)
 
       const res = await post({ newOwnerId: NEW_OWNER })
 
       expect(res.status).toBe(404)
-      expect(mockPrisma.$transaction).not.toHaveBeenCalled()
+      expect(handedOver()).toEqual([])
     })
 
     it('403s a caller who is not the owner', async () => {
@@ -184,38 +152,29 @@ describe.each(Object.keys(DOORS) as Array<keyof typeof DOORS>)(
       const res = await post({ newOwnerId: NEW_OWNER })
 
       expect(res.status).toBe(403)
-      expect(mockPrisma.$transaction).not.toHaveBeenCalled()
+      expect(handedOver()).toEqual([])
     })
 
     it('400s a successor who is not already a member', async () => {
-      mockPrisma.listMember.findFirst.mockResolvedValue(null as never)
+      prisma8.answer('ListMember.first', null)
 
       const res = await post({ newOwnerId: 'stranger-id' })
 
       expect(res.status).toBe(400)
-      expect(mockPrisma.$transaction).not.toHaveBeenCalled()
+      expect(handedOver()).toEqual([])
     })
 
     it('transfers to a plain member, not only to an admin', async () => {
-      mockPrisma.listMember.findFirst.mockResolvedValue({
-        id: 'member-9',
-        listId: 'list-1',
-        userId: NEW_OWNER,
-        role: 'member',
-        user: { isAIAgent: false },
-      } as never)
+      prisma8.answer('ListMember.first', { id: 'member-9', role: 'member', user: { isAIAgent: false } })
 
       const res = await post({ newOwnerId: NEW_OWNER })
 
       expect(res.status).toBe(200)
-      expect(tx.taskList.update).toHaveBeenCalledWith({
-        where: { id: 'list-1' },
-        data: { ownerId: NEW_OWNER },
-      })
+      expect(handedOver()).toMatchObject(HANDED_OVER)
     })
 
     it('500s when the transaction fails, rather than reporting a transfer that did not happen', async () => {
-      mockPrisma.$transaction.mockRejectedValue(new Error('db down') as never)
+      prisma8.answer('ListMember.deleteAndCount', () => { throw new Error('db down') })
 
       const res = await post({ newOwnerId: NEW_OWNER })
 
@@ -224,21 +183,13 @@ describe.each(Object.keys(DOORS) as Array<keyof typeof DOORS>)(
     })
 
     it('answers a transfer-to-self with 200 and writes nothing', async () => {
-      mockPrisma.listMember.findFirst.mockResolvedValue({
-        id: 'member-1',
-        listId: 'list-1',
-        userId: OWNER,
-        role: 'admin',
-        user: { isAIAgent: false },
-      } as never)
-
       const res = await post({ newOwnerId: OWNER })
 
       // 200 is the long-standing contract here, and it is the right answer —
       // you do own the list. What used to happen underneath was not: it deleted
       // the owner's own membership row.
       expect(res.status).toBe(200)
-      expect(mockPrisma.$transaction).not.toHaveBeenCalled()
+      expect(handedOver()).toEqual([])
     })
   }
 )

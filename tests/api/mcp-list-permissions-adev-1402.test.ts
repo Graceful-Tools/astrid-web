@@ -12,6 +12,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { customAgentEmail } from '@/lib/brand/agent-emails'
+import { answerListWrites, savedColumns } from '@/tests/helpers/fake-list-writes'
 
 const service = vi.hoisted(() => ({
   addListMember: vi.fn(),
@@ -19,15 +20,12 @@ const service = vi.hoisted(() => ({
   removeListMember: vi.fn(),
 }))
 const db = vi.hoisted(() => ({
-  taskList: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+  taskList: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
   listMember: { findFirst: vi.fn(), count: vi.fn() },
   listInvite: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
   invitation: { create: vi.fn(), updateMany: vi.fn(async () => ({ count: 0 })) },
   user: { findUnique: vi.fn() },
-  project: { findMany: vi.fn(async () => []) },
   task: { findMany: vi.fn(async () => []) },
-  // The save runs in a transaction, on this same client (ADEV-1469).
-  async $transaction(run: (tx: unknown) => unknown) { return run(this) },
 }))
 const broadcastListEvent = vi.hoisted(() => vi.fn(async (_event: { type: string; recipients: string[] }) => {}))
 const toggleFavorite = vi.hoisted(() => vi.fn())
@@ -111,9 +109,7 @@ beforeEach(() => {
   db.taskList.findFirst.mockImplementation(async ({ where }) => (matches(where) ? list : null))
   db.taskList.findUnique.mockImplementation(async ({ where }) => (matches(where) ? list : null))
   db.taskList.findMany.mockImplementation(async ({ where }) => (where.id.in.includes(LIST) ? [list] : []))
-  db.taskList.update.mockResolvedValue({
-    ...list, listMembers: list.listMembers.map(m => ({ ...m, user: person(m.userId) })), _count: { tasks: 0 },
-  })
+  answerListWrites({ ...list, listMembers: list.listMembers.map(m => ({ ...m, user: person(m.userId) })) })
   db.listMember.findFirst.mockImplementation(async ({ where }) =>
     list.listMembers.find(m => m.userId === where.userId) ?? null)
   db.listMember.count.mockResolvedValue(1)
@@ -209,7 +205,7 @@ describe('ADEV-1402: MCP remove_list_member', () => {
 describe('ADEV-1402: MCP update_list', () => {
   it.each(MANAGERS)('%s may change settings', async as => {
     await updateList('', LIST, { name: 'New', privacy: 'PUBLIC' }, as)
-    expect(db.taskList.update.mock.calls[0][0].data).toEqual({ name: 'New', privacy: 'PUBLIC' })
+    expect(savedColumns()).toEqual({ name: 'New', privacy: 'PUBLIC' })
     // Everyone else on the list hears it once, as after PUT /api/v1/lists/:id (ADEV-1469).
     expect(broadcastListEvent).toHaveBeenCalledOnce()
     const [event] = broadcastListEvent.mock.calls[0]
@@ -221,9 +217,7 @@ describe('ADEV-1402: MCP update_list', () => {
 
   it('answers with a person\'s id, name and email only (ADEV-1469)', async () => {
     const full = { ...person('owner'), image: 'https://example.test/o.png' }
-    db.taskList.update.mockResolvedValue({
-      ...list, owner: full, listMembers: [{ userId: 'admin', role: 'admin', user: person('admin') }], _count: { tasks: 0 },
-    })
+    answerListWrites({ ...list, owner: full, listMembers: [{ userId: 'admin', role: 'admin', user: person('admin') }] })
     const { list: answer } = await updateList('', LIST, { name: 'New' }, 'owner')
     expect(answer.owner).toEqual({ id: 'owner', name: 'owner', email: 'owner@example.com' })
     expect(answer.listMembers[0].user).toEqual({ id: 'admin', name: 'admin', email: 'admin@example.com' })
@@ -233,7 +227,7 @@ describe('ADEV-1402: MCP update_list', () => {
     for (const change of [{ name: 'New' }, { privacy: 'PUBLIC' }, { defaultPriority: 3 }]) {
       await expect(updateList('', LIST, change, as)).rejects.toThrow(REFUSED)
     }
-    expect(db.taskList.update).not.toHaveBeenCalled()
+    expect(savedColumns()).toBeUndefined()
   })
 
   it('a member may set their own favorite, sort and filters', async () => {
@@ -242,7 +236,7 @@ describe('ADEV-1402: MCP update_list', () => {
     expect(saveListViewPreferences).toHaveBeenCalledWith({
       userId: 'member', listId: LIST, preferences: { sortBy: 'priority', filterPriority: '3' },
     })
-    expect(db.taskList.update.mock.calls[0][0].data).toEqual({})
+    expect(savedColumns()).toEqual({})
   })
 
   it('refuses the whole update when a member mixes in a setting', async () => {

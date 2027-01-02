@@ -5,19 +5,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const tx = {
-  taskList: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
-  project: { create: vi.fn(), findUniqueOrThrow: vi.fn(), delete: vi.fn(), update: vi.fn() },
-}
+vi.mock('@/lib/prisma', () => ({ prisma: {} }))
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    project: { findMany: vi.fn() },
-    $transaction: vi.fn(async (run: (t: typeof tx) => unknown) => run(tx)),
-  },
-}))
-
-import { prisma } from '@/lib/prisma'
 import { createProjectFromList, listProjectsForUser } from '@/lib/projects-service'
 import { getListGoals, setListGoals } from '@/services/project-goals.service'
 import { prisma8 } from '@/tests/helpers/fake-prisma8'
@@ -27,6 +16,12 @@ const QUIET = {
   id: 'quiet-1', name: 'Build', ownerId: 'owner', goalsAndGuardrails: null,
   members: [{ userId: 'owner', role: 'admin' }, { userId: 'padmin', role: 'admin' }],
   lists: [], goalsLists: [{ id: 'l1', ownerId: 'owner', listMembers: [] }],
+}
+
+/** The list as the first save reads it, before it has a project. */
+const STORED = {
+  id: 'l1', ownerId: 'owner', name: 'Build', description: null, color: '#fff', imageUrl: null,
+  listType: 'regular', projectId: null, goalsProjectId: null,
 }
 
 function list(overrides: Record<string, unknown> = {}) {
@@ -41,33 +36,32 @@ function list(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks()
   prisma8.reset()
-  prisma8.answer('TaskList.first', list())
+  // Read twice: for who may save its goals, and again to give it a project.
+  prisma8.answer('TaskList.first', list(STORED))
+  prisma8.answer('TaskList.updateAndCount', 1)
+  prisma8.answer('Project.create', { id: 'quiet-1' })
   prisma8.answer('Project.first', QUIET)
   prisma8.answer('Project.updateFirst', { id: 'quiet-1' })
   prisma8.answer('GoalLink.deleteAndCount', 0)
   prisma8.answer('GoalLink.all', [])
-  tx.taskList.findUnique.mockResolvedValue({
-    id: 'l1', ownerId: 'owner', name: 'Build', description: null, color: '#fff', imageUrl: null,
-    listType: 'regular', projectId: null, goalsProjectId: null,
-  })
-  tx.project.create.mockResolvedValue({ id: 'quiet-1' })
-  tx.taskList.updateMany.mockResolvedValue({ count: 1 })
-  tx.project.findUniqueOrThrow.mockResolvedValue(QUIET)
-  tx.taskList.findUniqueOrThrow.mockResolvedValue(list())
 })
+
+const created = () => prisma8.calls('Project.create')
 
 describe('ADEV-476 saving a first goal on a list with no project', () => {
   it('creates one quiet project, stores the goal, and never sets the list projectId', async () => {
     const result = await setListGoals('l1', 'padmin', STATED)
     expect(result.ok).toBe(true)
-    expect(tx.project.create).toHaveBeenCalledTimes(1)
-    const data = tx.project.create.mock.calls[0][0].data
+    expect(created()).toHaveLength(1)
+    const data = created()[0].args[0] as Record<string, unknown>
     expect(data.goalsOnly).toBe(true)
     expect(data.key).toBeUndefined() // no task-ID prefix: identifiers do not change
     expect(data.ownerId).toBe('owner')
     // The link is goalsProjectId only: the list keeps projectId null, so its board state, view and sidebar entry are unchanged.
-    expect(tx.taskList.updateMany).toHaveBeenCalledWith({ where: { id: 'l1', goalsProjectId: null, projectId: null }, data: { goalsProjectId: 'quiet-1' } })
-    expect(tx.taskList.update).not.toHaveBeenCalled()
+    expect(prisma8.calls('TaskList.updateAndCount')).toMatchObject([
+      { where: [{ id: 'l1', goalsProjectId: null, projectId: null }], args: [{ goalsProjectId: 'quiet-1' }] },
+    ])
+    expect(prisma8.calls('TaskList.updateFirst')).toEqual([])
     expect(prisma8.calls('Project.updateFirst')).toMatchObject([{ where: [{ id: 'quiet-1' }], args: [{ goalsAndGuardrails: STATED }] }])
   })
 
@@ -75,20 +69,20 @@ describe('ADEV-476 saving a first goal on a list with no project', () => {
     prisma8.answer('TaskList.first', list({ goalsProjectId: 'quiet-1', goalsProject: QUIET }))
     const result = await setListGoals('l1', 'padmin', STATED)
     expect(result.ok).toBe(true)
-    expect(tx.project.create).not.toHaveBeenCalled()
+    expect(created()).toEqual([])
   })
 
   it('lets a non-admin neither create the project nor store goals', async () => {
     const result = await setListGoals('l1', 'plain', STATED)
     expect(result).toMatchObject({ ok: false, status: 403 })
-    expect(tx.project.create).not.toHaveBeenCalled()
+    expect(created()).toEqual([])
     expect(prisma8.calls('Project.updateFirst')).toEqual([])
   })
 
   it('creates nothing when the save states nothing, or the body is refused', async () => {
     expect((await setListGoals('l1', 'padmin', { goals: [], guardrails: [] })).ok).toBe(true)
     expect(await setListGoals('l1', 'padmin', { goals: 'nope' })).toMatchObject({ ok: false, status: 400 })
-    expect(tx.project.create).not.toHaveBeenCalled()
+    expect(created()).toEqual([])
   })
 
   it('reports the quiet project for agents and lets a list admin edit it', async () => {
@@ -110,30 +104,28 @@ describe('ADEV-476 a list admin who is not a project manager', () => {
 
   it('does not become a project admin of the quiet project, so losing the list loses the goals', async () => {
     await setListGoals('l1', 'padmin', STATED)
-    const members = tx.project.create.mock.calls[0][0].data.members.create
-    expect(members).toEqual({ userId: 'owner', role: 'admin' })
+    const { members } = created()[0].args[0] as { members: (rows: { create: (row: object) => object }) => object }
+    expect(members({ create: seat => seat })).toEqual({ userId: 'owner', role: 'admin' })
   })
 })
 
 describe('ADEV-476 a quiet project is not a group or a board', () => {
   it('is left out of the project list the sidebar and Settings read', async () => {
-    vi.mocked(prisma.project.findMany).mockResolvedValue([])
+    prisma8.answer('Project.all', [])
     await listProjectsForUser('owner')
-    expect(vi.mocked(prisma.project.findMany).mock.calls[0][0]?.where).toMatchObject({ goalsOnly: false })
+    expect(prisma8.calls('Project.all')[0].where).toContainEqual({ goalsOnly: false })
   })
 
   it('is adopted, goals and all, when the person turns the board on', async () => {
-    tx.taskList.findUnique.mockResolvedValue({
-      id: 'l1', ownerId: 'owner', name: 'Build', description: null, color: '#fff', imageUrl: null,
-      listType: 'regular', projectId: null, goalsProjectId: 'quiet-1',
-    })
-    tx.taskList.update.mockResolvedValue({ id: 'l1', projectId: 'quiet-1' })
+    prisma8.answer('TaskList.first', { ...STORED, goalsProjectId: 'quiet-1' })
+    prisma8.answer('TaskList.updateFirst', { id: 'l1', projectId: 'quiet-1' })
+    prisma8.answer('Project.updateAndCount', 1)
     await createProjectFromList('owner', 'l1')
-    expect(tx.project.create).not.toHaveBeenCalled()
-    expect(tx.project.update).toHaveBeenCalledWith({ where: { id: 'quiet-1' }, data: { goalsOnly: false } })
-    expect(tx.taskList.update).toHaveBeenCalledWith({
-      where: { id: 'l1' },
-      data: { projectId: 'quiet-1', projectJoinedAt: expect.any(Date), goalsProjectId: null, listType: 'regular' },
-    })
+    expect(created()).toEqual([])
+    expect(prisma8.calls('Project.updateAndCount')).toMatchObject([{ where: [{ id: 'quiet-1' }], args: [{ goalsOnly: false }] }])
+    expect(prisma8.calls('TaskList.updateFirst')).toMatchObject([{
+      where: [{ id: 'l1' }],
+      args: [{ projectId: 'quiet-1', projectJoinedAt: expect.any(Date), goalsProjectId: null, listType: 'regular' }],
+    }])
   })
 })

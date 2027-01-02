@@ -16,11 +16,15 @@ vi.mock('@/lib/lists/v1-list-shape', () => ({ broadcastListEvent }))
 vi.mock('@/lib/list-member-operations', () => ({ invalidateMemberCache, invalidateMemberCaches }))
 
 import { announceRosterChanges } from '@/services/list-member.service'
+import { answerMemberWrites } from '@/tests/helpers/fake-list-writes'
 
 const base = { id: 'list-1', name: 'Team', color: '#000', ownerId: 'owner', isVirtual: false }
 
 describe('announceRosterChanges', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    answerMemberWrites(base)
+  })
 
   it('announces who joined and who left, and nobody who stayed', async () => {
     await announceRosterChanges({

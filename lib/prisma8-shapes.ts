@@ -15,7 +15,7 @@ import type { Prisma8Client } from '@/lib/prisma8'
 import { TASK_COMMENTS_RESPONSE_LIMIT } from '@/lib/task-query-utils'
 import { TASK_USER_COLUMNS } from '@/lib/user-select'
 
-type Models = Prisma8Client['orm']['public']
+export type Models = Prisma8Client['orm']['public']
 
 /** `SAFE_USER_SELECT`. */
 export const SAFE_USER_COLUMNS = [...TASK_USER_COLUMNS, 'createdAt'] as const
@@ -37,21 +37,51 @@ export const projectAccess = (models: Models) =>
 export const projectAccessWithGoals = (models: Models) =>
   models.Project.fragment(projects => withProjectPeople(projects).select('id', 'ownerId', 'name', 'goalsAndGuardrails'))
 
+/** `LIST_PROJECT_PEOPLE` in lib/list-people.ts: a list's project as far as who is in it. */
+export const projectPeople = (models: Models) => models.Project.fragment(project => project
+  .select('ownerId')
+  .include('members', members => members.select('userId', 'role')))
+
 /** `LIST_WITH_MEMBERS_INCLUDE`: what the permission helpers need to know about a list. */
-const withAccess = (models: Models) => (lists: Models['TaskList']) =>
-  lists
+const withAccess = (models: Models) => models.TaskList.fragment(lists => lists
+  .include('owner', user => user.select(...TASK_USER_COLUMNS))
+  .include('listMembers', members => members.include('user', user => user.select(...TASK_USER_COLUMNS)))
+  .include('project', projectAccess(models)))
+
+export const listWithAccess = (models: Models) => models.TaskList.with(withAccess(models))
+
+/** `SEAT_LIST_SELECT` in lib/custom-agents/agent-list-seats.ts. */
+export const seatList = (models: Models) => models.TaskList.fragment(lists => lists
+  .select('id', 'name', 'color', 'ownerId', 'isVirtual', 'listType', 'privacy', 'publicListType', 'projectId')
+  .include('listMembers', members => members.select('userId', 'role'))
+  .include('project', projectAccess(models)))
+
+/** `PROJECT_LIST_SELECT` in lib/project-lists.ts. */
+export const projectList = (models: Models) => models.TaskList.fragment(lists => lists
+  .select('id', 'name', 'color', 'ownerId', 'isVirtual', 'listType', 'privacy', 'publicListType')
+  .include('listMembers', members => members.select('userId', 'role')))
+
+/**
+ * `V1_LIST_READ_INCLUDE` in lib/lists/v1-list-shape.ts. Prisma 8 puts the number of tasks under
+ * `tasks`; {@link withTaskCount} puts it where that shape has it.
+ */
+export const v1List = (models: Models) =>
+  models.TaskList
     .include('owner', user => user.select(...TASK_USER_COLUMNS))
     .include('listMembers', members => members.include('user', user => user.select(...TASK_USER_COLUMNS)))
-    .include('project', projectAccess(models))
+    .include('listInvites', invites => invites.select('id', 'listId', 'email', 'role', 'token', 'createdAt', 'createdBy'))
+    .include('tasks', tasks => tasks.count())
+    .include('project', projectPeople(models))
 
-export const listWithAccess = (models: Models) => withAccess(models)(models.TaskList)
+/** A row that counted its tasks, as Prisma 7's `_count: { select: { tasks: true } }` gives it. */
+export const withTaskCount = <Row extends { tasks: number }>({ tasks, ...row }: Row) => ({ ...row, _count: { tasks } })
 
 /** `TASK_PERMISSION_INCLUDE`: for the check before a write, never for a response. */
 export const taskForPermission = (models: Models) =>
   models.Task
     .include('assignee', user => user.select(...TASK_USER_COLUMNS))
     .include('creator', user => user.select(...TASK_USER_COLUMNS))
-    .include('lists', models.TaskList.fragment(withAccess(models)))
+    .include('lists', withAccess(models))
 
 /** `TASK_FULL_INCLUDE`: a task as the API answers it, newest comments first. */
 export const taskFull = (models: Models) =>

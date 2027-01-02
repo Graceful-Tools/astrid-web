@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { GET, POST } from '@/app/api/lists/route'
 import { mockPrisma } from '../setup'
+import { answerListWrites, createdColumns } from '@/tests/helpers/fake-list-writes'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { visiblePublicListWhere } from '@/lib/public-list-org-scope'
 
 // Mock Redis more explicitly for this test file
@@ -55,7 +57,7 @@ describe('/api/lists - List Defaults', () => {
   beforeEach(() => {
     // Clear only the specific mocks we're testing, not the global setup mocks
     mockPrisma.taskList.findMany.mockReset().mockResolvedValue([])
-    mockPrisma.taskList.create.mockReset()
+    answerListWrites({})
     mockPrisma.user.findUnique.mockReset()
     mockRedisCache.getOrSet.mockReset()
     
@@ -69,9 +71,9 @@ describe('/api/lists - List Defaults', () => {
 
   describe('POST /api/lists', () => {
     it('ADEV-894: a new list is saved sorted Auto', async () => {
-      mockPrisma.taskList.create.mockResolvedValue({ id: 'l1', name: 'Plain', owner: { id: 'test-user-id' }, _count: { tasks: 0 } } as any)
+      answerListWrites({ id: 'l1', owner: { id: 'test-user-id' } })
       await POST(createMockRequest('POST', { name: 'Plain' }))
-      expect(mockPrisma.taskList.create.mock.calls[0]?.[0]).toMatchObject({ data: { sortBy: 'auto' } })
+      expect(createdColumns()).toMatchObject({ sortBy: 'auto' })
     })
 
     it('creates a list with all default settings including due date', async () => {
@@ -117,11 +119,10 @@ describe('/api/lists - List Defaults', () => {
           name: 'Default Assignee',
           email: 'assignee@example.com',
         },
-        _count: { tasks: 0 },
       }
 
-      mockPrisma.taskList.create.mockResolvedValue(mockCreatedList)
-      
+      prisma8.answer('TaskList.create', { ...mockCreatedList, tasks: 0 })
+
       // Mock user lookup for defaultAssignee
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 'assignee-1',
@@ -133,35 +134,27 @@ describe('/api/lists - List Defaults', () => {
       const response = await POST(request)
       const data = await response.json()
 
-      expect(mockPrisma.taskList.create).toHaveBeenCalledWith({
-        data: {
-          name: listData.name,
-          description: listData.description,
-          color: listData.color,
-          privacy: listData.privacy,
-          imageUrl: undefined, // No imageUrl provided in request
-          listType: 'regular',
-          ownerId: mockSession.user.id,
-          projectId: null,
-          sortBy: 'auto',
-          // admins/members are now added via separate ListMember.create calls
-          defaultAssigneeId: listData.defaultAssigneeId,
-          defaultPriority: listData.defaultPriority,
-          defaultRepeating: listData.defaultRepeating,
-          defaultIsPrivate: listData.defaultIsPrivate,
-          defaultDueDate: listData.defaultDueDate,
-        },
-        include: {
-          owner: { select: safeUserSelect },
-          _count: {
-            select: {
-              tasks: true,
-            },
-          },
-        },
+      expect(createdColumns()).toStrictEqual({
+        name: listData.name,
+        description: listData.description,
+        color: listData.color,
+        privacy: listData.privacy,
+        // No imageUrl: the request had none, and Prisma 8 refuses a key that holds undefined.
+        listType: 'regular',
+        ownerId: mockSession.user.id,
+        projectId: null,
+        sortBy: 'auto',
+        // admins/members are now added via separate ListMember.create calls
+        defaultAssigneeId: listData.defaultAssigneeId,
+        defaultPriority: listData.defaultPriority,
+        defaultRepeating: listData.defaultRepeating,
+        defaultIsPrivate: listData.defaultIsPrivate,
+        defaultDueDate: listData.defaultDueDate,
       })
+      expect(prisma8.calls('TaskList.create')[0].include?.owner.select).toEqual(Object.keys(safeUserSelect))
 
-      expect(data).toEqual(mockCreatedList)
+      // The number of tasks is where it was on Prisma 7.
+      expect(data).toEqual({ ...mockCreatedList, _count: { tasks: 0 } })
       expect(response.status).toBe(200)
     })
 
@@ -184,18 +177,12 @@ describe('/api/lists - List Defaults', () => {
         _count: { tasks: 0 },
       }
 
-      mockPrisma.taskList.create.mockResolvedValue(mockCreatedList)
+      answerListWrites(mockCreatedList)
 
       const request = createMockRequest('POST', listData)
       const response = await POST(request)
 
-      expect(mockPrisma.taskList.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            defaultDueDate: 'none',
-          }),
-        })
-      )
+      expect(createdColumns()).toMatchObject({ defaultDueDate: 'none' })
 
       expect(response.status).toBe(200)
     })
@@ -210,7 +197,7 @@ describe('/api/lists - List Defaults', () => {
           defaultDueDate: dueDate,
         }
 
-        mockPrisma.taskList.create.mockResolvedValue({
+        answerListWrites({
           id: `list-${dueDate}`,
           ...listData,
           imageUrl: 'default-image.jpg',
@@ -221,13 +208,7 @@ describe('/api/lists - List Defaults', () => {
         const request = createMockRequest('POST', listData)
         await POST(request)
 
-        expect(mockPrisma.taskList.create).toHaveBeenCalledWith(
-          expect.objectContaining({
-            data: expect.objectContaining({
-              defaultDueDate: dueDate,
-            }),
-          })
-        )
+        expect(createdColumns()).toMatchObject({ defaultDueDate: dueDate })
       }
     })
 
@@ -259,19 +240,13 @@ describe('/api/lists - List Defaults', () => {
         owner: mockSession.user,
       }
 
-      mockPrisma.taskList.create.mockResolvedValue(mockCreatedList)
+      answerListWrites(mockCreatedList)
 
       const request = createMockRequest('POST', listData)
       const response = await POST(request)
 
       // The API should handle undefined values gracefully by excluding them
-      expect(mockPrisma.taskList.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.not.objectContaining({
-            defaultDueDate: expect.anything(),
-          }),
-        })
-      )
+      expect(createdColumns()).not.toHaveProperty('defaultDueDate')
 
       expect(response.status).toBe(200)
     })
@@ -480,7 +455,7 @@ describe('/api/lists - List Defaults', () => {
 
   describe('Database Constraints', () => {
     it('handles database errors during list creation', async () => {
-      mockPrisma.taskList.create.mockRejectedValue(new Error('Database connection failed'))
+      prisma8.answer('TaskList.create', () => { throw new Error('Database connection failed') })
 
       const listData = {
         name: 'Test List',

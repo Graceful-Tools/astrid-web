@@ -30,31 +30,27 @@
  * a different rule and is not implemented anywhere.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-
-const count = vi.hoisted(() => vi.fn())
-const findUnique = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/prisma', () => ({
-  prisma: { listMember: { count }, taskList: { findUnique } },
-}))
+import { describe, it, expect, beforeEach } from 'vitest'
 
 import { isLastAdminInList } from '@/lib/list-member-operations'
+import { answerMemberWrites } from '@/tests/helpers/fake-list-writes'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
-beforeEach(() => {
-  vi.clearAllMocks()
-  // Every real list has an owner; ownerId is non-nullable.
-  findUnique.mockResolvedValue({ ownerId: 'owner-1' })
-})
+// Every real list has an owner; ownerId is non-nullable.
+const LIST = { ownerId: 'owner-1' }
+
+beforeEach(() => answerMemberWrites(LIST))
 
 describe('isLastAdminInList', () => {
   it('short-circuits to false when the target is not an admin', async () => {
     expect(await isLastAdminInList({ listId: 'l1', removingAdmin: false })).toBe(false)
     // No queries at all — the cheap path is also the common one.
-    expect(count).not.toHaveBeenCalled()
+    expect(prisma8.calls('ListMember.aggregate')).toEqual([])
+    expect(prisma8.calls('TaskList.first')).toEqual([])
   })
 
   it('does NOT block removing the only admin, because the owner still administers', async () => {
-    count.mockResolvedValue(1)
+    answerMemberWrites(LIST, { admins: 1 })
 
     // 1 admin + 1 owner = 2, so the <= 1 test fails and the removal proceeds.
     // This is the case the guard reads as if it prevents, and does not.
@@ -63,7 +59,7 @@ describe('isLastAdminInList', () => {
 
   it('cannot fire for any list that exists, at any admin count', async () => {
     for (const admins of [1, 2, 5, 50]) {
-      count.mockResolvedValue(admins)
+      answerMemberWrites(LIST, { admins })
       expect(await isLastAdminInList({ listId: 'l1', removingAdmin: true })).toBe(false)
     }
   })
@@ -72,8 +68,7 @@ describe('isLastAdminInList', () => {
     // Documents the one branch that returns true. TaskList.ownerId is `String`,
     // not `String?`, so this state is unreachable — it is reproduced here only
     // to show that the true-branch needs an ownerless list, not a rare race.
-    findUnique.mockResolvedValue(null)
-    count.mockResolvedValue(1)
+    answerMemberWrites(null, { admins: 1 })
 
     expect(await isLastAdminInList({ listId: 'gone', removingAdmin: true })).toBe(true)
   })

@@ -5,17 +5,17 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const prismaMock = vi.hoisted(() => ({ project: { findUnique: vi.fn(), update: vi.fn() } }))
 const canUseGoalSignals = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }))
 vi.mock('@/lib/goal-signals', () => ({ canUseGoalSignals }))
 
 import { addUserPresetStatus } from '@/lib/projects-service'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 beforeEach(() => {
   vi.resetAllMocks()
-  prismaMock.project.findUnique.mockResolvedValue({ customStates: [], ownerId: 'owner' })
-  prismaMock.project.update.mockResolvedValue({})
+  prisma8.reset()
+  prisma8.answer('Project.first', { customStates: [], ownerId: 'owner' })
+  prisma8.answer('Project.updateAndCount', 1)
 })
 
 describe('addUserPresetStatus (ADEV-279)', () => {
@@ -24,14 +24,14 @@ describe('addUserPresetStatus (ADEV-279)', () => {
     const out = await addUserPresetStatus('someone', 'results', 'p1')
     expect(out).toMatchObject({ error: expect.any(String) })
     expect(canUseGoalSignals).toHaveBeenCalledWith('owner')
-    expect(prismaMock.project.update).not.toHaveBeenCalled()
+    expect(prisma8.calls('Project.updateAndCount')).toEqual([])
   })
 
   it('adds Pending results with its fixed role while the gate is on', async () => {
     canUseGoalSignals.mockResolvedValue(true)
     const out = await addUserPresetStatus('someone', 'results', 'p1')
     expect(out).toMatchObject({ state: { role: 'results', name: 'Pending results' } })
-    expect(prismaMock.project.update).toHaveBeenCalledTimes(1)
+    expect(prisma8.calls('Project.updateAndCount')).toHaveLength(1)
   })
 
   it('adds Testing whatever the gate says', async () => {
