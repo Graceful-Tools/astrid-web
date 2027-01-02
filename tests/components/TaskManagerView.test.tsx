@@ -88,7 +88,7 @@ describe('TaskManagerView', () => {
       setHiddenStatuses: vi.fn(),
       setSortBy: vi.fn(),
       clearAllFilters: vi.fn(),
-      myTasks: { values: myTasksView({}), onChange: vi.fn() },
+      myTasks: { values: myTasksView({}), onChange: vi.fn(), loading: false },
       applyFiltersToTasks: vi.fn((tasks: Task[]) => tasks),
       isMyTasks: false,
     },
