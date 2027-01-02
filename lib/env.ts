@@ -195,7 +195,6 @@ export const ENV_VARS: EnvVar[] = [
   // Claude, Codex and Copilot alike, and only ever needs this when it comments
   // before it has polled — get_agent_queue tells it who it is for free (AWTD-878).
   { name: 'ASTRID_AGENT_ID', scope: 'tooling', description: 'Agent user id the MCP server signs comments as before its first poll.' },
-  { name: 'CLAUDE_REMOTE_URL', scope: 'optional', description: 'Endpoint for the remote Claude Code runner.' },
   { name: 'CLAUDE_REMOTE_WEBHOOK_URL', scope: 'optional', description: 'Callback URL the remote runner posts results to.' },
   { name: 'CLAUDE_REMOTE_WEBHOOK_SECRET', scope: 'optional', description: 'Verifies callbacks from the remote Claude Code runner.' },
 
@@ -249,7 +248,6 @@ export const ENV_VARS: EnvVar[] = [
   { name: 'ASTRID_OAUTH_CLIENT_ID', scope: 'optional', description: 'OAuth client the MCP server authenticates as.' },
   { name: 'ASTRID_OAUTH_CLIENT_SECRET', scope: 'optional', description: 'Secret for that OAuth client.' },
   { name: 'ASTRID_OAUTH_LIST_ID', scope: 'optional', description: 'Default list the MCP server scopes to.' },
-  { name: 'ASTRID_WEBHOOK_SECRET', scope: 'optional', description: 'Verifies inbound AI-agent webhooks.' },
   { name: 'MCP_TOKEN', scope: 'tooling', description: 'MCP token used by local validation scripts.' },
   { name: 'ASTRID_THROUGHPUT_TASK_ID', scope: 'tooling', description: 'Task that receives the weekly fleet throughput comment (ADEV-631); unset prints the report instead.' },
   { name: 'ASTRID_CORE_PUSH', scope: 'tooling', description: 'Set by agent-run.yml: 1 when the runner can push to astrid-core, 0 when it cannot, so claim-next-fixall-task.ts skips core tasks.' },
