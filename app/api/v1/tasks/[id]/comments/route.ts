@@ -13,7 +13,8 @@ import {
   type V1CommentCreateRequest,
 } from '@/lib/api-contracts/v1-request-shapes'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { commentWithAuthor, taskForComment } from '@/lib/prisma8-shapes'
 import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-events'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { resolveAgentAuthor, validateMcpAgentSelection } from '@/lib/ai-agent-author'
@@ -23,37 +24,10 @@ import { hideProjectAddresses } from '@/lib/project-addresses'
 import { getUserInstallationIds } from '@/lib/public-list-org-access'
 import { canSeePublicList } from '@/lib/public-list-org-scope'
 import { userCanAccessTask } from "@/services/task.service"
-import { TASK_ACCESS_PROJECT } from "@/services/task-access"
 import { createCommentWithSideEffects } from "@/services/comment.service"
 import { TASK_COMMENTS_LIST_LIMIT } from "@/lib/task-query-utils"
 
 const log = createLogger('v1.tasks.comments')
-
-const listSelection = {
-  id: true,
-  name: true,
-  ownerId: true,
-  privacy: true,
-  publicListType: true,
-  // The project's people, and the organization a public list belongs to (ADEV-886).
-  project: TASK_ACCESS_PROJECT,
-  createdAt: true,
-  updatedAt: true,
-  owner: {
-    select: { id: true, email: true, name: true, image: true },
-  },
-  listMembers: {
-    select: {
-      userId: true,
-      role: true,
-      user: { select: { id: true, email: true, name: true, image: true } },
-    },
-  },
-} as const
-
-const taskAccessInclude = {
-  lists: { select: listSelection },
-} as const
 
 /**
  * The shared rule — services/task.service.ts (task 017a569a, slice 4).
@@ -109,10 +83,8 @@ export const GET = withAuth<RouteContext>(
       return NextResponse.json({ error: 'Task not found' }, { status: 404 })
     }
 
-    const task = await prisma.task.findUnique({
-      where: { id: taskId },
-      include: taskAccessInclude,
-    })
+    const db = await getPrisma8()
+    const task = await taskForComment(db.orm.public).where({ id: taskId }).first()
 
     if (!task) {
       return NextResponse.json(
@@ -135,32 +107,18 @@ export const GET = withAuth<RouteContext>(
     // flipped back to the ascending order every client expects. An unbounded
     // listing of a runaway task (136k comments) exceeded Vercel's response cap
     // and answered an HTML 500 that no handler of ours ever saw.
-    const newestFirst = await prisma.comment.findMany({
-      where: { taskId },
-      include: {
-        author: {
-          select: { id: true, name: true, email: true, image: true, isAIAgent: true }
-        },
-        secureFiles: {
-          select: {
-            id: true,
-            originalName: true,
-            mimeType: true,
-            fileSize: true,
-            createdAt: true
-          }
-        }
-      },
-      orderBy: { createdAt: 'desc' },
-      take: TASK_COMMENTS_LIST_LIMIT,
-    })
+    const newestFirst = await commentWithAuthor(db.orm.public)
+      .where({ taskId })
+      .orderBy(comment => comment.createdAt.desc())
+      .limit(TASK_COMMENTS_LIST_LIMIT)
+      .all()
     const comments = await nameCommentAgents([...newestFirst].reverse(), task.lists.map(list => list.id))
 
     // A short page IS the whole collection; only a full page is worth the
     // count query that tells the client how much it did not get.
     const total = newestFirst.length < TASK_COMMENTS_LIST_LIMIT
       ? newestFirst.length
-      : await prisma.comment.count({ where: { taskId } })
+      : (await db.orm.public.Comment.where({ taskId }).aggregate(aggregate => ({ all: aggregate.count() }))).all
     const truncated = total > comments.length
 
     const headers: Record<string, string> = {}
@@ -242,23 +200,8 @@ export const POST = withAuth<RouteContext>(
       )
     }
 
-    // Extra fields beyond standard taskAccessInclude — needed by the post-comment
-    // side-effects helper to route AI agent triggers and workflow detection.
-    const task = await prisma.task.findUnique({
-      where: { id: taskId },
-      include: {
-        lists: {
-          select: {
-            ...listSelection,
-            githubRepositoryId: true,
-            aiAgentConfiguredBy: true,
-          },
-        },
-        assignee: {
-          select: { id: true, email: true, name: true, isAIAgent: true, aiAgentType: true }
-        },
-      },
-    })
+    const db = await getPrisma8()
+    const task = await taskForComment(db.orm.public).where({ id: taskId }).first()
 
     if (!task) {
       return NextResponse.json(
@@ -296,15 +239,7 @@ export const POST = withAuth<RouteContext>(
     const createdAt = body.createdAt ? new Date(body.createdAt) : undefined
 
     const outcome = await createCommentWithSideEffects({
-      task: {
-        id: task.id,
-        identifier: task.identifier,
-        title: task.title,
-        creatorId: task.creatorId,
-        assigneeId: task.assigneeId,
-        assignee: task.assignee,
-        lists: task.lists,
-      },
+      task,
       authorId,
       content: body.content?.trim() || '',
       type: body.type || 'TEXT',

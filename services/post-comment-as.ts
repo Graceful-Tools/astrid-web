@@ -11,28 +11,9 @@
  * skip agent dispatch when the commenter is an AI agent.
  */
 
-import { prisma } from '@/lib/prisma'
-import { LIST_PEOPLE_SELECT } from '@/lib/list-people'
+import { getPrisma8 } from '@/lib/prisma8'
+import { taskForComment } from '@/lib/prisma8-shapes'
 import { createCommentWithSideEffects, type CreatedComment } from '@/services/comment.service'
-
-/** What createCommentWithSideEffects reads off the task: audience and agent wake-up. */
-const COMMENT_TASK_CONTEXT = {
-  id: true,
-  identifier: true,
-  title: true,
-  creatorId: true,
-  assigneeId: true,
-  assignee: { select: { id: true, email: true, name: true, isAIAgent: true, aiAgentType: true } },
-  lists: {
-    select: {
-      id: true,
-      name: true,
-      ...LIST_PEOPLE_SELECT,
-      githubRepositoryId: true,
-      aiAgentConfiguredBy: true,
-    },
-  },
-} as const
 
 export interface PostCommentAsArgs {
   taskId: string
@@ -49,7 +30,8 @@ export type PostCommentAsResult =
   | { ok: false; error: string }
 
 export async function postCommentAs(args: PostCommentAsArgs): Promise<PostCommentAsResult> {
-  const task = await prisma.task.findUnique({ where: { id: args.taskId }, select: COMMENT_TASK_CONTEXT })
+  const db = await getPrisma8()
+  const task = await taskForComment(db.orm.public).where({ id: args.taskId }).first()
   if (!task) return { ok: false, error: 'Task not found' }
 
   const outcome = await createCommentWithSideEffects({

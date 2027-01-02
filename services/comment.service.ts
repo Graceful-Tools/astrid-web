@@ -26,8 +26,8 @@
  * returns an iOS-compatible shape) — but they no longer decide what creating a
  * comment means.
  */
-import type { CommentType, Prisma } from '@prisma/client'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { commentEdited, type CommentEdited, type CommentWithAuthor } from '@/lib/prisma8-shapes'
 import { hasCapability } from '@/lib/brand/capabilities'
 import { nameCommentAgents } from '@/lib/custom-agents/agent-names'
 import { taskListNames } from '@/lib/hidden-task-lists'
@@ -48,6 +48,9 @@ const log = createLogger('services.comment')
  * A superset of what the surfaces each used to ask for, so no caller loses a
  * field. MCP still remaps `secureFiles` to its iOS-compatible names on the way
  * out — that is a response concern, not a creation concern.
+ *
+ * For the services still on Prisma 7 (approvals, GitHub). This one reads the same
+ * shape as `commentWithAuthor` in lib/prisma8-shapes.ts: change both.
  */
 export const COMMENT_INCLUDE = {
   author: { select: { id: true, name: true, email: true, image: true, isAIAgent: true } },
@@ -109,27 +112,20 @@ export interface CreateCommentArgs {
    * assignee. The MCP surface resolves members through its own query.
    */
   additionalAudience?: string[]
-  /**
-   * Override the read-back shape. Defaults to COMMENT_INCLUDE; the legacy route
-   * passes its own because its response embeds `replies`.
-   */
-  include?: Prisma.CommentInclude
 }
 
-export type CreateCommentOutcome<TComment = CreatedComment> =
-  | { kind: 'created'; comment: TComment }
-  | { kind: 'existing'; comment: TComment }
+export type CreateCommentOutcome =
+  | { kind: 'created'; comment: CreatedComment }
+  | { kind: 'existing'; comment: CreatedComment }
   | { kind: 'invalid'; error: string }
   | { kind: 'conflict'; error: string }
 
-export type CreatedComment = Prisma.CommentGetPayload<{ include: typeof COMMENT_INCLUDE }>
+export type CreatedComment = CommentWithAuthor
 
 /**
- * The fields the fan-out and side effects actually read.
- *
- * Callers may pass their own `include` — the legacy route embeds `replies` in
- * its response and cannot lose that shape — so the service is generic over the
- * row it reads back and only requires the columns it genuinely uses.
+ * The fields the fan-out and side effects actually read. A created comment, an
+ * edited one and one from GitHub are read in different shapes, so this requires
+ * only the columns it uses.
  */
 export interface CommentForFanOut {
   id: string
@@ -151,12 +147,11 @@ export interface CommentForFanOut {
  * 200 rather than minting a duplicate. Side effects run only for a genuinely
  * new comment — a replayed create must not send the push twice.
  */
-export async function createCommentWithSideEffects<TComment = CreatedComment>(
+export async function createCommentWithSideEffects(
   args: CreateCommentArgs,
-): Promise<CreateCommentOutcome<TComment>> {
+): Promise<CreateCommentOutcome> {
   const { task, authorId } = args
   const listIds = task.lists.map(list => list.id)
-  const include =(args.include ?? COMMENT_INCLUDE) as typeof COMMENT_INCLUDE
 
   const creation = await createCommentIdempotently({
     taskId: task.id,
@@ -164,24 +159,23 @@ export async function createCommentWithSideEffects<TComment = CreatedComment>(
     clientRequestId: args.clientRequestId,
     data: {
       content: args.content,
-      type: (args.type as CommentType) || 'TEXT',
+      type: (args.type as CreatedComment['type']) || 'TEXT',
       parentCommentId: args.parentCommentId || null,
       ...(args.createdAt && !isNaN(args.createdAt.getTime()) && { createdAt: args.createdAt }),
     },
-    include,
   })
 
   if (creation.kind === 'invalid' || creation.kind === 'conflict') return creation
   if (creation.kind === 'existing') {
     log.info({ commentId: creation.comment.id }, 'Idempotency hit: returning existing comment')
     const [existing] = await nameCommentAgents([creation.comment], listIds)
-    return { kind: 'existing', comment: existing } as CreateCommentOutcome<TComment>
+    return { kind: 'existing', comment: existing }
   }
 
   let comment = creation.comment
 
   if (args.file) {
-    comment = (await linkFile(comment, args.file, include)) ?? comment
+    comment = (await linkFile(comment, args.file)) ?? comment
   }
   // Its author as the people on these lists know them, in the event and the answer alike (ADEV-1414).
   comment = (await nameCommentAgents([comment], listIds))[0]
@@ -194,7 +188,7 @@ export async function createCommentWithSideEffects<TComment = CreatedComment>(
   await runSideEffects(comment, task, authorId)
   await pushToGitHub(comment.id, task.id)
 
-  return { kind: 'created', comment } as CreateCommentOutcome<TComment>
+  return { kind: 'created', comment }
 }
 
 /** A `GOAL: g1` line in a work report links the task to that goal (ADEV-271). Best-effort like the rest. */
@@ -226,13 +220,11 @@ async function pushToGitHub(commentId: string, taskId: string): Promise<void> {
 async function linkFile(
   comment: CreatedComment,
   file: { id: string; linkerUserId: string },
-  include: typeof COMMENT_INCLUDE,
 ): Promise<CreatedComment | null> {
   try {
     return await associateFileWithComment({
       fileId: file.id,
       commentId: comment.id,
-      include,
       canLink: async candidate => {
         if (candidate.uploadedBy === file.linkerUserId) return true
         if (candidate.chatMessage?.channelId) {
@@ -366,14 +358,14 @@ async function runSideEffects(
 ): Promise<void> {
   try {
     // Always look the commenter up by authorId rather than reusing
-    // `comment.author`. Callers choose their own include — the legacy route's
-    // uses safeUserSelect — so the loaded author is not guaranteed to carry
-    // `isAIAgent`, and getting that wrong makes an agent's comment look human
-    // to the side effects. (Caught by the d9e4aae0 regression test.)
-    const commenter = await prisma.user.findUnique({
-      where: { id: authorId },
-      select: { id: true, name: true, email: true, isAIAgent: true },
-    })
+    // `comment.author`: getting `isAIAgent` wrong makes an agent's comment look
+    // human to the side effects (caught by the d9e4aae0 regression test), and
+    // an agent's name on the comment may be the one these lists gave it.
+    const db = await getPrisma8()
+    const commenter = await db.orm.public.User
+      .where({ id: authorId })
+      .select('id', 'name', 'email', 'isAIAgent')
+      .first()
     if (!commenter) return
     // The agent holding the task has answered (ADEV-1311). Never throws.
     if (commenter.isAIAgent && task.assigneeId === commenter.id) await stopWorkingOnComment(task.id, commenter.id)
@@ -425,25 +417,22 @@ async function runSideEffects(
  * renders the new text from this event, and the editor's other devices need it
  * as much as anyone's. (Task 130508e3.)
  */
-export async function updateCommentWithSideEffects<TComment = CreatedComment>(args: {
+export async function updateCommentWithSideEffects(args: {
   commentId: string
   content: string
   task: CommentTaskContext
   editor: { id: string; name?: string | null; email?: string | null }
-  include?: Prisma.CommentInclude
-}): Promise<TComment> {
-  const include = (args.include ?? COMMENT_INCLUDE) as typeof COMMENT_INCLUDE
-
-  const updated = await prisma.comment.update({
-    where: { id: args.commentId },
-    data: { content: args.content, updatedAt: new Date() },
-    include,
-  })
+}): Promise<CommentEdited> {
+  const db = await getPrisma8()
+  const updated = await commentEdited(db.orm.public)
+    .where({ id: args.commentId })
+    .updateFirst({ content: args.content, updatedAt: new Date() })
+  if (!updated) throw new Error(`Comment ${args.commentId} was deleted before it could be edited`)
   const [comment] = await nameCommentAgents([updated], args.task.lists.map(list => list.id))
 
   broadcastCommentUpdated(comment, args.task, args.editor)
 
-  return comment as TComment
+  return comment
 }
 
 function broadcastCommentUpdated(
@@ -501,7 +490,9 @@ export async function deleteCommentWithSideEffects(args: {
   task: CommentTaskContext
   actor: { id: string; name?: string | null; email?: string | null; isAIAgent?: boolean | null }
 }): Promise<void> {
-  await prisma.comment.delete({ where: { id: args.commentId } })
+  const db = await getPrisma8()
+  const deleted = await db.orm.public.Comment.where({ id: args.commentId }).select('id').deleteFirst()
+  if (!deleted) throw new Error(`Comment ${args.commentId} was already deleted`)
 
   try {
     const userIds = commentAudience(args.task, {
