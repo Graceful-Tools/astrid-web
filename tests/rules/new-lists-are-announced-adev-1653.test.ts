@@ -14,7 +14,7 @@ const SCANNED = ['app', 'lib', 'services', 'mcp']
 
 /** Files that create lists and may skip it, with the reason. */
 const ALLOWED: Record<string, string> = {
-  'lib/default-lists.ts': 'runs while the account is being created: nobody has read its lists, so none are cached',
+  'lib/default-lists.ts': 'runs while the account is being created, when none are cached; its other callers announce (ADEV-1743)',
 }
 
 const CREATE = /\.taskList\s*\.(?:create|upsert)\(/g

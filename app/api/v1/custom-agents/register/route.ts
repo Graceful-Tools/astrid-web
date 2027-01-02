@@ -22,6 +22,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
 import { agentKindImage, generatedAgentAddress, parseAgentKind, parseAgentName } from '@/lib/custom-agents/agent-profile'
 import { PERSONAL_AGENT_TYPE, agentDisplayName, loadAgentLists, mayAddAgent } from '@/lib/custom-agents/personal-agent'
+import { giveAssignedToMeFilter } from '@/services/assigned-to-me-filter.service'
 import { addListMember } from '@/services/list-member.service'
 
 const log = createLogger('v1.custom-agents.register')
@@ -152,6 +153,8 @@ export const POST = withAuth(
         }
       }
     }
+
+    await giveAssignedToMeFilter(auth.userId)
 
     log.info(
       { agentEmail, registeredBy: auth.user.email },

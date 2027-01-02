@@ -11,8 +11,7 @@
  * `hasCredential`. A service from the environment's registry (`ASTRID_SIGNAL_SERVICES`) takes its
  * credential from the variable the registry names, so it is never stored at all.
  */
-import { Prisma } from '@prisma/client'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { canUserManageProject, getUserRoleInProject } from '@/lib/list-permissions'
 import { decryptField, encryptField } from '@/lib/field-encryption'
 import { explicitlyEnabled } from '@/lib/brand/capabilities'
@@ -128,11 +127,14 @@ export function sourceTargetFor(
   return { target: { baseUrl: service.baseUrl, credential: registryCredential(row.serviceKey), userSuppliedUrl: false }, error: null }
 }
 
-const PROJECT_SELECT = { id: true, ownerId: true, members: { select: { userId: true, role: true } } } as const
-
 /** The project for a manager, or the result to return: 404 for an outsider, 403 for a plain member. */
 async function projectForManager(projectId: string, userId: string) {
-  const project = await prisma.project.findUnique({ where: { id: projectId }, select: PROJECT_SELECT })
+  const db = await getPrisma8()
+  const project = await db.orm.public.Project
+    .where({ id: projectId })
+    .select('id', 'ownerId')
+    .include('members', members => members.select('userId', 'role'))
+    .first()
   if (!project || !getUserRoleInProject({ id: userId }, project)) return { fail: { ok: false as const, status: 404 as const, error: 'Project not found' } }
   if (!canUserManageProject({ id: userId }, project)) {
     return { fail: { ok: false as const, status: 403 as const, error: "Only the project owner or an admin can manage its connectors" } }
@@ -159,7 +161,8 @@ async function checkEndpoint(raw: string): Promise<string | null> {
 export async function listConnectors(projectId: string, userId: string): Promise<ConnectorsResult<{ connectors: ConnectorView[] }>> {
   const loaded = await projectForManager(projectId, userId)
   if (loaded.fail) return loaded.fail
-  const rows = await prisma.projectConnector.findMany({ where: { projectId }, orderBy: { createdAt: 'asc' } })
+  const db = await getPrisma8()
+  const rows = await db.orm.public.ProjectConnector.where({ projectId }).orderBy(row => row.createdAt.asc()).all()
   const usage = await connectorUsage(projectId)
   return {
     ok: true,
@@ -177,16 +180,17 @@ async function connectorUsage(projectId: string): Promise<Map<string, ConnectorU
     usage.set(id, found)
     return found
   }
-  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { goalsAndGuardrails: true } })
+  const db = await getPrisma8()
+  const project = await db.orm.public.Project.where({ id: projectId }).select('goalsAndGuardrails').first()
   const stated = storedGoalsAndGuardrails(project?.goalsAndGuardrails)
   for (const goal of stated.goals) if (goal.metric?.source) of(goal.metric.source.connectorId).goals += 1
   for (const guardrail of stated.guardrails) if (guardrail.check?.type === 'metric') of(guardrail.check.source.connectorId).guardrails += 1
-  const experiments = await prisma.taskExperiment.groupBy({
-    by: ['connectorId'],
-    where: { projectId, connectorId: { not: null } },
-    _count: { _all: true },
-  })
-  for (const group of experiments) if (group.connectorId) of(group.connectorId).tasks += group._count._all
+  const experiments = await db.orm.public.TaskExperiment
+    .where({ projectId })
+    .where(experiment => experiment.connectorId.isNotNull())
+    .groupBy('connectorId')
+    .aggregate(aggregate => ({ tasks: aggregate.count() }))
+  for (const group of experiments) if (group.connectorId) of(group.connectorId).tasks += group.tasks
   return usage
 }
 
@@ -228,12 +232,11 @@ export async function createConnector(projectId: string, userId: string, body: u
   }
 
   const name = text(input.name, CONNECTOR_NAME_MAX_CHARS) ?? defaultName
-  const count = await prisma.projectConnector.count({ where: { projectId } })
+  const { ProjectConnector } = (await getPrisma8()).orm.public
+  const { count } = await ProjectConnector.where({ projectId }).aggregate(aggregate => ({ count: aggregate.count() }))
   if (count >= CONNECTORS_PER_PROJECT_MAX) return { ok: false, status: 400, error: `At most ${CONNECTORS_PER_PROJECT_MAX} connectors per project` }
 
-  const row = await prisma.projectConnector.create({
-    data: { projectId, kind, serviceKey, name, endpointUrl, credentialEnc, createdById: userId },
-  })
+  const row = await ProjectConnector.create({ projectId, kind, serviceKey, name, endpointUrl, credentialEnc, createdById: userId })
   return { ok: true, value: connectorView(row) }
 }
 
@@ -246,7 +249,8 @@ export async function updateConnector(
 ): Promise<ConnectorsResult<ConnectorView>> {
   const loaded = await projectForManager(projectId, userId)
   if (loaded.fail) return loaded.fail
-  const row = await prisma.projectConnector.findFirst({ where: { id: connectorId, projectId } })
+  const { ProjectConnector } = (await getPrisma8()).orm.public
+  const row = await ProjectConnector.where({ id: connectorId, projectId }).first()
   if (!row) return { ok: false, status: 404, error: 'Connector not found' }
   const input = (body && typeof body === 'object' && !Array.isArray(body) ? body : {}) as Record<string, unknown>
 
@@ -280,14 +284,17 @@ export async function updateConnector(
     data.state = 'ok'
     data.lastError = null
   }
-  const updated = await prisma.projectConnector.update({ where: { id: row.id }, data })
+  const updated = await ProjectConnector.where({ id: row.id }).updateFirst(data)
+  // Deleted since it was read above.
+  if (!updated) return { ok: false, status: 404, error: 'Connector not found' }
   return { ok: true, value: connectorView(updated) }
 }
 
 export async function deleteConnector(projectId: string, connectorId: string, userId: string): Promise<ConnectorsResult<{ deleted: true }>> {
   const loaded = await projectForManager(projectId, userId)
   if (loaded.fail) return loaded.fail
-  const { count } = await prisma.projectConnector.deleteMany({ where: { id: connectorId, projectId } })
+  const db = await getPrisma8()
+  const count = await db.orm.public.ProjectConnector.where({ id: connectorId, projectId }).deleteAndCount()
   if (!count) return { ok: false, status: 404, error: 'Connector not found' }
   return { ok: true, value: { deleted: true } }
 }
@@ -297,28 +304,27 @@ export function connectorFailureText(error: string): string {
   return error.replace(/\s+/g, ' ').trim().slice(0, LAST_ERROR_MAX_CHARS)
 }
 
-/** Record how a call went on the connector row. `retryNotBefore` is honoured by the poll job. */
+/**
+ * Record how a call went on the connector row. `retryNotBefore` is honoured by the poll job. A
+ * connector deleted while the call was out has nothing to record.
+ */
 export async function recordConnectorOutcome(
   connectorId: string,
   result: { ok: true } | { ok: false; error: string; retryAfterSeconds?: number },
   now: Date,
 ): Promise<void> {
+  const db = await getPrisma8()
+  const connector = db.orm.public.ProjectConnector.where({ id: connectorId })
   if (result.ok) {
-    await prisma.projectConnector.update({
-      where: { id: connectorId },
-      data: { state: 'ok', lastOkAt: now, lastError: null, lastPolledAt: now, config: Prisma.DbNull },
-    })
+    await connector.updateFirst({ state: 'ok', lastOkAt: now, lastError: null, lastPolledAt: now, config: null })
     return
   }
   const retryNotBefore = result.retryAfterSeconds !== undefined ? new Date(now.getTime() + result.retryAfterSeconds * 1000).toISOString() : null
-  await prisma.projectConnector.update({
-    where: { id: connectorId },
-    data: {
-      state: 'error',
-      lastError: connectorFailureText(result.error),
-      lastPolledAt: now,
-      ...(retryNotBefore ? { config: { retryNotBefore } } : {}),
-    },
+  await connector.updateFirst({
+    state: 'error',
+    lastError: connectorFailureText(result.error),
+    lastPolledAt: now,
+    ...(retryNotBefore ? { config: { retryNotBefore } } : {}),
   })
 }
 
@@ -347,7 +353,8 @@ export async function testConnector(
 ): Promise<ConnectorsResult<ConnectorTestView>> {
   const loaded = await projectForManager(projectId, userId)
   if (loaded.fail) return loaded.fail
-  const row = await prisma.projectConnector.findFirst({ where: { id: connectorId, projectId } })
+  const { ProjectConnector } = (await getPrisma8()).orm.public
+  const row = await ProjectConnector.where({ id: connectorId, projectId }).first()
   if (!row) return { ok: false, status: 404, error: 'Connector not found' }
   if (row.kind !== 'metric') return { ok: false, status: 400, error: 'Only a metric connector can be tested so far' }
   const input = (body && typeof body === 'object' && !Array.isArray(body) ? body : {}) as Record<string, unknown>
@@ -360,7 +367,7 @@ export async function testConnector(
     ? await queryMetricSource(built.target, metricKey ? [{ key: metricKey }] : [], { fetchImpl })
     : { ok: false, kind: 'client', error: built.error }
   await recordConnectorOutcome(row.id, result, now)
-  const fresh = (await prisma.projectConnector.findUnique({ where: { id: row.id } })) ?? row
+  const fresh = (await ProjectConnector.where({ id: row.id }).first()) ?? row
   const reading = result.ok && metricKey ? result.readings.find(r => r.key === metricKey) ?? null : null
   return {
     ok: true,

@@ -100,6 +100,13 @@ export function claudeEnv(env: Env): Env {
   return { ...withoutAstridKey(env), CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK: '1' }
 }
 
+/** Never in the log or a reply, whatever Claude Code or a command it ran printed. */
+function withoutToken(exit: ProgramExit, token: string | null): ProgramExit {
+  if (!token) return exit
+  const hide = (text: string) => text.split(token).join('[Claude token]')
+  return { ...exit, stdout: hide(exit.stdout), stderr: hide(exit.stderr) }
+}
+
 /** Asks Claude Code which settings it follows, limited as it is for a message. */
 const SETTINGS_ARGS = [
   '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--restricted', '--strict-mcp-config', '--tools', '',
@@ -227,7 +234,7 @@ function problemIn(detail: string): ChatProblem {
   if (/unknown option|does not support this model/i.test(detail)) return 'outdated'
   // Before the sign-in check: this error suggests /login too, for a plan that just changed.
   if (/is not available with the .* plan|issue with the selected model/i.test(detail)) return 'model'
-  if (/\/login|not logged in|invalid api key|authentication_error|oauth token|failed to authenticate/i.test(detail)) return 'signed-out'
+  if (/\/login|not logged in|invalid api key|authentication_error|oauth token|invalid bearer token|failed to authenticate/i.test(detail)) return 'signed-out'
   if (/usage limit|limit reached|(hit|reached) your .*limit|out of .*usage/i.test(detail)) return 'limit'
   return 'failed'
 }
@@ -314,6 +321,9 @@ export function problemReply(problem: ChatProblem, detail = '', model = DEFAULT_
   }
 }
 
+/** The reply when the token saved with --claude-token is refused: signing in to Claude Code would not help. */
+const TOKEN_REFUSED_REPLY = `The Claude token saved for Messages on your computer has expired or no longer works. Run \`claude setup-token\` there to get a new one, then run this and paste it:\n\n\`npx --yes --package=${CHAT_PACKAGE} astrid-agent chat --install --claude-token\`\n\nIf you set it up with \`--folder\`, add that again too. Then send your message again.`
+
 /** Claude Code as an agent that answers Messages (ADEV-1366). */
 export function claudeChat({ store, env, start = startClaude, computer }: { store: ChatStore; env: Env; start?: StartClaude; computer?: ManagedComputer }): ChatHarness {
   return {
@@ -329,9 +339,13 @@ export function claudeChat({ store, env, start = startClaude, computer }: { stor
       let running: ProgramRun | undefined
       let stopped = false
 
-      const run = (args: string[], options: Pick<ProgramOptions, 'input' | 'until'>) => {
-        running = start(args, { cwd, env: claudeEnv(env), ...options })
-        return running.finished
+      // Read for each message, so a new one applies without a restart.
+      const token = store.claudeToken()
+      const signedIn = { ...claudeEnv(env), ...(token ? { CLAUDE_CODE_OAUTH_TOKEN: token } : {}) }
+
+      const run = async (args: string[], options: Pick<ProgramOptions, 'input' | 'until'>) => {
+        running = start(args, { cwd, env: signedIn, ...options })
+        return withoutToken(await running.finished, token)
       }
 
       const answer = async (): Promise<ChatResult> => {
@@ -360,6 +374,7 @@ export function claudeChat({ store, env, start = startClaude, computer }: { stor
         },
       }
     },
-    problemReply,
+    problemReply: (problem, detail, model) =>
+      problem === 'signed-out' && store.claudeToken() ? TOKEN_REFUSED_REPLY : problemReply(problem, detail, model),
   }
 }

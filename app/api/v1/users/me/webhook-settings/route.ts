@@ -30,6 +30,7 @@ import { encryptField, decryptField } from '@/lib/field-encryption'
 import { BRAND } from '@/lib/brand/config'
 import { createLogger } from '@/lib/logger'
 import { moveAgentsToWebhookMode } from '@/lib/ai/agent-execution-mode'
+import { giveAssignedToMeFilter } from '@/services/assigned-to-me-filter.service'
 
 const log = createLogger('v1.users.me.webhook-settings')
 
@@ -163,6 +164,7 @@ export const PUT = withAuth(
     // receive nothing (ADEV-1224). api and off agents are left as chosen.
     if (config.enabled && config.agents.length > 0) {
       await moveAgentsToWebhookMode(auth.userId, config.agents)
+      await giveAssignedToMeFilter(auth.userId)
     }
 
     return NextResponse.json({

@@ -12,11 +12,12 @@
  *   bound what agents do, so an agent cannot rewrite its own. An agent that infers goals proposes
  *   them to a person (a Decision), who saves them.
  */
-import { Prisma } from '@prisma/client'
 import { toJsonColumn } from '@/lib/prisma-values'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { projectAccessWithGoals } from '@/lib/prisma8-shapes'
+import { prisma8Transaction } from '@/lib/prisma8-transaction'
 import { createProjectFromList } from '@/lib/projects-service'
-import { canUserManageList, canUserManageProject, getUserRoleInProject, hasExplicitListRole, PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
+import { canUserManageList, canUserManageProject, getUserRoleInProject, hasExplicitListRole } from '@/lib/list-permissions'
 import { getListMemberIds } from '@/lib/list-member-utils'
 import {
   EMPTY_GOALS_AND_GUARDRAILS,
@@ -52,21 +53,21 @@ export interface ListGoalsView extends Omit<ProjectGoalsView, 'projectId' | 'pro
   projectName: string | null
 }
 
-const PROJECT_SELECT = {
-  id: true,
-  name: true,
-  ownerId: true,
-  goalsAndGuardrails: true,
-  members: { select: { userId: true, role: true } },
-  lists: { select: { id: true, ownerId: true, listMembers: { select: { userId: true } } } },
-  // Lists in no project whose goals live here (ADEV-476).
-  goalsLists: { select: { id: true, ownerId: true, listMembers: { select: { userId: true } } } },
-} as const
+/** For a save whose project was deleted after it was read. */
+const PROJECT_GONE = { ok: false, status: 404, error: 'Project not found' } as const
 
 type LoadedProject = NonNullable<Awaited<ReturnType<typeof loadProject>>>
 
-function loadProject(projectId: string) {
-  return prisma.project.findUnique({ where: { id: projectId }, select: PROJECT_SELECT })
+async function loadProject(projectId: string) {
+  const db = await getPrisma8()
+  return db.orm.public.Project
+    .where({ id: projectId })
+    .select('id', 'name', 'ownerId', 'goalsAndGuardrails')
+    .include('members', members => members.select('userId', 'role'))
+    .include('lists', lists => lists.select('id', 'ownerId').include('listMembers', members => members.select('userId')))
+    // Lists in no project whose goals live here (ADEV-476).
+    .include('goalsLists', lists => lists.select('id', 'ownerId').include('listMembers', members => members.select('userId')))
+    .first()
 }
 
 /** The project's owner and members, and the people on its lists. */
@@ -94,10 +95,12 @@ function projectView(project: LoadedProject, userId: string, value?: GoalsAndGua
  */
 async function workByGoal(projectId: string, goalIds: string[]): Promise<Record<string, number>> {
   if (!goalIds.length) return {}
-  const links = await prisma.goalLink.findMany({
-    where: { projectId, goalId: { in: goalIds } },
-    select: { goalId: true, taskId: true, listId: true },
-  })
+  const db = await getPrisma8()
+  const links = await db.orm.public.GoalLink
+    .where({ projectId })
+    .where(link => link.goalId.in(goalIds))
+    .select('goalId', 'taskId', 'listId')
+    .all()
   const tasksByGoal = new Map<string, Set<string>>()
   const add = (goalId: string, taskId: string) => {
     if (!tasksByGoal.has(goalId)) tasksByGoal.set(goalId, new Set())
@@ -106,11 +109,13 @@ async function workByGoal(projectId: string, goalIds: string[]): Promise<Record<
   for (const link of links) if (link.taskId) add(link.goalId, link.taskId)
   const listLinks = links.filter(link => link.listId)
   if (listLinks.length) {
-    const tasks = await prisma.task.findMany({
-      where: { lists: { some: { id: { in: [...new Set(listLinks.map(l => l.listId!))] } } } },
-      select: { id: true, lists: { select: { id: true } } },
-      take: 5000,
-    })
+    const linkedListIds = [...new Set(listLinks.map(l => l.listId!))]
+    const tasks = await db.orm.public.Task
+      .where(task => task.lists.some(list => list.id.in(linkedListIds)))
+      .select('id')
+      .include('lists', lists => lists.select('id'))
+      .limit(5000)
+      .all()
     for (const link of listLinks) {
       for (const task of tasks) if (task.lists.some(l => l.id === link.listId)) add(link.goalId, task.id)
     }
@@ -227,8 +232,9 @@ export async function recordGoalMeasurement(
           : withMeasurement(g, text, by, at, taskId, { num, source: readingSource, externalId }),
     ),
   }
-  await prisma.project.update({ where: { id: projectId }, data: { goalsAndGuardrails: toJsonColumn(value) } })
-  return { ok: true, value: projectView(project, userId, value) }
+  const db = await getPrisma8()
+  const saved = await db.orm.public.Project.where({ id: projectId }).select('id').updateFirst({ goalsAndGuardrails: toJsonColumn(value) })
+  return saved ? { ok: true, value: projectView(project, userId, value) } : PROJECT_GONE
 }
 
 /**
@@ -241,7 +247,8 @@ export async function recordGuardrailReading(
   source: { connectorId: string; metricKey: string },
   reading: { value: number; at: Date } | { state: MetricState; at: Date },
 ): Promise<number> {
-  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { goalsAndGuardrails: true } })
+  const { Project } = (await getPrisma8()).orm.public
+  const project = await Project.where({ id: projectId }).select('goalsAndGuardrails').first()
   if (!project) return 0
   const stored = storedGoalsAndGuardrails(project.goalsAndGuardrails)
   let updated = 0
@@ -257,11 +264,11 @@ export async function recordGuardrailReading(
     return { ...rail, check: { ...kept, ...('state' in reading ? { state: reading.state } : { current: reading.value }), measuredAt } }
   })
   if (!updated) return 0
-  await prisma.project.update({
-    where: { id: projectId },
-    data: { goalsAndGuardrails: toJsonColumn({ ...stored, guardrails }) },
-  })
-  return updated
+  const saved = await Project
+    .where({ id: projectId })
+    .select('id')
+    .updateFirst({ goalsAndGuardrails: toJsonColumn({ ...stored, guardrails }) })
+  return saved ? updated : 0
 }
 
 /** A submitted metric with the server-written reading (`current`, `measuredAt`) carried over from the stored one. */
@@ -332,45 +339,35 @@ async function storeProjectGoals(project: LoadedProject, userId: string, body: u
     }
   })
   // Links to a goal the project no longer states go in the same transaction (ADEV-271).
-  await prisma.$transaction([
-    prisma.project.update({
-      where: { id: projectId },
+  const saved = await prisma8Transaction(async tx => {
+    const row = await tx.orm.public.Project
+      .where({ id: projectId })
+      .select('id')
       // Nothing stated is SQL NULL, never a stored empty object.
-      data: { goalsAndGuardrails: hasGoalsOrGuardrails(value) ? toJsonColumn(value) : Prisma.DbNull },
-    }),
-    prisma.goalLink.deleteMany({ where: { projectId, goalId: { notIn: value.goals.map(g => g.id) } } }),
-  ])
-  return { ok: true, value: projectView(project, userId, value) }
+      .updateFirst({ goalsAndGuardrails: hasGoalsOrGuardrails(value) ? toJsonColumn(value) : null })
+    await tx.orm.public.GoalLink
+      .where({ projectId })
+      .where(link => link.goalId.notIn(value.goals.map(g => g.id)))
+      .deleteAndCount()
+    return row
+  })
+  return saved ? { ok: true, value: projectView(project, userId, value) } : PROJECT_GONE
 }
 
-const LIST_SELECT = {
-  id: true,
-  ownerId: true,
-  privacy: true,
-  publicListType: true,
-  listType: true,
-  isVirtual: true,
-  projectId: true,
-  listMembers: { select: { userId: true, role: true } },
-  project: {
-    select: {
-      ...PROJECT_ACCESS_INCLUDE.project.select,
-      name: true,
-      goalsAndGuardrails: true,
-    },
-  },
-  goalsProject: {
-    select: {
-      ...PROJECT_ACCESS_INCLUDE.project.select,
-      name: true,
-      goalsAndGuardrails: true,
-    },
-  },
-} as const
+async function loadList(listId: string) {
+  const { orm: { public: models } } = await getPrisma8()
+  return models.TaskList
+    .where({ id: listId })
+    .select('id', 'ownerId', 'privacy', 'publicListType', 'listType', 'isVirtual', 'projectId')
+    .include('listMembers', members => members.select('userId', 'role'))
+    .include('project', projectAccessWithGoals(models))
+    .include('goalsProject', projectAccessWithGoals(models))
+    .first()
+}
 
 /** The goals of the project a list is in, for anyone with a role on the list. */
 export async function getListGoals(listId: string, userId: string): Promise<GoalsResult<ListGoalsView>> {
-  const list = await prisma.taskList.findUnique({ where: { id: listId }, select: LIST_SELECT })
+  const list = await loadList(listId)
   if (!list || !hasExplicitListRole({ id: userId }, list as never)) return { ok: false, status: 404, error: 'List not found' }
   // The list's own project, else the quiet one that only holds its goals (ADEV-476).
   const project = list.project ?? list.goalsProject
@@ -397,7 +394,7 @@ export async function getListGoals(listId: string, userId: string): Promise<Goal
  * whoever manages the list; for a list in a project, whoever manages the project. Saving nothing on a list with no project creates nothing.
  */
 export async function setListGoals(listId: string, userId: string, body: unknown): Promise<GoalsResult<ListGoalsView>> {
-  const list = await prisma.taskList.findUnique({ where: { id: listId }, select: LIST_SELECT })
+  const list = await loadList(listId)
   if (!list || !hasExplicitListRole({ id: userId }, list as never)) return { ok: false, status: 404, error: 'List not found' }
   if (!canUserManageList({ id: userId }, list as never)) {
     return { ok: false, status: 403, error: 'Only a list owner or admin can change its goals and guardrails' }
@@ -443,14 +440,15 @@ export interface ProjectGoalsForAgent {
 export async function goalsForLists(listIds: string[]): Promise<ProjectGoalsForAgent[]> {
   const ids = [...new Set(listIds.filter(Boolean))]
   if (!ids.length) return []
-  const lists = await prisma.taskList.findMany({
-    where: { id: { in: ids }, OR: [{ projectId: { not: null } }, { goalsProjectId: { not: null } }] },
-    select: {
-      id: true,
-      project: { select: { id: true, name: true, goalsAndGuardrails: true } },
-      goalsProject: { select: { id: true, name: true, goalsAndGuardrails: true } },
-    },
-  })
+  const db = await getPrisma8()
+  const { or } = await import('@prisma/orm-postgres/orm-client')
+  const lists = await db.orm.public.TaskList
+    .where(list => list.id.in(ids))
+    .where(list => or(list.projectId.isNotNull(), list.goalsProjectId.isNotNull()))
+    .select('id')
+    .include('project', project => project.select('id', 'name', 'goalsAndGuardrails'))
+    .include('goalsProject', project => project.select('id', 'name', 'goalsAndGuardrails'))
+    .all()
   const projectOfList = new Map(lists.map(list => [list.id, list.project ?? list.goalsProject]))
   const byProject = new Map<string, ProjectGoalsForAgent>()
   for (const listId of ids) {

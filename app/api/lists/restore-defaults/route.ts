@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
-import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { getUnifiedSession } from "@/lib/session-utils"
 import { prisma } from "@/lib/prisma"
-import { getConsistentDefaultImage } from "@/lib/default-images"
-import { toggleFavorite } from "@/lib/favorites"
+import { createDefaultList, STARTER_LISTS, type DefaultListType } from "@/lib/default-lists"
 import { createLogger } from '@/lib/logger'
 import { deleteListsWithImageRelease } from '@/lib/images/update-list-image'
+import { usesAgents } from '@/services/assigned-to-me-filter.service'
 import { afterListCreated } from '@/services/list-update.service'
 
 const log = createLogger('lists.restore-defaults')
@@ -14,7 +13,7 @@ const log = createLogger('lists.restore-defaults')
 export async function POST(request: NextRequest) {
   try {
     const session = await getUnifiedSession()
-    
+
     if (!session?.user?.id) {
       return NextResponse.json(
         { error: "Authentication required" },
@@ -24,6 +23,10 @@ export async function POST(request: NextRequest) {
 
     const userId = session.user.id
 
+    // "Assigned to Me" is for people who use agents (ADEV-1743)
+    const withAgents = await usesAgents(userId)
+    const types: DefaultListType[] = withAgents ? [...STARTER_LISTS, 'assigned-to-me'] : [...STARTER_LISTS]
+
     // First, remove existing default saved filters for this user
     // Delete by virtualListType AND by name to prevent duplicates
     const defaultNames = ["Today", "Not in a List", "I've Assigned"]
@@ -31,86 +34,24 @@ export async function POST(request: NextRequest) {
       ownerId: userId,
       isVirtual: true,
       OR: [
-        { virtualListType: { in: ["today", "not-in-list", "assigned"] } },
+        { virtualListType: { in: types } },
         { name: { in: defaultNames } }
       ]
     })
 
-    // Create the default saved filter lists based on README specs
-    const defaultLists = [
-      {
-        name: "Today",
-        description: "tasks due today",
-        ownerId: userId,
-        isVirtual: true,
-        virtualListType: "today",
-        defaultAssigneeId: userId, // Task Creator = current user
-        defaultDueDate: "today",
-        filterCompletion: "default",
-        filterDueDate: "today",
-        filterAssignee: "current_user", // Show tasks assigned to me
-        filterPriority: "all",
-        filterInLists: "dont_filter",
-        sortBy: "auto",
-        color: DEFAULT_LIST_COLOR
-      },
-      {
-        name: "Not in a List",
-        description: "tasks without a list",
-        ownerId: userId,
-        isVirtual: true,
-        virtualListType: "not-in-list",
-        defaultAssigneeId: userId, // current user
-        defaultDueDate: "none",
-        filterCompletion: "default",
-        filterDueDate: "all",
-        filterAssignee: "current_user",
-        filterPriority: "all",
-        filterInLists: "not_in_list", // Show tasks that are NOT in any list
-        sortBy: "auto",
-        color: "#6b7280"
-      },
-      {
-        name: "I've Assigned",
-        description: "tasks you've assigned to others",
-        ownerId: userId,
-        isVirtual: true,
-        virtualListType: "assigned",
-        defaultAssigneeId: null, // unassigned
-        defaultDueDate: "none",
-        filterCompletion: "default",
-        filterDueDate: "all",
-        filterAssignee: "not_current_user", // Show tasks NOT assigned to me
-        filterAssignedBy: "current_user", // Show tasks assigned BY me
-        filterPriority: "all",
-        filterInLists: "dont_filter",
-        sortBy: "auto",
-        color: "#f59e0b"
-      }
-      // Note: "Public Lists" filter removed - it showed ALL public tasks on the platform
-      // which wasn't useful for personal task management
-    ]
+    // They have it now, so turning on an agent later must not add a second one
+    if (withAgents) {
+      await prisma.user.updateMany({
+        where: { id: userId, assignedToMeFilterAt: null },
+        data: { assignedToMeFilterAt: new Date() }
+      })
+    }
 
-    // Create the default lists, assign images, and favorite them for the user
     const createdLists = []
-    for (const listData of defaultLists) {
-      const list = await prisma.taskList.create({
-        data: listData
-      })
-
-      // Assign consistent default image based on list ID
-      const consistentImage = getConsistentDefaultImage(list.id)
-      await prisma.taskList.update({
-        where: { id: list.id },
-        data: { imageUrl: consistentImage.filename }
-      })
-
-      // Favorite this default list for the user
-      await toggleFavorite(userId, list.id, true)
+    for (const type of types) {
+      const list = await createDefaultList(userId, type)
       await afterListCreated({ listId: list.id, actor: { id: userId, name: session.user.name } })
-
       createdLists.push(list)
-      log.info(`[RestoreDefaults] Created list "${list.name}" with image ${consistentImage.filename}`)
     }
 
     return NextResponse.json({
