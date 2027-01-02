@@ -23,9 +23,9 @@
  * else's it gives counts. It never carries an assignee.
  */
 import { createLogger } from '@/lib/logger'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE, WAITING_STATUS_ROLE } from '@/lib/task-status'
-import { BLOCKER_CLEARED_SELECT, isBlockerCleared } from '@/lib/task-dependencies'
+import { BLOCKER_CLEARED_COLUMNS, isBlockerCleared } from '@/lib/task-dependencies'
 import { parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { hasWaitCondition, waitingSettle, type SettleAction, type Settlement } from '@/lib/waiting-rules'
 import { backfillModeFrom, nativeEnforcementFrom, settleModeFrom, type JobMode, type NativeEnforcement } from '@/lib/waiting-enforcement'
@@ -130,13 +130,13 @@ export function planTask(
  */
 async function ownedByReader(taskIds: string[], readerId: string | null): Promise<Set<string>> {
   if (!readerId || taskIds.length === 0) return new Set()
-  const owned = await prisma.task.findMany({
-    where: {
-      id: { in: taskIds },
-      lists: { some: { OR: [{ ownerId: readerId }, { project: { ownerId: readerId } }] } },
-    },
-    select: { id: true },
-  })
+  const db = await getPrisma8()
+  const { or } = await import('@prisma/orm-postgres/orm-client')
+  const owned = await db.orm.public.Task
+    .where(task => task.id.in(taskIds))
+    .where(task => task.lists.some(list => or(list.ownerId.eq(readerId), list.project.some({ ownerId: readerId }))))
+    .select('id')
+    .all()
   return new Set(owned.map(task => task.id))
 }
 
@@ -147,13 +147,13 @@ async function ownedByReader(taskIds: string[], readerId: string | null): Promis
  */
 async function awaitingDeployIds(taskIds: string[]): Promise<Set<string>> {
   if (taskIds.length === 0) return new Set()
-  const comments = await prisma.comment.findMany({
-    where: {
-      taskId: { in: taskIds },
-      OR: ['awaiting-deploy:', 'blocked-by:', 'blocked-on:'].map(marker => ({ content: { contains: marker, mode: 'insensitive' as const } })),
-    },
-    select: { taskId: true, content: true, createdAt: true },
-  })
+  const db = await getPrisma8()
+  const { or } = await import('@prisma/orm-postgres/orm-client')
+  const comments = await db.orm.public.Comment
+    .where(comment => comment.taskId.in(taskIds))
+    .where(comment => or(...['awaiting-deploy:', 'blocked-by:', 'blocked-on:'].map(marker => comment.content.ilike(`%${marker}%`))))
+    .select('taskId', 'content', 'createdAt')
+    .all()
   const byTask = new Map<string, Array<{ content: string | null; createdAt: string }>>()
   for (const comment of comments) {
     const list = byTask.get(comment.taskId) ?? []
@@ -192,36 +192,28 @@ export async function runWaitingSettleJob(args: {
   }
   if (settleMode === 'off' && backfillMode === 'off') return report
 
+  const db = await getPrisma8()
+  const { and, or } = await import('@prisma/orm-postgres/orm-client')
+  const candidates = db.orm.public.Task
+    // GitHub-backed tasks and boards change through their backend's write-through, which this
+    // system job has no actor for: left alone until it does.
+    .where({ completed: false, remoteNodeId: null })
+    .where(task => task.lists.none(list => list.remoteNodeId.isNotNull()))
+    .where(task => or(
+      task.statusRole.eq(WAITING_STATUS_ROLE),
+      and(task.statusRole.eq(READY_STATUS_ROLE), task.dueDateTime.gt(now)),
+    ))
+    .select('id', 'title', 'identifier', 'statusRole', 'dueDateTime', 'isAllDay', 'assigneeId', 'completed', 'handoffReturnAssigneeId')
+    .include('blockedBy', links => links
+      .select('blockingTaskId')
+      .include('blockingTask', task => task.select(...BLOCKER_CLEARED_COLUMNS)))
+    .orderBy(task => task.id.asc())
+    .limit(PAGE)
+
   let cursor: string | undefined
   for (;;) {
-    const page = (await prisma.task.findMany({
-      where: {
-        completed: false,
-        // GitHub-backed tasks and boards change through their backend's write-through, which this
-        // system job has no actor for: left alone until it does.
-        remoteNodeId: null,
-        lists: { none: { remoteNodeId: { not: null } } },
-        OR: [
-          { statusRole: WAITING_STATUS_ROLE },
-          { statusRole: READY_STATUS_ROLE, dueDateTime: { gt: now } },
-        ],
-      },
-      select: {
-        id: true,
-        title: true,
-        identifier: true,
-        statusRole: true,
-        dueDateTime: true,
-        isAllDay: true,
-        assigneeId: true,
-        completed: true,
-        handoffReturnAssigneeId: true,
-        blockedBy: { select: { blockingTaskId: true, blockingTask: { select: BLOCKER_CLEARED_SELECT } } },
-      },
-      orderBy: { id: 'asc' },
-      take: PAGE,
-      ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
-    })) as Candidate[]
+    const after = cursor
+    const page: Candidate[] = await (after ? candidates.where(task => task.id.gt(after)) : candidates).all()
     if (page.length === 0) break
     cursor = page[page.length - 1].id
     const owned = await ownedByReader(page.map(task => task.id), readerId)

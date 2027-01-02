@@ -45,10 +45,19 @@ const made: Array<{ name: string; call: FakeCall }> = []
 /** Stands in for a row in a callback: `row.userId.neq('u1')` gives `{ userId: { neq: 'u1' } }`. */
 const row = new Proxy({}, {
   get: (_, field: string) => new Proxy({}, {
-    get: (_, operator: string) => (...values: unknown[]) => ({ [field]: { [operator]: values.length ? values[0] : true } }),
+    get: (_, operator: string) => (...values: unknown[]) => ({ [field]: { [operator]: values.length ? evaluate(values[0]) : true } }),
   }),
 })
-const evaluate = (condition: unknown) => typeof condition === 'function' ? condition(row) : condition
+function evaluate(condition: unknown): unknown {
+  return typeof condition === 'function' ? condition(row) : condition
+}
+
+/** `and`, `or` and `not`, which refuse a condition from a fake row: `or(a, b)` is recorded as `{ or: [a, b] }`. */
+export const fakeOrmClientModule = () => ({
+  and: (...conditions: unknown[]) => ({ and: conditions }),
+  or: (...conditions: unknown[]) => ({ or: conditions }),
+  not: (condition: unknown) => ({ not: condition }),
+})
 
 /** `run` is absent for the query inside an `include`, which has nothing to run. */
 function collection(query: FakeQuery, run?: (method: string, args: unknown[], query: FakeQuery) => Promise<unknown>) {

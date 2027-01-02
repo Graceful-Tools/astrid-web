@@ -5,10 +5,10 @@
  * to keep that file inside the oversized-files ratchet (task 9377bc2c), the way
  * task-completion.ts and task-status-role.ts were.
  */
-import { prisma } from '@/lib/prisma'
-import { LIST_PEOPLE_SELECT, taskPeopleIds } from '@/lib/list-people'
+import { getPrisma8 } from '@/lib/prisma8'
+import { taskPeopleIds } from '@/lib/list-people'
 import { hasExplicitListRole } from '@/lib/list-permissions'
-import { taskUserSelect } from '@/lib/user-select'
+import { TASK_USER_COLUMNS } from '@/lib/user-select'
 
 /**
  * The project half of what {@link userCanAccessTask} reads. A project's owner and members
@@ -27,32 +27,44 @@ export const TASK_ACCESS_PROJECT = {
   },
 } as const
 
-/**
- * The relations the access rule reads. NOT exported: fetching with this shape
- * and then hand-rolling the check is exactly the mistake this module exists to
- * prevent, so the only way to get the shape is to get the check with it.
- */
-const TASK_ACCESS_INCLUDE = {
-  creator: { select: taskUserSelect },
-  assignee: { select: taskUserSelect },
-  lists: {
-    include: {
-      owner: { select: taskUserSelect },
-      listMembers: { include: { user: { select: taskUserSelect } } },
-      project: TASK_ACCESS_PROJECT,
-    },
-  },
-} as const
-
 export type TaskAccessResult =
   | { ok: true; task: NonNullable<Awaited<ReturnType<typeof findTask>>> }
   | { ok: false; status: 404 | 403; error: string }
 
-function findTask(taskId: string) {
-  return prisma.task.findUnique({
-    where: { id: taskId },
-    include: TASK_ACCESS_INCLUDE,
-  })
+/**
+ * A task with the relations the access rule reads. NOT exported: fetching with this shape
+ * and then hand-rolling the check is exactly the mistake this module exists to
+ * prevent, so the only way to get the shape is to get the check with it.
+ */
+async function findTask(taskId: string) {
+  const db = await getPrisma8()
+  return db.orm.public.Task
+    .where({ id: taskId })
+    .include('creator', user => user.select(...TASK_USER_COLUMNS))
+    .include('assignee', user => user.select(...TASK_USER_COLUMNS))
+    .include('lists', lists => lists
+      .include('owner', user => user.select(...TASK_USER_COLUMNS))
+      .include('listMembers', members => members.include('user', user => user.select(...TASK_USER_COLUMNS)))
+      // `TASK_ACCESS_PROJECT`.
+      .include('project', project => project
+        .select('githubInstallationId', 'ownerId')
+        .include('members', members => members.select('userId', 'role'))))
+    .first()
+}
+
+/** The people who read a task, as `taskPeopleIds` asks for them, and whether its lists are public. */
+async function findReaders(taskId: string) {
+  const db = await getPrisma8()
+  return db.orm.public.Task
+    .where({ id: taskId })
+    .select('creatorId', 'assigneeId')
+    .include('lists', lists => lists
+      .select('privacy', 'ownerId')
+      .include('listMembers', members => members.select('userId'))
+      .include('project', project => project
+        .select('ownerId')
+        .include('members', members => members.select('userId', 'role'))))
+    .first()
 }
 
 /**
@@ -96,10 +108,7 @@ export async function everyReaderCanOpen(args: {
   alsoReading?: string[]
 }): Promise<boolean> {
   const [task, other] = await Promise.all([
-    prisma.task.findUnique({
-      where: { id: args.taskId },
-      select: { creatorId: true, assigneeId: true, lists: { select: { privacy: true, ...LIST_PEOPLE_SELECT } } },
-    }),
+    findReaders(args.taskId),
     findTask(args.otherTaskId),
   ])
   if (!task || !other) return false

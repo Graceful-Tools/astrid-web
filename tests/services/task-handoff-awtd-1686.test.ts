@@ -9,6 +9,7 @@
  * (lib/waiting-rules.ts, the TypeScript mirror of astrid-core R8) deciding.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
 const db = vi.hoisted(() => ({
   tasks: new Map<string, any>(),
@@ -32,62 +33,52 @@ function matchesTask(task: any, where: Record<string, any>): boolean {
   return true
 }
 
-function pick(row: any, select?: Record<string, any>) {
-  if (!row) return null
-  if (!select) return { ...row }
-  return Object.fromEntries(Object.keys(select).map(key => [key, row[key] ?? null]))
+/** Every condition of a query as one object. */
+const asked = (call: FakeCall): Record<string, any> => Object.assign({}, ...call.where)
+
+const edgesWhere = ({ blockedTaskId, blockingTaskId }: Record<string, any>) =>
+  db.edges
+    .filter(edge =>
+      (blockedTaskId === undefined || edge.blockedTaskId === blockedTaskId) &&
+      (blockingTaskId === undefined ||
+        (blockingTaskId.in ? blockingTaskId.in.includes(edge.blockingTaskId) : edge.blockingTaskId === blockingTaskId)))
+    .map(edge => ({
+      ...edge,
+      createdBy: edge.createdById ? { id: edge.createdById, name: 'Claude Agent', isAIAgent: true } : null,
+      blockingTask: { ...db.tasks.get(edge.blockingTaskId) },
+      blockedTask: { ...db.tasks.get(edge.blockedTaskId) },
+    }))
+
+function answerFromTables() {
+  prisma8.reset()
+  prisma8.answer('TaskDependency.all', (call: FakeCall) => edgesWhere(asked(call)))
+  prisma8.answer('TaskDependency.first', (call: FakeCall) => edgesWhere(asked(call))[0] ?? null)
+  prisma8.answer('TaskDependency.create', ({ args: [data] }: FakeCall) => {
+    db.edges.push({ ...(data as (typeof db.edges)[number]), createdAt: new Date() })
+    return data
+  })
+  prisma8.answer('Task.first', (call: FakeCall) => {
+    const task = db.tasks.get(asked(call).id)
+    return task ? { ...task } : null
+  })
+  prisma8.answer('Task.updateAndCount', (call: FakeCall) => {
+    const matching = [...db.tasks.values()].filter(task => matchesTask(task, asked(call)))
+    for (const task of matching) Object.assign(task, call.args[0])
+    return matching.length
+  })
+  prisma8.answer('Task.updateFirst', (call: FakeCall) => Object.assign(db.tasks.get(asked(call).id), call.args[0]))
+  prisma8.answer('Comment.create', ({ args: [data] }: FakeCall) => {
+    db.comments.push({ ...(data as object) })
+    return data
+  })
+  prisma8.answer('User.first', { locale: 'en', name: 'Claude Agent', email: 'agent@example.test' })
 }
 
+// What lib/handoff-origin.ts reads, which is still on Prisma 7.
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    taskDependency: {
-      findMany: vi.fn(async ({ where, select }: any) =>
-        db.edges
-          .filter(edge =>
-            (where.blockedTaskId === undefined || edge.blockedTaskId === where.blockedTaskId) &&
-            (where.blockingTaskId === undefined ||
-              (where.blockingTaskId.in ? where.blockingTaskId.in.includes(edge.blockingTaskId) : edge.blockingTaskId === where.blockingTaskId)))
-          .map(edge => ({
-            ...(select.createdBy && edge.createdById
-              ? { createdBy: { id: edge.createdById, name: 'Claude Agent', isAIAgent: true } }
-              : {}),
-            ...(select.blockingTaskId ? { blockingTaskId: edge.blockingTaskId } : {}),
-            ...(select.blockedTaskId ? { blockedTaskId: edge.blockedTaskId } : {}),
-            ...(select.blockingTask ? { blockingTask: { ...db.tasks.get(edge.blockingTaskId) } } : {}),
-            ...(select.blockedTask ? { blockedTask: { ...db.tasks.get(edge.blockedTaskId) } } : {}),
-          })),
-      ),
-      findUnique: vi.fn(async ({ where }: any) => {
-        const key = where.blockedTaskId_blockingTaskId
-        return db.edges.some(e => e.blockedTaskId === key.blockedTaskId && e.blockingTaskId === key.blockingTaskId)
-          ? { id: 'edge' }
-          : null
-      }),
-      create: vi.fn(async ({ data }: any) => {
-        db.edges.push({ ...data, createdAt: new Date() })
-        return data
-      }),
-    },
-    task: {
-      findUnique: vi.fn(async ({ where, select }: any) => pick(db.tasks.get(where.id), select)),
-      updateMany: vi.fn(async ({ where, data }: any) => {
-        let count = 0
-        for (const task of db.tasks.values()) {
-          if (matchesTask(task, where)) {
-            Object.assign(task, data)
-            count += 1
-          }
-        }
-        return { count }
-      }),
-      update: vi.fn(async ({ where, data }: any) => Object.assign(db.tasks.get(where.id), data)),
-      findMany: vi.fn(async () => []),
-    },
+    taskDependency: { findMany: vi.fn(async ({ where }: any) => edgesWhere(where)) },
     comment: {
-      create: vi.fn(async ({ data }: any) => {
-        db.comments.push({ ...data })
-        return data
-      }),
       findMany: vi.fn(async ({ where }: any) =>
         db.comments.filter(
           c => where.taskId.in.includes(c.taskId) && c.systemEventType === where.systemEventType && c.authorId === where.authorId,
@@ -98,7 +89,6 @@ vi.mock('@/lib/prisma', () => ({
       findMany: vi.fn(async ({ where }: any) => where.id.in.filter((id: string) => db.visibleLists.has(id)).map((id: string) => ({ id }))),
     },
     user: {
-      findUnique: vi.fn(async () => ({ locale: 'en', name: 'Claude Agent', email: 'agent@example.test' })),
       // Whoever is asked about here is an agent: it is told a task's lists though it can open none (ADEV-1623).
       findMany: vi.fn(async ({ where }: any) => where.id.in.map((id: string) => ({ id }))),
     },
@@ -145,6 +135,7 @@ function seedTask(id: string, fields: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  answerFromTables()
   db.tasks.clear()
   db.edges = []
   db.comments = []

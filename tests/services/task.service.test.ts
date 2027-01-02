@@ -10,10 +10,8 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const findUnique = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/prisma', () => ({ prisma: { task: { findUnique } } }))
-
 import { getTaskForUser } from '@/services/task.service'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const USER = 'user-1'
 const OTHER = 'user-2'
@@ -38,11 +36,14 @@ function listWithMember(userId: string) {
   }
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  prisma8.reset()
+})
 
 describe('getTaskForUser (task 017a569a)', () => {
   it('404s a task that does not exist', async () => {
-    findUnique.mockResolvedValue(null)
+    prisma8.answer('Task.first',null)
 
     expect(await getTaskForUser('nope', USER)).toEqual({
       ok: false,
@@ -52,20 +53,20 @@ describe('getTaskForUser (task 017a569a)', () => {
   })
 
   it('allows the creator', async () => {
-    findUnique.mockResolvedValue(task({ creatorId: USER }))
+    prisma8.answer('Task.first',task({ creatorId: USER }))
 
     const result = await getTaskForUser('task-1', USER)
     expect(result.ok).toBe(true)
   })
 
   it('allows the assignee', async () => {
-    findUnique.mockResolvedValue(task({ assigneeId: USER }))
+    prisma8.answer('Task.first',task({ assigneeId: USER }))
 
     expect((await getTaskForUser('task-1', USER)).ok).toBe(true)
   })
 
   it('allows a plain MEMBER of a list the task is on', async () => {
-    findUnique.mockResolvedValue(task({ lists: [listWithMember(USER)] }))
+    prisma8.answer('Task.first',task({ lists: [listWithMember(USER)] }))
 
     // The regression that has shipped twice: this only works when the fetch
     // included lists.listMembers. The service owns the include, so a caller
@@ -74,7 +75,7 @@ describe('getTaskForUser (task 017a569a)', () => {
   })
 
   it('allows the owner of a list the task is on', async () => {
-    findUnique.mockResolvedValue(
+    prisma8.answer('Task.first',
       task({ lists: [{ id: 'list-1', ownerId: USER, owner: { id: USER }, listMembers: [] }] })
     )
 
@@ -82,7 +83,7 @@ describe('getTaskForUser (task 017a569a)', () => {
   })
 
   it('403s a stranger', async () => {
-    findUnique.mockResolvedValue(task({ lists: [listWithMember(OTHER)] }))
+    prisma8.answer('Task.first',task({ lists: [listWithMember(OTHER)] }))
 
     expect(await getTaskForUser('task-1', USER)).toEqual({
       ok: false,
@@ -95,7 +96,7 @@ describe('getTaskForUser (task 017a569a)', () => {
     // Deliberate: every caller so far ACTS on the task. Public-list readability
     // is a read concern and would need its own function — a flag here would let
     // a caller widen a write to public readers by passing the wrong argument.
-    findUnique.mockResolvedValue(
+    prisma8.answer('Task.first',
       task({
         lists: [{ id: 'list-1', ownerId: OTHER, owner: { id: OTHER }, privacy: 'PUBLIC', listMembers: [] }],
       })
@@ -105,15 +106,17 @@ describe('getTaskForUser (task 017a569a)', () => {
   })
 
   it('fetches with the relations the rule reads', async () => {
-    findUnique.mockResolvedValue(task({ creatorId: USER }))
+    prisma8.answer('Task.first',task({ creatorId: USER }))
 
     await getTaskForUser('task-1', USER)
 
-    const include = findUnique.mock.calls[0][0].include
+    const lists = prisma8.calls('Task.first')[0].include?.lists
     // Asserted structurally: dropping listMembers here is precisely the bug of
     // task 73733c3d, and it would otherwise only show as a member being denied.
-    expect(include.lists.include.listMembers).toBeTruthy()
-    expect(include.lists.include.owner).toBeTruthy()
+    expect(lists?.include?.listMembers).toBeTruthy()
+    expect(lists?.include?.owner).toBeTruthy()
+    // The project's people have a role on each of its lists (ADEV-1525).
+    expect(lists?.include?.project.include?.members).toBeTruthy()
   })
 })
 

@@ -28,8 +28,6 @@ vi.mock('@/lib/prisma', () => ({
     user: { findUnique: vi.fn(), findMany: vi.fn(async () => []) },
     comment: { create: vi.fn() },
     taskEvent: { createMany: vi.fn() },
-    // The Waiting rules read a task's blockers when it moves into Waiting (none here).
-    taskDependency: { findMany: vi.fn(async () => []) },
   },
 }))
 
@@ -84,6 +82,7 @@ import { prisma } from '@/lib/prisma'
 import { authenticateAPI, requireScopes, requireTaskAccess } from '@/lib/api-auth-middleware'
 import { recordStateChangeComment } from '@/lib/task-update-handler'
 import { BRAND } from '@/lib/brand/config'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
@@ -127,6 +126,9 @@ const ctx = { params: Promise.resolve({ id: 'task-1' }) }
 
 beforeEach(() => {
   vi.clearAllMocks()
+  prisma8.reset()
+  // The Waiting rules read a task's blockers when it moves into Waiting (none here).
+  prisma8.answer('TaskDependency.all', [])
   mockAuth.mockResolvedValue(auth as never)
   vi.mocked(requireScopes).mockReturnValue(undefined as never)
   vi.mocked(requireTaskAccess).mockResolvedValue(undefined as never)

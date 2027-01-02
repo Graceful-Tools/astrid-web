@@ -6,24 +6,12 @@
  * supplied in the same write (date, waitOnTaskId) counts; an ordinary edit is not asked about.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
 const blockers = vi.hoisted(() => ({ rows: [] as Array<{ blockingTaskId: string; blockingTask: { completed: boolean } }> }))
 const checkBlockerCandidate = vi.hoisted(() => vi.fn())
-/** 'board' belongs to a project; every other list is a plain one. */
-const taskListFindMany = vi.hoisted(() =>
-  vi.fn(async ({ where }: { where: { id: { in: string[] } } }) => where.id.in.map(id => ({ id, projectId: id === 'board' ? 'p1' : null }))),
-)
-
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskDependency: { findMany: vi.fn(async () => blockers.rows) },
-    task: { update: taskUpdate },
-    taskList: { findMany: taskListFindMany },
-  },
-}))
 vi.mock('@/lib/task-identifier', () => ({ resolveTaskIdOrIdentifier: vi.fn(async (value: string) => value) }))
 const attachBlocker = vi.hoisted(() => vi.fn())
-const taskUpdate = vi.hoisted(() => vi.fn(async () => ({})))
 vi.mock('@/services/task-dependency.service', () => ({ checkBlockerCandidate, attachBlocker }))
 
 const NOW = new Date('2026-11-12T12:00:00.000Z')
@@ -32,6 +20,14 @@ const ready = { id: 't1', statusRole: 'ready', dueDateTime: null, isAllDay: fals
 
 beforeEach(() => {
   blockers.rows = []
+  prisma8.reset()
+  prisma8.answer('TaskDependency.all', () => blockers.rows)
+  prisma8.answer('Task.updateFirst', {})
+  // 'board' belongs to a project; every other list is a plain one.
+  prisma8.answer('TaskList.all', (call: FakeCall) => {
+    const [{ id }] = call.where as [{ id: { in: string[] } }]
+    return id.in.map(listId => ({ id: listId, projectId: listId === 'board' ? 'p1' : null }))
+  })
   checkBlockerCandidate.mockResolvedValue({ ok: true, completed: false })
 })
 afterEach(() => vi.unstubAllEnvs())
@@ -98,9 +94,8 @@ describe('ADEV-1445: an edit that adds a condition moves a board task to Waiting
   })
 
   it('an edit that changes no date or blocker asks nothing of the database', async () => {
-    taskListFindMany.mockClear()
     await update({ ...onBoard, data: { title: 'x', dueDateTime: null } })
-    expect(taskListFindMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('TaskList.all')).toEqual([])
   })
 })
 
@@ -203,7 +198,7 @@ describe('attachCreatedBlocker', () => {
     attachBlocker.mockRejectedValueOnce(new Error('db down'))
     const { attachCreatedBlocker } = await import('@/services/task-waiting')
     expect(await attachCreatedBlocker({ id: 'n1', statusRole: 'waiting', dueDateTime: null }, 'b1', 'u1')).toEqual({ statusRole: null })
-    expect(taskUpdate).toHaveBeenCalledWith({ where: { id: 'n1' }, data: { statusRole: null } })
+    expect(prisma8.calls('Task.updateFirst')).toMatchObject([{ where: [{ id: 'n1' }], args: [{ statusRole: null }] }])
   })
 
   it('keeps it Waiting when a future date still holds it, and on success', async () => {

@@ -45,7 +45,7 @@ const eventsOf = async (taskId: string) =>
   (await prisma.taskEvent.findMany({ where: { taskId }, orderBy: { createdAt: 'asc' } })).map(event => event.kind)
 const broadcastsOf = (taskId: string) => broadcast.mock.calls.filter(([, event]) => event?.data?.taskId === taskId)
 
-const LONG_AGO = new Date('2020-01-01T00:00:00.000Z')
+const LONG_AGO = inHours(-24 * 365)
 /** Apps fetch what changed since they last asked, so a move that leaves `updatedAt` alone is never seen. */
 const makeOld = (id: string) => prisma.$executeRaw`UPDATE "Task" SET "updatedAt" = ${LONG_AGO} WHERE "id" = ${id}`
 const updatedAt = async (id: string) => (await prisma.task.findUniqueOrThrow({ where: { id } })).updatedAt.getTime()
@@ -204,7 +204,9 @@ describe('moves the scheduled job makes (ADEV-1776)', () => {
   })
 
   it('land only while the task is as the plan saw it', async () => {
-    const dueDateTime = new Date('2026-11-10T09:08:07.123Z')
+    const dueDateTime = inHours(-48)
+    // The write compares dates, so it has to keep the milliseconds.
+    dueDateTime.setMilliseconds(123)
     const task = await newTask({ statusRole: 'waiting', dueDateTime })
     expect(await settle(task, { dueDateTime: inHours(1) })).toBe(false)
     expect(await settle(task, { dueDateTime: null })).toBe(false)
@@ -306,10 +308,10 @@ describe('the Waiting rules on a write (ADEV-1776)', () => {
     const { resolveStatusRoleWrite } = await import('@/services/task-status-role')
     const [task, done, testing, open] = [await newTask(), await newTask({ completed: true }), await newTask({ statusRole: 'testing' }), await newTask()]
     for (const blocker of [done, testing, open]) await link(task, blocker)
-    const byId = (rows: Array<{ id: string }>) => [...rows].sort((a, b) => a.id < b.id ? -1 : 1)
+    const byId = <T extends { id: string }>(rows: T[]) => [...rows].sort((a, b) => a.id < b.id ? -1 : 1)
     expect(byId(await loadWaitingBlockers(task))).toEqual(byId([
       { id: done, completed: true }, { id: testing, completed: true }, { id: open, completed: false },
-    ] as Array<{ id: string }>))
+    ]))
 
     const dated = (listIds: string[]) => resolveWaitingForUpdate({
       existingTask: { id: open, statusRole: null }, data: { dueDateTime: inHours(5) }, requestedCompleted: undefined, request: {}, listIds, actorId: owner,
