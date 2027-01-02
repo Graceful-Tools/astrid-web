@@ -9,7 +9,7 @@ import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 /** A claim names one reminder; the job's other bulk writes sweep by age, and here find nothing. */
 const isClaim = (call: FakeCall) => call.where.some(condition => 'id' in (condition as object))
 
-export function fakeReminderRun(due: unknown[], settings: unknown = null) {
+export function fakeReminderRun(due: unknown[], settings: object | null = null) {
   prisma8.reset()
   prisma8.answer('ReminderQueue.all', due)
   prisma8.answer('ReminderQueue.updateAndCount', (call: FakeCall) => (isClaim(call) ? 1 : 0))
