@@ -131,6 +131,11 @@ export function useTaskListState({
   )
   useTaskDetailHydration({ selectedTaskId, selectedTaskLoaded, setTasks })
 
+  // Rows saved before reads named the assigner (ADEV-1747). If it fails, the next sync tries again.
+  useEffect(() => {
+    if (syncGeneration > 0) import("./fill-assigners").then(m => m.fillSavedAssigners(setTasks)).catch(() => undefined)
+  }, [syncGeneration])
+
   // The permission rules can arrive after the app is drawn, on reconnect (ADEV-1606). Whatever
   // remembers an answer about a list keys it on the lists, so new copies make all of it ask again.
   useEffect(() => subscribeBrowserListPermissions(() => {

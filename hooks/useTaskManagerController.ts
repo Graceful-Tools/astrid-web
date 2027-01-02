@@ -1,6 +1,7 @@
 import { scrollBehavior } from "@/lib/design/reduced-motion"
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import { isInMyTasksScope } from "@/lib/my-tasks-scope"
+import { withEdit } from "@/lib/task-giver"
 import { completeManualOrder } from "@/lib/task-sort"
 import { shouldOpenCreatedTask, type CreateTaskOptions } from '@/hooks/task-manager/create-task-options'
 import { unwrapTask, unwrapList } from '@/lib/v1-response'
@@ -502,16 +503,12 @@ export function useTaskManagerController({
 
       // A move INTO Waiting (or a create into it) first asks what it waits for (Jon, 2026-11-12).
       await (await waitingPrompt()).sendWithWaitingPrompt(originalTask, requestedTask, async (updatedTask, waitingFields) => {
-        const optimisticTask = { ...updatedTask, updatedAt: new Date() }
-        listState.setTasks(prevTasks => {
-          return prevTasks.map((task) => {
-            if (task.id === optimisticTask.id) {
-              playTaskCompleteSound(task.completed, optimisticTask.completed)
-              return optimisticTask
-            }
-            return task
-          })
-      })
+        const optimisticTask = withEdit(originalTask, { ...updatedTask, updatedAt: new Date() })
+        listState.setTasks(prevTasks => prevTasks.map((task) => {
+          if (task.id !== optimisticTask.id) return task
+          playTaskCompleteSound(task.completed, optimisticTask.completed)
+          return optimisticTask
+        }))
 
       toast({
         title: "Success",

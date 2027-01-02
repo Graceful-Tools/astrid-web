@@ -1,4 +1,5 @@
 import type { Task } from '@/types/task'
+import { withEdit } from '@/lib/task-giver'
 import { offlineDB } from './database'
 
 /**
@@ -22,7 +23,7 @@ async function withQueuedEdits(tasks: Task[]): Promise<Task[]> {
   if (edits.length === 0) return tasks
   return tasks.map(task => edits
     .filter(edit => edit.entityId === task.id && edit.data && typeof edit.data === 'object')
-    .reduce((current, edit) => ({ ...current, ...edit.data }), task))
+    .reduce((current, edit) => withEdit(current, edit.data), task))
 }
 
 export class OfflineTaskOperations {

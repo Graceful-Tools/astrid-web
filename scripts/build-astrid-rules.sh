@@ -65,6 +65,8 @@
 #                             tests/lib/core-rules-filtered-line-adev-1707.test.ts)
 #   fixtures/my-tasks-include-assigned.json (core-owned, ADEV-1731; My Tasks' "Assigned to me by others";
 #                             tests/lib/my-tasks-include-assigned-adev-1741.test.ts)
+#   fixtures/assigned-by-filter.json (core-owned, ADEV-1742; who gave a task, for "Assigned by";
+#                             tests/lib/core-rules-assigned-by-adev-1747.test.ts)
 #   board-state/*.svg     the board header's state symbols, one drawing for every client (core
 #                             design/assets/board-state/, DS40/DS41); components/board-column-symbol.tsx
 #                             draws them inline, and tests/components/board-header-ios-art-adev-497.test.tsx
@@ -122,7 +124,7 @@ cp -R "$out/node" "$pkg/node"
 cp -R "$out/web" "$pkg/web"
 # The glue is CommonJS; say so, so a "type": "module" anywhere above it cannot change how it loads.
 printf '{ "type": "commonjs" }\n' >"$pkg/node/package.json"
-for fixture in permissions search smart repeating markdown board statuses filters my-tasks manual-order reminders waiting decisions sidebar-projects recently-completed-picks orchestration results tradeoff hand-back agents-connections board-column-symbol list-settings selection comment-attach-menu composer surface-header empty-state row-swipe list-opening board-rows astrid-reply personal-agents project-people live-updates mention-candidates filtered-line my-tasks-include-assigned; do
+for fixture in permissions search smart repeating markdown board statuses filters my-tasks manual-order reminders waiting decisions sidebar-projects recently-completed-picks orchestration results tradeoff hand-back agents-connections board-column-symbol list-settings selection comment-attach-menu composer surface-header empty-state row-swipe list-opening board-rows astrid-reply personal-agents project-people live-updates mention-candidates filtered-line my-tasks-include-assigned assigned-by-filter; do
   cp "$tree/contracts/fixtures/$fixture.json" "$pkg/fixtures/$fixture.json"
 done
 # The board header's shared art at that revision (ADEV-512): the component inlines it, and a test
