@@ -35,7 +35,6 @@ const TASK_WRITE_SURFACES = [
   'app/api/v1/tasks/[id]/route.ts',
   'app/api/v1/agent/tasks/[id]/route.ts',
   'app/api/mcp/operations/handlers/task-operations.ts',
-  'mcp/handlers/tasks.ts',
 ] as const
 
 /** The service function each verb must be reached through. */

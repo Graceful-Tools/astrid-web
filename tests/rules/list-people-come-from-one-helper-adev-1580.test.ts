@@ -48,7 +48,6 @@ const ABOUT_THE_SEATS: Record<string, string> = {
   'app/api/v1/tasks/route.ts': 'answers with the roster',
   'app/api/v1/users/me/export/route.ts': 'exports the roster',
   'app/api/v1/users/search/route.ts': 'a local array of results, not the relation',
-  'mcp/handlers/lists.ts': 'answers with the roster',
   'lib/database-utils.ts': 'answers with the roster',
   'lib/list-member-utils.ts': 'getAllListMembers is the roster, with addresses',
   'lib/list-invite.ts': 'whether somebody already has a seat',
