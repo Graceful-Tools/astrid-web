@@ -23,7 +23,7 @@
  * cap without one is reported as `truncated`.
  */
 
-import { fetchAllPages, fetchAllTasks } from '@/lib/api-paginate'
+import { fetchAllPages, fetchAllTasks, TASK_SYNC_URL } from '@/lib/api-paginate'
 import { buildTaskSyncUrl, type SeededCursors } from './load-from-cache'
 
 export interface SyncPayload {
@@ -63,7 +63,7 @@ export async function fetchSyncPayload(
   const { fetchImpl, cursors } = options
 
   const [tasksUrl, listsUrl] = await Promise.all([
-    buildTaskSyncUrl('/api/v1/tasks', 'task', cursors),
+    buildTaskSyncUrl(TASK_SYNC_URL, 'task', cursors),
     buildTaskSyncUrl('/api/v1/lists', 'list', cursors),
   ])
 

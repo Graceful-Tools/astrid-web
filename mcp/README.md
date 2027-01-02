@@ -1,12 +1,12 @@
-# MCP (Model Context Protocol) Servers
+# MCP (Model Context Protocol) Server
 
-This directory contains the standalone MCP servers for the Astrid task management system.
+This directory contains the standalone MCP server for the Astrid task management system.
 
 ## Files
 
-### MCP Server Implementations
-- **`mcp-server-oauth.ts`** - OAuth-enabled MCP server - **RECOMMENDED**
-- **`mcp-server-v2.ts`** - Token-based MCP server (for development/testing)
+### MCP Server Implementation
+- **`mcp-server-oauth.ts`** - The MCP server. It signs in with OAuth and calls the HTTP API; it never
+  opens the database (ADEV-1737).
 
 ### Build & Deployment
 - **`build-mcp-oauth.js`** - Build script for OAuth-enabled server
@@ -65,22 +65,14 @@ Keep credentials in the checkout's `.env.local`, as described in the
 and sets `LOG_TO_STDERR=1` before loading the built server, keeping diagnostic logs off
 the stdio JSON-RPC channel.
 
-## MCP Server Versions
+## What the server does
 
-### OAuth Server - **RECOMMENDED**
-The OAuth server (`mcp-server-oauth.ts`) includes:
+The server (`mcp-server-oauth.ts`) includes:
 - **Automatic OAuth Authentication** - No manual token provisioning
 - **Token Management** - Automatic refresh and caching
 - **Secure** - Uses OAuth 2.0 client credentials flow
 - **AI Assistant Ready** - Works with Claude Desktop and ChatGPT
 - **Production Ready** - Connects to astrid.cc or local development
-
-### Token-Based Server (V2)
-The V2 server (`mcp-server-v2.ts`) includes:
-- **Token-Level Permissions** - Simplified access control at token provisioning level
-- **Database-Backed Tokens** - Persistent token storage
-- **Enhanced Security** - Multi-layer validation
-- **Complete CRUD Operations** - 10 comprehensive operations for task management
 
 ## Documentation
 

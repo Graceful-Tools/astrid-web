@@ -7,7 +7,7 @@
  *   legacy app/api/tasks/[id]          records a tombstone ✅
  *   v1     app/api/v1/tasks/[id]       records a tombstone ✅
  *   MCP    operations/task-operations  hard-deletes, no tombstone ❌
- *   MCP    mcp/handlers/tasks.ts       hard-deletes, no tombstone ❌
+ *   MCP    mcp/handlers/tasks.ts       hard-deletes, no tombstone ❌ (file deleted, ADEV-1737)
  *
  * lib/deletion-log.ts exists so `updatedSince` is safe to act on. Without a
  * tombstone a task deleted over MCP is invisible to every delta-syncing client
@@ -167,7 +167,6 @@ describe('every delete surface goes through the service (epic 9dedd8aa)', () => 
   it.each([
     'app/api/v1/tasks/[id]/route.ts',
     'app/api/mcp/operations/handlers/task-operations.ts',
-    'mcp/handlers/tasks.ts',
   ])('%s does not hand-roll the delete', async (file) => {
     const { readFileSync } = await import('node:fs')
     const { join } = await import('node:path')

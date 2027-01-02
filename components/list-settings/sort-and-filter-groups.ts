@@ -8,6 +8,7 @@
  * the same rows. tests/lib/sort-and-filter-groups-adev-1450.test.ts holds the two together.
  */
 import { inListsFilterFor, inListsFilterListId } from "@/lib/in-lists-filter"
+import { MY_TASKS_INCLUDE_ASSIGNED_VALUES } from "@/lib/my-tasks-preferences"
 import { askViewCore } from "@/lib/project-view"
 import { formatHiddenStatuses, parseHiddenStatuses, readableHiddenStatuses, toggleHiddenStatus } from "@/lib/status-filter"
 import { boardColumnsFor } from "@/lib/task-status"
@@ -29,6 +30,8 @@ import {
 /** Every value the rows show, under the names a list and a project view both save them. */
 export interface SortAndFilterValues extends ViewFilterValues {
   sortBy: string
+  /** My Tasks only: "Assigned to me by others" (ADEV-1741). */
+  includeAssigned?: string
 }
 
 /** Core's `FilterPick`. */
@@ -125,6 +128,20 @@ function statesGroup(saved: string, customStates: unknown): FilterGroup {
   }
 }
 
+/** My Tasks' "Assigned to me by others", under the date filter it gets past. In core's words. */
+function includeAssignedGroup(saved = "none"): FilterGroup {
+  return {
+    field: "includeAssigned",
+    titleKey: "filter.include_assigned.title",
+    kind: "single",
+    picks: MY_TASKS_INCLUDE_ASSIGNED_VALUES.map(value => ({
+      value,
+      titleKey: `filter.include_assigned.${value}`,
+      isSelected: value === saved,
+    })),
+  }
+}
+
 /** The rows before core has loaded, in core's order so nothing moves when it does. */
 export function fallbackGroups({ surface, values, namedLists, customStates, policyStated }: SortAndFilterInput): FilterGroup[] {
   // The words of these are web's own, found by field and value, so they carry no core key.
@@ -149,6 +166,7 @@ export function fallbackGroups({ surface, values, namedLists, customStates, poli
     single("filterCompletion", COMPLETION_FILTER_OPTIONS),
     ...(surface === "myTasks" ? [] : [single("filterAssignee", ASSIGNEE_FILTER_OPTIONS)]),
     single("filterDueDate", DUE_DATE_FILTER_OPTIONS),
+    ...(surface === "myTasks" ? [includeAssignedGroup(values.includeAssigned)] : []),
     single("filterPriority", PRIORITY_FILTER_OPTIONS),
     single("filterAssignedBy", ASSIGNED_BY_FILTER_OPTIONS),
     statesGroup(values.filterHiddenStatuses, customStates),

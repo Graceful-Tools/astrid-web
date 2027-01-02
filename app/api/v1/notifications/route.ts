@@ -14,6 +14,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { spokenActorName } from '@/lib/notification-actor'
+import { countUnreadNotifications } from '@/lib/unread-notifications'
 import { INBOX_CHAT_SELECT, clearNotifications, inboxWords } from '@/services/notification-inbox.service'
 
 const log = createLogger('v1.notifications')
@@ -93,7 +94,7 @@ export const GET = withAuth(
           chatMessage: { select: INBOX_CHAT_SELECT },
         },
       }),
-      prisma.notification.count({ where: { userId: auth.userId, readAt: null } }),
+      countUnreadNotifications(auth.userId),
     ])
 
     const actors = await actorsOf(rows)

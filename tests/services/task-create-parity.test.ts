@@ -8,7 +8,7 @@
  *   legacy app/api/tasks              mints identifiers, comments, reminders, manual sort
  *   v1     app/api/v1/tasks           mints identifiers, comments — no reminders, no manual sort
  *   MCP    operations/task-operations ❌ no identifier, no comment, no reminders, no manual sort
- *   MCP    mcp/handlers/tasks.ts      ❌ none of it, and no idempotency at all
+ *   MCP    mcp/handlers/tasks.ts      ❌ none of it, and no idempotency at all (deleted, ADEV-1737)
  *
  * Two of those are the same class of bug as the missing DELETE tombstone:
  *
@@ -475,7 +475,6 @@ describe('every create surface goes through the service (epic 9dedd8aa)', () => 
     'app/api/tasks/route.ts',
     'app/api/v1/tasks/route.ts',
     'app/api/mcp/operations/handlers/task-operations.ts',
-    'mcp/handlers/tasks.ts',
   ])('%s does not hand-roll the create', async (file) => {
     const { readFileSync } = await import('node:fs')
     const { join } = await import('node:path')

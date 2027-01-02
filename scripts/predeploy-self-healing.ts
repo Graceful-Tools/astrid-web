@@ -296,8 +296,8 @@ export function getChecks(): Omit<CheckResult, 'passed' | 'output' | 'duration'>
       command: 'npm run check:prisma-client',
       timeoutMs: DEFAULT_CHECK_TIMEOUT_MS,
       autoFixable: true,
-      fixCommand: 'npx prisma generate',
-      fixDescription: 'Regenerate Prisma client (schema drifted from generated client)',
+      fixCommand: 'npx prisma generate && node scripts/emit-prisma8-contract.mts',
+      fixDescription: 'Regenerate Prisma client and the Prisma 8 contract (schema drifted from generated client)',
     },
     {
       // `npm run typecheck` is `next typegen && tsc --noEmit`, and the typegen

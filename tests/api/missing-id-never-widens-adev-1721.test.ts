@@ -8,7 +8,6 @@ import { NextRequest } from 'next/server'
 
 const db = vi.hoisted(() => ({
   externalListLink: { findFirst: vi.fn(), update: vi.fn() },
-  mCPToken: { findFirst: vi.fn() },
 }))
 
 vi.mock('@/lib/prisma', () => ({ prisma: db }))
@@ -49,18 +48,5 @@ describe('committing a sync cursor without saying which link (ADEV-1721)', () =>
     await expect(response.json()).resolves.toEqual({ error: 'linkId required' })
     expect(db.externalListLink.findFirst).not.toHaveBeenCalled()
     expect(db.externalListLink.update).not.toHaveBeenCalled()
-  })
-})
-
-describe('the token-based MCP server (ADEV-1721)', () => {
-  it('refuses a call that names no list, instead of reading tasks on every list', async () => {
-    const loaded = (await import('@/mcp/access-token-validator')) as unknown as {
-      validateAccessToken?: (token: string, listId: unknown, permission: string) => Promise<unknown>
-      default?: { validateAccessToken: (token: string, listId: unknown, permission: string) => Promise<unknown> }
-    }
-    const validate = loaded.validateAccessToken ?? loaded.default!.validateAccessToken
-
-    await expect(validate('astrid_mcp_real', undefined, 'read')).rejects.toThrow('listId is required')
-    expect(db.mCPToken.findFirst).not.toHaveBeenCalled()
   })
 })

@@ -1,5 +1,6 @@
-import { Prisma, PrismaClient } from "@prisma/client"
-import { createPgAdapter } from "@/lib/prisma-adapter"
+import { PrismaClient } from "@prisma/client"
+import { PrismaPg } from "@prisma/adapter-pg"
+import { appPgPool } from "@/lib/prisma-adapter"
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('prisma')
@@ -18,7 +19,8 @@ const createPrismaClient = () => {
       errorFormat: "pretty",
       // Prisma 7 connects through a driver adapter (AWTD-1408), pooled per
       // instance as the Rust engine was. Production's URL is the Neon pooler.
-      adapter: createPgAdapter(process.env.DATABASE_URL),
+      // The pool is shared with Prisma 8 (lib/prisma8.ts, ADEV-1720).
+      adapter: new PrismaPg(appPgPool()),
       transactionOptions: {
         timeout: 10000,
         maxWait: 5000,

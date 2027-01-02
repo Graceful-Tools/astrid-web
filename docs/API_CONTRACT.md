@@ -914,6 +914,8 @@ it without commenting. Additive and nullable.
   response, and the SSE `task_created` / `task_updated` events' `data.v1Task`.
 - **Opt-in** on `GET /api/v1/tasks?include=assignedBy` (combinable: `include=fields,assignedBy`), for the wire
   budget reason as `include=estimate`. Without it the keys are absent; apply absent as unchanged.
+  My Tasks' "Assigned to me by others" needs it: `includeAssigned` (`none`, `recent` or `all`) on
+  `GET|PATCH /api/v1/users/me/my-tasks-preferences`. Left out of a PATCH it is kept; another value is a 400.
 - The value is the newest `TaskEvent` of kind `assigned` whose `to` is the task's current
   `assigneeId` and whose actor is known (`lib/tasks/task-assigned-by.ts`). An agent writing through
   the v1 API with an agent-bound credential or `aiAgentId` is recorded as the agent (actorType

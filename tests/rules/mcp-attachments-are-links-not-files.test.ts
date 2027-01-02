@@ -52,9 +52,8 @@ const ROOT = process.cwd()
 
 const read = (relativePath: string) => readFileSync(join(ROOT, relativePath), 'utf8')
 
-/** Both MCP surfaces that accept an attachment from an agent. */
+/** Every MCP surface that accepts an attachment link from an agent. */
 const MCP_ATTACHMENT_WRITERS = [
-  'mcp/handlers/tasks.ts',
   'app/api/mcp/operations/handlers/task-operations.ts',
 ]
 

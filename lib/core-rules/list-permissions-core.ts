@@ -55,9 +55,9 @@ export function listPermissionsCoreStatus(): RetiredRuleStatus | null {
 
 /**
  * Load the vendored core and install it as the decider for lib/list-permissions.ts. Called from
- * instrumentation.ts on the Node runtime at server start, and from the token-based stdio MCP
- * server. Returns whether the core is installed; never throws (the caller decides whether a
- * missing core is fatal: see {@link assertListPermissionsCoreInstalled}).
+ * instrumentation.ts on the Node runtime at server start. Returns whether the core is installed;
+ * never throws (the caller decides whether a missing core is fatal: see
+ * {@link assertListPermissionsCoreInstalled}).
  */
 export function installListPermissionsCore(
   setting: string | undefined = process.env.ASTRID_CORE_RULES,

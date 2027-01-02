@@ -176,8 +176,8 @@ lib/                   # Utility libraries
 ├── database-utils.ts # Database helpers
 └── github-client.ts  # GitHub integration
 
-mcp/                   # Model Context Protocol servers
-├── mcp-server-v2.ts  # Current MCP server implementation
+mcp/                   # Model Context Protocol server
+├── mcp-server-oauth.ts # Signs in with OAuth and calls the HTTP API
 └── README.md         # MCP documentation
 
 prisma/               # Database schema and migrations

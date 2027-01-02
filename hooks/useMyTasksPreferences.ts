@@ -141,9 +141,10 @@ export function useMyTasksPreferences() {
     updatePreferences({ manualSortOrder: value })
   }, [updatePreferences])
 
-  // Clear all filters
+  // Clear all filters. "Assigned to me by others" is not one (ADEV-1741), so it stays as chosen.
   const clearAllFilters = useCallback(() => {
-    updatePreferences(DEFAULT_PREFERENCES)
+    const { includeAssigned: _kept, ...cleared } = DEFAULT_PREFERENCES
+    updatePreferences(cleared)
   }, [updatePreferences])
 
   // Whether anything but the sort narrows My Tasks. The view never counts filterAssignee, which

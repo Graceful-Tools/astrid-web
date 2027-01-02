@@ -40,6 +40,8 @@ export type SavedView =
         filterCompletion: string
         sortBy: string
         manualSortOrder: string[]
+        /** "Assigned to me by others" (ADEV-1741): without it core names fewer tasks than are shown. */
+        includeAssigned?: string
       }
     }
 
@@ -94,6 +96,8 @@ export function savedViewFor(args: {
   manualOrder?: string[]
   /** The list's saved priority, assignee and due date, read as the hook reads them (ADEV-91). */
   saved?: SavedLiveFilters
+  /** My Tasks' "Assigned to me by others". */
+  includeAssigned?: string
 }): SavedView | null {
   const { selectedListId, currentList, filters, savedCompletion, savedSortBy, manualOrder } = args
   const saved = args.saved ?? NONE_SAVED
@@ -111,6 +115,7 @@ export function savedViewFor(args: {
         filterCompletion: filters.completed,
         sortBy: filters.sortBy,
         manualSortOrder: manualOrder ?? [],
+        includeAssigned: args.includeAssigned,
       },
     }
   }
@@ -145,6 +150,8 @@ const orderFields = (task: Task) => ({
   isAllDay: task.isAllDay ?? false,
   assigneeId: task.assigneeId ?? task.assignee?.id,
   creatorId: task.creatorId,
+  assignedBy: task.assignedBy,
+  assignedAt: task.assignedAt,
   repeating: task.repeating,
   statusRole: task.statusRole,
   estimate: task.estimate,
