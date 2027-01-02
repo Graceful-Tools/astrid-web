@@ -38,9 +38,7 @@ vi.mock('@/lib/prisma', () => ({
   },
 }))
 vi.mock('@/lib/secure-file-idempotency', () => ({
-  findSecureFileByClientRequestId: vi.fn().mockResolvedValue(null),
-  isUniqueConstraintError: () => false,
-}))
+  findSecureFileByClientRequestId: vi.fn().mockResolvedValue(null),}))
 
 import { POST as getUploadUrl } from '@/app/api/v1/secure-upload/get-upload-url/route'
 import { POST as replaceUploadUrl } from '@/app/api/secure-files/[fileId]/upload-url/route'

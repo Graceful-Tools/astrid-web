@@ -33,7 +33,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { definedOnly } from '@/lib/prisma-values'
-import { isUniqueConstraintError } from '@/lib/secure-file-idempotency'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { prisma } from '@/lib/prisma'
 // The agent rule itself is deliberately NOT imported here: both write paths
 // reach it through services/assignee-authorization.ts, and a direct call would
@@ -513,7 +513,7 @@ export async function createTaskWithSideEffects(args: {
       include: TASK_CREATE_INCLUDE,
     })) as CreatedTask
   } catch (err) {
-    // P2002 = another request won the race on the clientRequestId constraint.
+    // Another request won the race on the clientRequestId constraint.
     if (clientRequestId && isUniqueConstraintError(err)) {
       const winner = await prisma.task.findUnique({
         where: { clientRequestId },

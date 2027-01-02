@@ -9,6 +9,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { createLogger } from '@/lib/logger'
 import { resolveTaskIdOrIdentifier } from '@/lib/task-identifier'
 import {
@@ -84,7 +85,7 @@ export async function handlePullRequestTaskWebhook(
       written++
     } catch (err) {
       // Already written for this delivery (a redelivery, or two events racing).
-      if ((err as { code?: string }).code === 'P2002') continue
+      if (isUniqueConstraintError(err)) continue
       throw err
     }
   }

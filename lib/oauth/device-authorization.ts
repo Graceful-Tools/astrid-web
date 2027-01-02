@@ -18,9 +18,10 @@
  */
 
 import crypto from 'crypto'
-import { Prisma } from '@prisma/client'
+import type { Prisma } from '@prisma/client'
 import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { deviceCodeGuessRateLimiter } from '@/lib/rate-limiter'
 import {
   normalizeStoredAgentMailbox,
@@ -91,8 +92,7 @@ export async function startDeviceAuthorization(
       return { deviceCode, userCode: `${userCode.slice(0, 4)}-${userCode.slice(4)}` }
     } catch (error) {
       // Two live short codes may not match; draw another.
-      const taken = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'
-      if (!taken || attempt >= 3) throw error
+      if (!isUniqueConstraintError(error) || attempt >= 3) throw error
     }
   }
 }

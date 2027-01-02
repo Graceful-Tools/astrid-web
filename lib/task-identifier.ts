@@ -87,6 +87,7 @@ export function toBranchName(identifier: string, title: string, maxLength = 60):
 
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 
 type PrismaLike = typeof prisma | Prisma.TransactionClient
 
@@ -245,7 +246,7 @@ export async function ensureProjectKey(
       })
       if (count > 0) return key
     } catch (err) {
-      if ((err as { code?: string })?.code !== 'P2002') throw err
+      if (!isUniqueConstraintError(err)) throw err
     }
   }
   return null

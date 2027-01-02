@@ -9,11 +9,9 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { createLogger } from '@/lib/logger'
-import {
-  findSecureFileByClientRequestId,
-  isUniqueConstraintError,
-} from '@/lib/secure-file-idempotency'
+import { findSecureFileByClientRequestId } from '@/lib/secure-file-idempotency'
 
 const log = createLogger('direct-upload-completion')
 

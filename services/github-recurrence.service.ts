@@ -34,7 +34,7 @@ import { ADD_ITEM_DOCUMENT, parseCreatedContent } from '@/lib/github/projects/cr
 import { hydrateItem } from '@/lib/github/projects/hydrate'
 import { ISSUE_FIELD_ROWS, issueFieldsOf } from '@/lib/github/projects/fields'
 import { createTasksInBulk } from '@/services/task-bulk-create'
-import { isUniqueConstraintError } from '@/lib/secure-file-idempotency'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import {
   ADD_COMMENT_DOCUMENT,
   SPAWN_SOURCE_QUERY,

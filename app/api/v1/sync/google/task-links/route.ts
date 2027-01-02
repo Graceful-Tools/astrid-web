@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { prisma } from '@/lib/prisma'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { requireTaskAccess } from '@/lib/api-auth-middleware'
 
 /** GET /api/v1.sync.google/task-links?listId — the caller's task links for a list. */
@@ -96,7 +97,7 @@ export const PUT = withAuth(
       // Multi-device race: another device already linked this remoteId to a
       // DIFFERENT task (violates @@unique([provider, remoteId, userId])).
       // Return the existing row so the caller can adopt/dedup instead of a 500.
-      if ((e as { code?: string })?.code === 'P2002') {
+      if (isUniqueConstraintError(e)) {
         const existing = await prisma.externalTaskLink.findFirst({
           where: { provider: 'GOOGLE_TASKS', remoteId, userId: auth.userId },
         })
