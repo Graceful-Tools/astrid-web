@@ -18,11 +18,6 @@ vi.mock('@/lib/prisma', () => ({
     listMember: {
       findFirst: vi.fn(),
     },
-    userListViewPreference: {
-      upsert: vi.fn(),
-      findUnique: vi.fn(),
-      findMany: vi.fn(),
-    },
     $transaction: vi.fn(),
     $queryRaw: vi.fn(),
   },
@@ -61,6 +56,13 @@ import { GET, PUT, DELETE } from '@/app/api/v1/lists/[id]/route'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { toggleFavorite } from '@/lib/favorites'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
+
+const savedViews = () => prisma8.calls('UserListViewPreference.upsert').map(call => call.args[0])
+beforeEach(() => {
+  prisma8.reset()
+  prisma8.answer('UserListViewPreference.upsert', {})
+})
 
 const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
@@ -239,7 +241,7 @@ describe('PUT /api/v1/lists/:id', () => {
     const sneaky = await PUT(makeReq('PUT', { name: 'sneaky', sortBy: 'priority' }), { params } as any)
     expect(sneaky.status).toBe(404)
     expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
-    expect(mockPrisma.userListViewPreference.upsert).not.toHaveBeenCalled()
+    expect(savedViews()).toEqual([])
 
     const res = await PUT(makeReq('PUT', { sortBy: 'priority' }), { params } as any)
     expect(res.status).toBe(200)
@@ -250,12 +252,9 @@ describe('PUT /api/v1/lists/:id', () => {
     // they cannot administer; they just no longer change everyone's
     // (task aa4e7eb0).
     expect(updateCall.data.sortBy).toBeUndefined()
-    expect(mockPrisma.userListViewPreference.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { userId_listId: { userId: 'member-1', listId: 'list-1' } },
-        update: { sortBy: 'priority' },
-      })
-    )
+    expect(savedViews()).toMatchObject([
+      { create: { userId: 'member-1', listId: 'list-1' }, update: { sortBy: 'priority' } },
+    ])
   })
 
   it('a filter written by one member does not touch the shared list row', async () => {
@@ -267,9 +266,7 @@ describe('PUT /api/v1/lists/:id', () => {
 
     const updateCall = (mockPrisma.taskList.update as any).mock.calls[0][0]
     expect(updateCall.data.filterCompletion).toBeUndefined()
-    expect(mockPrisma.userListViewPreference.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ update: { filterCompletion: 'hide' } })
-    )
+    expect(savedViews()).toMatchObject([{ update: { filterCompletion: 'hide' } }])
   })
 
   it('isFavorite goes through toggleFavorite, not the TaskList row', async () => {

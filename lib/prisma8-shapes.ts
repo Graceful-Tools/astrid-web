@@ -20,28 +20,38 @@ type Models = Prisma8Client['orm']['public']
 /** `SAFE_USER_SELECT`. */
 export const SAFE_USER_COLUMNS = [...TASK_USER_COLUMNS, 'createdAt'] as const
 
+/** The relations of `PROJECT_ACCESS_INCLUDE` (lib/list-permissions.ts, which says why saved filters are left out). */
+const withProjectPeople = (projects: Models['Project']) =>
+  projects
+    .include('members', members => members.select('userId', 'role'))
+    .include('lists', siblings => siblings
+      .where(list => list.isVirtual.neq(true))
+      .select('id')
+      .include('listMembers', members => members.select('userId')))
+
+/** `PROJECT_ACCESS_INCLUDE`: what a permission check needs to know about a list's project. */
+export const projectAccess = (models: Models) =>
+  models.Project.fragment(projects => withProjectPeople(projects).select('id', 'ownerId'))
+
+/** The same with its name and goals, for lib/goals-guardrails.ts. */
+export const projectAccessWithGoals = (models: Models) =>
+  models.Project.fragment(projects => withProjectPeople(projects).select('id', 'ownerId', 'name', 'goalsAndGuardrails'))
+
 /** `LIST_WITH_MEMBERS_INCLUDE`: what the permission helpers need to know about a list. */
-const withAccess = (lists: Models['TaskList']) =>
+const withAccess = (models: Models) => (lists: Models['TaskList']) =>
   lists
     .include('owner', user => user.select(...TASK_USER_COLUMNS))
     .include('listMembers', members => members.include('user', user => user.select(...TASK_USER_COLUMNS)))
-    // `PROJECT_ACCESS_INCLUDE` in lib/list-permissions.ts, which says why saved filters are left out.
-    .include('project', project => project
-      .select('id', 'ownerId')
-      .include('members', members => members.select('userId', 'role'))
-      .include('lists', siblings => siblings
-        .where(list => list.isVirtual.neq(true))
-        .select('id')
-        .include('listMembers', members => members.select('userId'))))
+    .include('project', projectAccess(models))
 
-export const listWithAccess = (models: Models) => withAccess(models.TaskList)
+export const listWithAccess = (models: Models) => withAccess(models)(models.TaskList)
 
 /** `TASK_PERMISSION_INCLUDE`: for the check before a write, never for a response. */
 export const taskForPermission = (models: Models) =>
   models.Task
     .include('assignee', user => user.select(...TASK_USER_COLUMNS))
     .include('creator', user => user.select(...TASK_USER_COLUMNS))
-    .include('lists', models.TaskList.fragment(withAccess))
+    .include('lists', models.TaskList.fragment(withAccess(models)))
 
 /** `TASK_FULL_INCLUDE`: a task as the API answers it, newest comments first. */
 export const taskFull = (models: Models) =>

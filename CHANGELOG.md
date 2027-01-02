@@ -9,9 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Import tasks from a file.** Settings > Import tasks takes a CSV or a Linear export, shows what would be created, and imports it when you confirm. Importing the same file again adds nothing twice (ADEV-1733).
+- **Messages on your own computer can use a Claude sign-in that lasts a year.** `astrid-agent chat --install --claude-token` asks for a token from `claude setup-token` and keeps it on that computer. Claude Code's own login stays the default (SDK 1.7.0, ADEV-1766).
 
 ### Fixed
 - **An imported due date with no time could show a day early.** It now becomes an all-day task, over the API too (ADEV-1733).
+- **A task in Pending results stayed there after its experiment passed.** It is now completed, with the comment and the goal measurement that go with it (ADEV-1774).
 
 ### Changed
 - **Apple push is only for questions.** A branded iPhone, iPad or Mac app that registers for push now rings only when something is waiting on the person's answer. Comments, assignments, chat mentions, digests and due reminders no longer go to Apple devices. Browsers and Android are unchanged (ADEV-1734).

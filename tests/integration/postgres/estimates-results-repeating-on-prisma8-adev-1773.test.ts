@@ -385,8 +385,7 @@ describe('experiments and Pending results (ADEV-1773)', () => {
     await linkOf(elsewhere.id, { state: 'stopped' })
 
     const summary = await runResultsSettlePass({ limit: 2, fetchImpl: answer({ verdict: 'improving' }) })
-    // `completed` is left out: completing a passed task is refused today, a bug with its own task.
-    expect(summary).toMatchObject({ links: 2, capped: true, refreshed: 2, concluded: 2, failed: 0, tasksSettled: 1, handedBack: 0 })
+    expect(summary).toMatchObject({ links: 2, capped: true, refreshed: 2, concluded: 2, failed: 0, tasksSettled: 1, completed: 1, handedBack: 0 })
     const state = async (id: string) => (await prisma.taskExperiment.findUniqueOrThrow({ where: { id } })).state
     expect([await state(never.id), await state(stale.id), await state(fresh.id)]).toEqual(['concluded', 'concluded', 'running'])
     expect(await prisma.task.findUnique({ where: { id: elsewhere.id } })).toMatchObject({ completed: false, statusRole: 'doing' })

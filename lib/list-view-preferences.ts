@@ -52,7 +52,7 @@
  * (Jon, 2026-09-13.)
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import {
   LIST_DEFAULT_VIEW_FIELDS,
   listDefaultViewOf,
@@ -159,9 +159,10 @@ export function parseListDefaultView(value: unknown): ListDefaultView | null {
  * list holds. Their own view is the only thing this touches (ADEV-697).
  */
 export async function resetListViewPreferences(args: { userId: string; listId: string }): Promise<void> {
-  await prisma.userListViewPreference?.deleteMany({
-    where: { userId: args.userId, listId: args.listId },
-  })
+  const db = await getPrisma8()
+  await db.orm.public.UserListViewPreference
+    .where({ userId: args.userId, listId: args.listId })
+    .deleteAndCount()
 }
 
 /**
@@ -179,8 +180,9 @@ export async function saveListViewPreferences(args: {
   const { userId, listId, preferences } = args
   if (Object.keys(preferences).length === 0) return
 
-  await prisma.userListViewPreference?.upsert({
-    where: { userId_listId: { userId, listId } },
+  const db = await getPrisma8()
+  await db.orm.public.UserListViewPreference.upsert({
+    conflictOn: ['userId', 'listId'],
     create: { userId, listId, ...preferences },
     update: preferences,
   })
@@ -229,13 +231,11 @@ export async function hydrateListViewPreferences<T extends ViewPreferenceCarrier
 ): Promise<T[]> {
   if (lists.length === 0) return lists
 
-  // `?.` and the `?? []` fallback mirror lib/favorites.ts, and for the same
-  // reason: this sits on the hot list-read path that many tests drive with a
-  // partial `prisma` mock. Falling back to the list's own columns is also the
-  // right runtime answer — it is exactly the pre-existing behaviour.
-  const stored = (await prisma.userListViewPreference?.findMany({
-    where: { userId, listId: { in: lists.map(list => list.id) } },
-  })) ?? []
+  const db = await getPrisma8()
+  const stored = await db.orm.public.UserListViewPreference
+    .where({ userId })
+    .where(row => row.listId.in(lists.map(list => list.id)))
+    .all()
 
   const byListId = new Map(stored.map(row => [row.listId, row as ListViewPreferences]))
   for (const list of lists) {
@@ -250,9 +250,8 @@ export async function hydrateSingleListViewPreferences<T extends ViewPreferenceC
   list: T,
   userId: string
 ): Promise<T> {
-  const stored = (await prisma.userListViewPreference?.findUnique({
-    where: { userId_listId: { userId, listId: list.id } },
-  })) ?? null
+  const db = await getPrisma8()
+  const stored = await db.orm.public.UserListViewPreference.where({ userId, listId: list.id }).first()
 
   overlayListViewPreferences(list, (stored ?? undefined) as ListViewPreferences | undefined)
   return list

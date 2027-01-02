@@ -74,6 +74,9 @@ model User {
   /// (ADEV-1618). Null or past means off, which is how every account starts.
   deviceSignInUntil            DateTime?
   mcpSettings                  String?
+  /// When this person was given the "Assigned to Me" saved filter: the first time they turned on an
+  /// agent (ADEV-1743). Null means never. It outlives the filter, so deleting the filter is final.
+  assignedToMeFilterAt         DateTime?
   aiAgentConfig                String?
   aiAgentType                  String?
   isAIAgent                    Boolean                    @default(false)

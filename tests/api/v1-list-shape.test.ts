@@ -26,7 +26,6 @@ vi.mock('@/lib/prisma', () => ({
       delete: vi.fn(),
     },
     listMember: { findFirst: vi.fn() },
-    userListViewPreference: { findMany: vi.fn(), findUnique: vi.fn() },
   },
 }))
 
@@ -80,6 +79,7 @@ import { GET as listLists } from '@/app/api/v1/lists/route'
 import { GET as getList } from '@/app/api/v1/lists/[id]/route'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
@@ -232,8 +232,8 @@ describe('AWTD-1259: filterProjectField rides the v1 list', () => {
     const pref = { listId: statusList.id, userId: 'u1', filterProjectField: 'area:opt-web' }
     ;(mockPrisma.taskList.findMany as any).mockResolvedValue([statusList])
     ;(mockPrisma.taskList.findFirst as any).mockResolvedValue(statusList)
-    ;(mockPrisma.userListViewPreference.findMany as any).mockResolvedValue([pref])
-    ;(mockPrisma.userListViewPreference.findUnique as any).mockResolvedValue(pref)
+    prisma8.answer('UserListViewPreference.all', [pref])
+    prisma8.answer('UserListViewPreference.first', pref)
 
     const many = await listLists(new NextRequest('http://localhost/api/v1/lists'), undefined as any)
     expect((await many.json()).lists[0].filterProjectField).toBe('area:opt-web')

@@ -2,12 +2,10 @@
  * ADEV-190: the agent queue's projectGoals entries are keyed by list, like listInstructions, so a
  * client that matches guidance by its task's list (the SDK runner) finds them.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 
-vi.mock('@/lib/prisma', () => ({ prisma: { taskList: { findMany: vi.fn() } } }))
-
-import { prisma } from '@/lib/prisma'
 import { collectProjectGoals } from '@/lib/agent-queue-project-goals'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { buildPrompt } from '../../packages/astrid-sdk/src/run'
 
 const FUND = {
@@ -16,12 +14,12 @@ const FUND = {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks()
-  vi.mocked(prisma.taskList.findMany).mockResolvedValue([
+  prisma8.reset()
+  prisma8.answer('TaskList.all', [
     { id: 'l1', project: { id: 'p1', name: 'Fund', goalsAndGuardrails: FUND } },
     { id: 'l2', project: { id: 'p1', name: 'Fund', goalsAndGuardrails: FUND } },
     { id: 'l3', project: { id: 'p2', name: 'Quiet', goalsAndGuardrails: null } },
-  ] as never)
+  ])
 })
 
 describe('queue projectGoals keyed by list (ADEV-190)', () => {
@@ -48,7 +46,7 @@ describe('queue projectGoals keyed by list (ADEV-190)', () => {
 
   it('is empty without tasks, and when the read fails', async () => {
     expect(await collectProjectGoals([])).toEqual([])
-    vi.mocked(prisma.taskList.findMany).mockRejectedValue(new Error('db down'))
+    prisma8.answer('TaskList.all', () => { throw new Error('db down') })
     expect(await collectProjectGoals([{ lists: [{ id: 'l1' }] }])).toEqual([])
   })
 })

@@ -435,6 +435,14 @@ Mac awake with `caffeinate -w <claude pid>`. `cc.astrid.user-feedback` (the dail
 `npm run feedback:pull`) moved into the same setup. The old general loop,
 `cc.astrid.fixall-web`, is `install-default: skip`, so `install.sh` cannot bring it back.
 
+**Claude sign-in (ADEV-1766).** The loop gives `claude`, and no other process it starts, the
+year-long token that `npm run fixall:sign-in` in astrid-ios saves at
+`~/Library/Application Support/Astrid/claude-sign-in/token` (`scripts/lib/claude-sign-in.sh`). The
+file must be yours and mode 0600; otherwise the log says it is not used. Without it, `claude` uses
+the Mac's own login, as before. Messages on that Mac do not read this file: run
+`astrid-agent chat --install --claude-token` and paste a token from `claude setup-token`
+(packages/astrid-sdk/README.md).
+
 **No web build on this Mac for a landing sweep (ADEV-1144).** The Mac also runs iOS CI, and on
 2026-12-23 a loop's `npm run predeploy` beside a CI job took it to load 75 on 8 cores. The
 sweep lands through `agent-ship.yml`, whose GitHub-hosted runners run the gates; the loop's

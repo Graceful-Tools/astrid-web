@@ -14,13 +14,6 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskList: { findUnique: vi.fn(), update: vi.fn() },
-    task: { findMany: vi.fn() },
-  },
-}))
-
 vi.mock('@/lib/redis', () => ({
   RedisCache: { invalidate: { userListsAllVersions: vi.fn() } },
 }))
@@ -29,10 +22,9 @@ const broadcastToUsers = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers }))
 
 import { setListManualOrder, sanitizeManualOrder } from '@/lib/list-manual-order'
-import { prisma } from '@/lib/prisma'
 import { RedisCache } from '@/lib/redis'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
 const mockRedis = vi.mocked(RedisCache, true)
 
 const OWNER = 'owner-1'
@@ -49,26 +41,23 @@ const LIST = {
 
 /** The tasks in the list, oldest first — the order the service falls back to. */
 function tasksInList(ids: string[]) {
-  mockPrisma.task.findMany.mockResolvedValue(ids.map(id => ({ id })) as never)
+  prisma8.answer('Task.all', ids.map(id => ({ id })))
 }
 
-/** The order actually written to the database. */
-function writtenOrder(): string[] {
-  return mockPrisma.taskList.update.mock.calls[0][0].data.manualSortOrder as string[]
-}
+/** Every order written to the database. */
+const writtenOrders = () =>
+  prisma8.calls('TaskList.updateFirst').map(call => (call.args[0] as { manualSortOrder: string[] }).manualSortOrder)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mockPrisma.taskList.findUnique.mockResolvedValue({ ...LIST } as never)
+  prisma8.reset()
+  prisma8.answer('TaskList.first', { ...LIST })
   tasksInList(['t1', 't2', 't3'])
-  mockPrisma.taskList.update.mockImplementation((async (args: {
-    data: { manualSortOrder: string[] }
-  }) => ({
+  prisma8.answer('TaskList.updateFirst', (call: FakeCall) => ({
     ...LIST,
-    manualSortOrder: args.data.manualSortOrder,
+    ...(call.args[0] as object),
     owner: { id: OWNER, name: 'Owner', email: 'owner@example.com', image: null },
-    listMembers: LIST.listMembers,
-  })) as never)
+  }))
   mockRedis.invalidate.userListsAllVersions.mockResolvedValue(undefined as never)
   broadcastToUsers.mockResolvedValue(undefined)
 })
@@ -112,7 +101,7 @@ describe('setListManualOrder (task 7883f710)', () => {
     })
 
     expect(result).toMatchObject({ ok: true, order: ['t3', 't1', 't2'] })
-    expect(writtenOrder()).toEqual(['t3', 't1', 't2'])
+    expect(writtenOrders()).toEqual([['t3', 't1', 't2']])
   })
 
   it('tells every member, so other open clients redraw', async () => {
@@ -125,12 +114,12 @@ describe('setListManualOrder (task 7883f710)', () => {
   })
 
   it('does not broadcast this caller’s favorite flags to everyone', async () => {
-    mockPrisma.taskList.update.mockResolvedValue({
+    prisma8.answer('TaskList.updateFirst', {
       ...LIST,
       isFavorite: true,
       favoriteOrder: 3,
       owner: { id: OWNER, name: 'Owner', email: 'owner@example.com', image: null },
-    } as never)
+    })
 
     await setListManualOrder({ listId: 'list-1', userId: OWNER, order: ['t1'] })
 
@@ -169,25 +158,34 @@ describe('setListManualOrder (task 7883f710)', () => {
     })
 
     expect(result).toMatchObject({ ok: false, status: 400 })
-    expect(mockPrisma.taskList.findUnique).not.toHaveBeenCalled()
+    expect(prisma8.calls('TaskList.first')).toEqual([])
   })
 
   it('404s a list that does not exist', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(null as never)
+    prisma8.answer('TaskList.first', null)
 
     const result = await setListManualOrder({ listId: 'nope', userId: OWNER, order: [] })
 
     expect(result).toMatchObject({ ok: false, status: 404 })
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(writtenOrders()).toEqual([])
+  })
+
+  it('404s a list deleted while the order was being saved, and tells nobody (ADEV-1724)', async () => {
+    prisma8.answer('TaskList.updateFirst', null)
+
+    const result = await setListManualOrder({ listId: 'list-1', userId: OWNER, order: ['t1'] })
+
+    expect(result).toMatchObject({ ok: false, status: 404 })
+    expect(broadcastToUsers).not.toHaveBeenCalled()
   })
 
   it('400s a virtual list, which has no order of its own to save', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue({ ...LIST, isVirtual: true } as never)
+    prisma8.answer('TaskList.first', { ...LIST, isVirtual: true })
 
     const result = await setListManualOrder({ listId: 'list-1', userId: OWNER, order: [] })
 
     expect(result).toMatchObject({ ok: false, status: 400 })
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(writtenOrders()).toEqual([])
   })
 
   it('403s someone with no role on a private list', async () => {
@@ -198,7 +196,7 @@ describe('setListManualOrder (task 7883f710)', () => {
     })
 
     expect(result).toMatchObject({ ok: false, status: 403 })
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(writtenOrders()).toEqual([])
   })
 
   it('403s a stranger on a PUBLIC copy-only list', async () => {
@@ -206,11 +204,7 @@ describe('setListManualOrder (task 7883f710)', () => {
     // privacy was PUBLIC, so a passer-by could rewrite the owner's arrangement.
     // canUserEditTasks applies the policy this repo already chose for editing
     // tasks on a copy-only list: members only.
-    mockPrisma.taskList.findUnique.mockResolvedValue({
-      ...LIST,
-      privacy: 'PUBLIC',
-      publicListType: 'copy_only',
-    } as never)
+    prisma8.answer('TaskList.first', { ...LIST, privacy: 'PUBLIC', publicListType: 'copy_only' })
 
     const result = await setListManualOrder({
       listId: 'list-1',
@@ -219,17 +213,13 @@ describe('setListManualOrder (task 7883f710)', () => {
     })
 
     expect(result).toMatchObject({ ok: false, status: 403 })
-    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(writtenOrders()).toEqual([])
   })
 
   it('lets a viewer reorder a PUBLIC collaborative list', async () => {
     // The other half of that same policy: a collaborative public list is meant
     // to be edited by whoever shows up.
-    mockPrisma.taskList.findUnique.mockResolvedValue({
-      ...LIST,
-      privacy: 'PUBLIC',
-      publicListType: 'collaborative',
-    } as never)
+    prisma8.answer('TaskList.first', { ...LIST, privacy: 'PUBLIC', publicListType: 'collaborative' })
 
     const result = await setListManualOrder({
       listId: 'list-1',

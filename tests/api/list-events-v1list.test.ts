@@ -73,9 +73,8 @@ vi.mock('@/lib/prisma', () => {
           db.favorites.find(f => f.userId === where.userId_listId.userId && f.listId === where.userId_listId.listId) ?? null),
         findMany: vi.fn(async ({ where }: any) => db.favorites.filter(f => inUsers(where, f) && (!where.listId || f.listId === where.listId))),
       },
+      // For the event loader. The GET reads the same rows through Prisma 8, below.
       userListViewPreference: {
-        findUnique: vi.fn(async ({ where }: any) =>
-          db.preferences.find(p => p.userId === where.userId_listId.userId && p.listId === where.userId_listId.listId) ?? null),
         findMany: vi.fn(async ({ where }: any) => db.preferences.filter(p => inUsers(where, p))),
       },
     },
@@ -114,6 +113,15 @@ vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers }))
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { addListMember, removeListMember, changeListMemberRole } from '@/services/list-member.service'
 import { setListManualOrder } from '@/lib/list-manual-order'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
+
+prisma8.answer('TaskList.first', () => listRow())
+prisma8.answer('TaskList.updateFirst', () => listRow())
+prisma8.answer('Task.all', [])
+prisma8.answer('UserListViewPreference.first', ({ where: [own] }: FakeCall) => {
+  const { userId, listId } = own as { userId: string; listId: string }
+  return db.preferences.find(p => p.userId === userId && p.listId === listId) ?? null
+})
 
 const json = (value: unknown) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)))
 

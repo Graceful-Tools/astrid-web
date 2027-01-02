@@ -177,7 +177,8 @@ describe('a task in the Pending results column follows the lane rules (ADEV-279)
     prisma8.answer('Project.first',{ id: 'p1', ownerId: 'owner', goalsAndGuardrails: goals({ current: 6.4, at: iso(1) }) })
     rows = [row({ state: 'concluded', verdict: 'improving', snapshot: { metrics: [{ metricKey: 'conv', goalId: 'g1' }] } })]
     expect(await settleResultsTask('t1', NOW)).toBe('completed')
-    expect(completeTask).toHaveBeenCalledWith(expect.objectContaining({ taskId: 't1', completedSource: 'results' }))
+    // No source: completed in Astrid. A real database checks the service accepts it (ADEV-1774).
+    expect(completeTask).toHaveBeenCalledWith({ taskId: 't1', actorId: 'owner', actorType: 'user' })
     expect(systemComments()[0]).toMatchObject({ systemEventType: 'RESULTS_PASSED' })
     expect(recordGoalMeasurement).toHaveBeenCalledWith(
       'p1',
