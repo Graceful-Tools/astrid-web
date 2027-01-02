@@ -13,6 +13,7 @@
  * the completion rules, not the caller's authorisation.
  */
 
+import type { CompletedSource } from '@/lib/task-enums'
 import { updateTaskWithSideEffects, type UpdateTaskIntent, type UpdateTaskResult } from '@/services/task.service'
 
 export interface CompleteTaskArgs {
@@ -21,8 +22,8 @@ export interface CompleteTaskArgs {
   actorId: string
   actorName?: string
   actorType?: 'user' | 'agent'
-  /** Where it was completed, when not here: 'github', 'google', … */
-  completedSource?: string
+  /** Where it was completed, when not here. Typed, because the service refuses any other value (ADEV-1774). */
+  completedSource?: CompletedSource
   /** The provider's own completion time, when syncing. */
   completedAt?: Date | string
   closedReason?: string | null
